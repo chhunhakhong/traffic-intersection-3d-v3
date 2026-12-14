@@ -2,7 +2,7 @@
 
 **Planning only · Based on `8a502c1` · Next up is Phase 0.** The current viewer, controls, plan data and downloads are the starting point. The proposed changes and performance targets have yet to be tested.
 
-[Output options](#choose-the-output-by-what-people-need-to-do) · [Phases](#phases-and-stopping-points) · [Verification](#how-to-judge-and-ship-each-phase) · [Next session](#next-session)
+[Visual quality target](#visual-quality-target) · [Output options](#choose-the-output-by-what-people-need-to-do) · [Phases](#phases-and-stopping-points) · [Verification](#how-to-judge-and-ship-each-phase) · [Next session](#next-session)
 
 ## Recommendation
 
@@ -12,7 +12,24 @@ Keep **one editable Three.js model**. Improve the browser viewer first, preserve
 
 The first convincing result should be visible from **Channel**. At the bottom of the frame, light catches the broom finish on the ramp and the tops of the warning domes. Across the road, a narrow highlight follows the mast. On the left, you can see daylight bounce off the pavement onto the lower columns, with dark seams where beams meet the deck. Beyond them the road continues toward the other junction. Dragging Compare should change the installation while the sun, grain and background stay put.
 
-The reference images work because light reveals how things are made and where they've been used. Here, the equivalent of light through a broken window is the bright opening under SH 249. The equivalent of worn tile is concrete polished along travel paths, rougher at the edge, with a little grit collecting at the curb. **Spend the first effort on those relationships.** A custom C++ light solver would still need convincing surfaces, believable surroundings and a way to keep both layouts synchronized.
+## Visual quality target
+
+**Aim for a street-level frame that could pass for a photograph of this intersection.** The strongest cue in the supplied pool scenes is how light reveals depth. A beam catches the edge of a rail, tiles reflect the windows in patches, and objects remain distinct in deep shade. At SH 249, look for the same relationships between the sky, bridge, pavement and equipment. Use the local street photos below to judge what belongs here.
+
+All six original PNGs are saved in `references/visual-targets/` in the working copy where this plan was written. The folder is ignored by Git. Keep it out of the application, public gallery and exports. A fresh clone will need a separate copy of the folder for side-by-side review. The descriptions below also work on their own.
+
+| Local file | What to study | How to judge the intersection |
+| --- | --- | --- |
+| `pool-interior-01.png` | Wide view with tall windows on the left. Repeated columns recede from bright sun into shade. | **Channel and EB stop, Phase 2.** Follow a row of supports through the opening. Each should have a bright face, a shaded face and a darker junction with the cap. Keep the far signals readable. |
+| `pool-interior-02.png` | Reverse view with a clock on the wall. Light skims the steps and the window reflection breaks up across wet tile. | **Crosswalk and WB stop, Phases 1 and 5.** Check how light picks out the curb lip, warning domes and paint. In an optional after-rain study, let rough concrete break up the reflection of the sky. |
+| `living-area.png` | Low sunlight picks out material changes around the column, bed and scattered objects. Contact shadows give even small items weight. | **Pole A and the island walk, Phases 1 and 3.** Look for a narrow glint on fasteners, shade inside visors, dust along the curb and clean contact between the base plate and foundation. |
+| `original-prompt.png` | The creative brief emphasizes a believable experience at walking height. | **Channel to Crosswalk, Phases 0–5.** Replay the same 16 seconds. Detail should hold up while moving, with steady framing and no shimmer, texture drift or abrupt changes in brightness. |
+| `lighting-techniques.png` | The author's breakdown separates precomputed bounce light from live sunlight, shadows and reflections. | **Bridge opening, Phases 2 and 6.** Compare the best daylight pass with a matched offline frame. Test a bake if it visibly improves the shaded bay. |
+| `engine-architecture.png` | The author describes keeping Three.js for scene management while customizing selected rendering tasks. | **All phases.** Keep one site model. Before replacing a renderer feature, show the remaining visual problem in a fixed view and measure the cost of the alternative. |
+
+**Review in neutral daylight first.** At each checkpoint, open the relevant reference, the previous intersection frame and the new frame side by side. Judge the full composition at normal size, inspect one close detail, then replay the walk or pan. Record what improved and what still looks artificial. Check Existing and Proposed with identical light and camera settings.
+
+For presentation, try **golden hour** to bring out relief and long shadows, then **after rain** to explore reflections. Keep these illustrative studies separate from the dry daylight comparison. Leave the abandoned interior's damage, debris, heavy vignette and dramatic light shafts out of the everyday street scene.
 
 ## What the current views tell us
 
@@ -141,10 +158,11 @@ No custom path tracer is planned. Reconsider one only if a repeatable offline ba
 
 ## Next session
 
-> Start Phase 0 from the current viewer. Save the comparison frames, record the available baseline and identify the three review areas. Then run only the first Phase 1 road-material comparison if time permits. Hold lighting, plan data and cameras fixed. Show the full Channel frame and a driver-height crop before extending the treatment.
+> Start Phase 0 by reviewing the [visual quality target](#visual-quality-target). If available, open the two pool images and the living area in `references/visual-targets/` beside Channel and the local street photos. Save the comparison frames, record the available baseline and identify the three review areas. Then run only the first Phase 1 road-material comparison if time permits. Hold lighting, plan data and cameras fixed. Show the full Channel frame and a driver-height crop before extending the treatment.
 
 At the end of each session, mark only accepted items, update the next action above and leave a short entry below. Include the revision, views compared, evidence location, results, rejected alternatives and remaining uncertainty.
 
 | Session | Decision and evidence | Next action |
 | --- | --- | --- |
 | Planning | Reviewed the gallery, desktop captures, both local photos, render and export paths at `8a502c1`. No visual changes. | Phase 0. Physical desktop GPU results remain open. |
+| Reference archive | Saved six user-supplied PNGs locally and verified each against its attachment by SHA-256. The three scene images are 3840 × 2160. | Phase 0. Use the reference table to guide the first comparison. |
