@@ -1,0 +1,130 @@
+* {
+  box-sizing: border-box;
+}
+main {
+  --accent: #ffc461;
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  font: 14px system-ui;
+  color: #eaf3ff;
+  background: #101e2b;
+}
+.existing {
+  --accent: #75e1f2;
+}
+header,
+footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 20px 3vw;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+small {
+  color: var(--accent);
+  font: 11px monospace;
+  letter-spacing: 0.13em;
+}
+h1 {
+  font-size: clamp(20px, 3vw, 29px);
+  letter-spacing: -0.04em;
+  margin: 5px 0 0;
+}
+i {
+  font-style: normal;
+  color: #7198a9;
+}
+nav {
+  display: flex;
+  gap: 3px;
+  background: #09141f;
+  padding: 4px;
+  border: 1px solid #33475a;
+  border-radius: 10px;
+}
+button {
+  font: 600 13px system-ui;
+  padding: 10px 15px;
+  cursor: pointer;
+  color: #bed0e2;
+  border: none;
+  background: none;
+  border-radius: 6px;
+  text-transform: capitalize;
+}
+button:hover {
+  background: #233749;
+}
+button[aria-pressed="true"] {
+  color: #122130;
+  background: var(--accent);
+}
+section {
+  position: relative;
+  flex: 1;
+  border-block: 1px solid #263849;
+}
+.stage {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.pin {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  background: var(--accent);
+  color: #0d1925;
+  font: bold 12px/23px monospace;
+  width: 23px;
+  border-radius: 50%;
+  text-align: center;
+  box-shadow: 0 0 0 2px #0d1925;
+  pointer-events: none;
+}
+section nav,
+output {
+  position: absolute;
+  bottom: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+output {
+  bottom: 50%;
+}
+aside {
+  position: absolute;
+  top: 18px;
+  left: 3vw;
+  background: #09141feb;
+  border-radius: 6px;
+  padding: 9px 14px;
+  font-size: 13px;
+  pointer-events: none;
+}
+b {
+  color: var(--accent);
+}
+footer {
+  font-size: 12px;
+  color: #afc4d8;
+  padding-block: 12px;
+}
+@media (max-width: 650px) {
+  button {
+    font-size: 11px;
+    padding: 9px 1.6vw;
+  }
+  footer span {
+    display: none;
+  }
+  header {
+    padding: 14px;
+  }
+  .pin {
+    font-size: 10px;
+    width: 17px;
+    line-height: 17px;
+  }
+}
