@@ -1,0 +1,77 @@
+# SH 249 at Spring Cypress Road · Visual improvement plan
+
+**Next session — start with milestone 1.** All milestones below are pending. The viewer already supports both junctions, four comparison layouts, shared cameras, review tools, a tour, night lighting and an illustrative traffic demo. Build on those features.
+
+## Design decisions
+
+- **One viewer.** Keep Existing, Proposed, Changes and Compare in their current roles. Keep Site plan as a camera preset. Use the existing Tools menu, Labels toggle, Tour and fullscreen controls. A person comparing two layouts should be able to change lighting or hide labels without changing their view or losing their selection. No separate presentation or engineering mode.
+- **Desktop first.** A larger download is acceptable when the improvement is visible and the viewer still opens and responds comfortably on desktop. There is no 10 MB ceiling. Keep current mobile tests and take simple responsive fixes as opportunities arise. Skip a dedicated mobile redesign.
+- **Simple surroundings.** Use the existing tree measurements, building footprints, aerial and two photo overlays. No additional site photography, business reconstruction, storefront branding or detailed commercial lots. Spend effort on the road, bridge, signals and visible edges of the site.
+- **Preserve the comparison.** Share lighting, surroundings and surface treatment across layouts. Keep the camera, lens and texture coordinates fixed when switching. Differences should come from the project records. Keep Changes colors, plan excerpts and photo overlays readable and faithful to their source colors.
+
+## Desktop review views
+
+Capture matching before and after images from a reset camera at a consistent desktop viewport, such as 1480 × 860. Save baselines outside `test-results/` before rerunning Playwright, which clears that directory. Use the gallery in [README.md](README.md) for orientation.
+
+| Preset | What to inspect |
+| --- | --- |
+| Pole A | Steel highlights, lenses, sign lettering, pole bases and distant tree silhouettes. Repeat at night. |
+| Driver (`WB stop`) | Pavement at a shallow angle, signal contrast, horizon and continuity across the Compare divider. |
+| Pedestrian (`Crosswalk`) | Slab joints, curb faces, paint, warning pads, bridge shade and the far sidewalk. |
+| Overview | Both junctions in one frame, bridge ends, aerial seams and repeating textures. |
+| Site plan (`Plan`) and Northbound | Check sheet alignment, labels, Changes colors and whether improvements carry across to the second junction. |
+
+## Implementation order
+
+### 1. Pavement and concrete
+
+- [ ] Capture the desktop baseline and record opening measurements before changing rendering. Start in `src/surfaces.ts`. Keep the existing plan polygons, elevations, paint boundaries and cameras fixed.
+- [ ] Give roadway concrete, sidewalks, curb faces, grass and striping distinct finishes. Keep fine aggregate at close range and add broader, subtle tone and roughness variation that survives at driver distance. Use the existing world scale and give vertical curb faces texture coordinates that vary with height.
+- [ ] Try subtle joint shading, wear along the pavement edges and slight variation in paint reflectivity. Keep warning tiles distinct, lettering crisp and black contrast markings legible. Avoid invented damage, prominent tire tracks or aging that implies a change in project scope.
+- [ ] Compare procedural detail with small, reusable local material maps where helpful. Check for visible tiling overhead and shimmer while orbiting. Use deterministic placement so the surface stays still across comparisons.
+
+**Done when** the crosswalk has visible material depth, the driver view reads cleanly toward the horizon, and switching or dragging Compare introduces no shift in shared pavement detail. Review this pass before changing the lighting so its effect is easy to judge.
+
+### 2. Daylight, equipment and bridge
+
+- [ ] Tune sun, sky, exposure and indirect light in `src/viewer.ts`. Test a compact local environment for reflections. Add soft contact shading at bases, curb edges and column feet. Check both junctions before increasing shadow resolution.
+- [ ] In `src/equipment.ts` and `src/roadside.ts`, refine galvanized steel, black housings, visor depth cues, lens faces and sign lettering. Prioritize visible material differences at Pole A. Keep the generated assemblies, IDs and mounting stations.
+- [ ] In `src/bridge.ts`, vary the concrete finish on the deck, beams, barriers and columns. Make the underside darker near beam intersections while keeping equipment beneath the bridge visible. Preserve the sampled deck profile.
+- [ ] Check that lighting adjustments leave the sky, photo backdrop, plan sheets and comparison highlights correctly exposed. Try more expensive effects only if the simpler pass leaves a visible problem.
+
+**Done when** poles and columns appear grounded, the bridge has readable depth, and the signals remain easy to distinguish in sunlight and shade.
+
+### 3. Vegetation and aerial transitions
+
+- [ ] In `src/context.ts`, vary tree silhouettes, foliage and trunks using a few reusable forms. Retain the 80 recorded tree locations, crown sizes and heights. Keep the illustrative tree line out of Overview and Site plan.
+- [ ] Break up solid green areas with restrained grass variation. Give existing building shells simple roof edges, muted facade variation and shaded windows. Keep buildings visually secondary.
+- [ ] Soften the rectangular site boundary by matching ground tones and blending the outer terrain into the registered aerial. Address conspicuous road and bridge cutoffs with simplified context beyond the drawing limits where useful. Keep plan markings inside their source limits.
+- [ ] Preserve the NAIP image proportions and tie point. Keep all illustrative extensions separate from review geometry, measurements and sight-line checks.
+
+**Done when** the site reads continuously in Overview and the skyline looks natural from Driver and Pedestrian. Confirm the aerial registration test still passes.
+
+### 4. Desktop controls and navigation
+
+- [ ] In `src/main.tsx` and `src/style.css`, keep frequent presets one click away. Group remaining cameras by approach and crossing, with clear direction names. Preserve current preset IDs, shared URLs, reset behavior and tour stops.
+- [ ] Let fullscreen controls recede when idle and return on pointer movement or keyboard focus. Keep active tools, attribution, demo notices and the Compare handle accessible. Add keyboard camera navigation and a screenshot action that retains required credits.
+- [ ] Try a collapsible location inset for street views showing the camera and facing direction. Reuse plan coordinates. Keep it clear of the signals and comparison divider.
+- [ ] Keep the draggable divider. Try a momentary Existing preview that restores the prior layout on release or lost focus. Add a short summary of documented changes per junction. Consider paired views only if the divider leaves a clear comparison problem.
+
+**Done when** a reviewer can find any approach, compare from the same position, inspect equipment and share the view without losing orientation. Keep optional controls out of the primary toolbar.
+
+### 5. Night lighting, movement and tour
+
+- [ ] Shape streetlight falloff toward the roadway, reduce bright clipping on poles, tune sign reflections and keep signal glow restrained. Keep night lighting labeled illustrative. Consider alternate daylight angles under Tools after the default day and night views work well.
+- [ ] Improve the optional demo in `src/demonstration.ts` with reusable sedan, pickup and SUV forms, glass, wheels, shadows, vehicle lights and more natural pedestrian movement. Keep traffic off by default. Consider light background activity as a separate toggle only if useful.
+- [ ] Smooth stops, starts and tour transitions. Explore a continuous drive or walk between existing viewpoints. Preserve the example timing notice and static H/R indications. Documented turning movements or phase changes require supporting records.
+- [ ] Add a graphics quality control under Tools only if desktop measurements show a useful tradeoff. Reduce shadow and foliage costs first. Preserve comparison geometry at every setting.
+
+**Done when** the night scene retains detail around lamps, motion conveys scale, and leaving the demo restores the static scene without stray vehicles or changed indications.
+
+## Verification and handoff
+
+- Run `npm run check`, `npm run build` and `npm test` after changes. Inspect desktop views above, including both conditions and Compare. Test both sides of the bridge. Check keyboard and shared links when controls change.
+- Record the initial web transfer and standalone HTML size separately. Compare cold open to usable controls, orbit responsiveness, Compare dragging and demo playback on the same desktop, browser and viewport. Record hardware and camera for frame-rate results. Playwright's software renderer can catch regressions but cannot establish desktop GPU performance.
+- If startup or interaction worsens noticeably, reduce the largest costs first. Reuse textures and geometry, load optional web assets on demand and preserve on-demand rendering when idle. Keep all runtime resources local. After asset or export changes, run `npm run export` after building and verify the offline HTML with networking disabled and both GLBs.
+- Record asset origins, licenses and redistribution terms in [SOURCE_DATA.md](SOURCE_DATA.md) and update export credits. Put illustrative choices in [ASSUMPTIONS.md](ASSUMPTIONS.md). Existing uncertainties about ramps, paint, hardware and timing remain in force. Check any deliberate geometry revision against the relevant sheets and update its tests.
+- As each milestone lands, mark completed items, record the evidence and remaining issues here, and move the next-session pointer forward. Keep generated builds and temporary comparison captures out of version control.

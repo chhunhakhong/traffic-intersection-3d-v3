@@ -53,7 +53,7 @@ The viewer and all downloads update together after each successful GitHub Pages 
 
 This Three.js and React viewer uses [selected plan sheets](data/reference/SH249_Select_Sheets.pdf) from TxDOT project **0720-03-153**, USGS elevation summaries, USDA aerial imagery, [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) and two Mapillary photos by graharg.
 
-Read the [source notes and credits](SOURCE_DATA.md), [modeling assumptions](ASSUMPTIONS.md) and [roadmap](ROADMAP.md).
+Read the [source notes and credits](SOURCE_DATA.md), [modeling assumptions](ASSUMPTIONS.md) and [visual improvement plan](VISUAL_PLAN.md).
 
 ## For developers
 

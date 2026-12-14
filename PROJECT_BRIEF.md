@@ -6,6 +6,8 @@ Build an interactive, reusable visualization of the SH 249 diamond interchange a
 
 Keep engineering inputs editable and traceable to plan sheets. Generate geometry in Three.js and use React for controls. Support both frontage roads with consistent viewing angles so changes can be inspected at driver height, from the sidewalk and overhead. Use realistic materials and lighting with a separate, legible change view. Preserve the option to load a second site without rewriting the renderer.
 
-Keep the default workflow local, static and lightweight. Target less than 10 MB on first load and measure frame rate on named hardware before making performance claims. Keep raw elevation tiles and heavy reference materials out of the build.
+Prioritize fast opening and responsive navigation on desktop. The web viewer and offline HTML may exceed 10 MB. Track their sizes separately and measure frame rate on named hardware before making performance claims. Keep the workflow local and static. Keep raw elevation tiles and heavy reference materials out of the build.
 
-The first milestone is a convincing southbound close-up that also agrees with the plan overhead. Compare desktop and mobile screenshots and check placement against plan vectors. Document deviations and uncertain dimensions. Any illustrative timing or queue behavior must be labeled. This is a visualization for review and learning, with no survey, traffic analysis or construction certification.
+Follow the [visual improvement plan](VISUAL_PLAN.md). Keep one viewer with the existing comparison controls and optional tools. Improve the road, lighting and surroundings without collecting new street photos or recreating individual businesses. Review desktop screenshots first and take easy mobile improvements where practical.
+
+Check placement against plan vectors. Document deviations and uncertain dimensions. Any illustrative timing or queue behavior must be labeled. This is a visualization for review and learning, with no survey, traffic analysis or construction certification.
