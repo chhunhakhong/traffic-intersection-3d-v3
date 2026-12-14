@@ -89,6 +89,40 @@ test("NAIP pixels register to the plan origin and both junctions", async ({
   }
 });
 
+test("curb texture follows height and shared pavement stays fixed in Compare", async ({
+  page,
+}) => {
+  test.setTimeout(90000);
+  const spans = await page.evaluate(() =>
+    ["existing", "proposed"].map((mode) => {
+      const curb = window.frame.scene.getObjectByName(mode + "/curb") as Mesh;
+      const { normal, uv } = curb.geometry.attributes;
+      const heights = [];
+      for (let i = 0; i < normal.count; i++)
+        if (Math.abs(normal.getY(i)) < 0.01) heights.push(uv.getY(i));
+      return Math.max(...heights) - Math.min(...heights);
+    }),
+  );
+  for (const span of spans) expect(span).toBeCloseTo(0.5 * 0.3048, 5);
+
+  await page.setViewportSize({ width: 1480, height: 860 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const select = (name: string) =>
+    page.getByRole("button", { name, exact: true }).click();
+  await select("Driver");
+  // Unpainted foreground across a panel joint, clear of equipment shadows.
+  const pavement = () =>
+    page.screenshot({ clip: { x: 620, y: 680, width: 160, height: 60 } });
+  const proposed = await pavement();
+  await select("existing");
+  expect((await pavement()).equals(proposed)).toBe(true);
+  await select("Compare");
+  for (const position of ["35", "65"]) {
+    await page.getByLabel("Comparison divider").fill(position);
+    expect((await pavement()).equals(proposed)).toBe(true);
+  }
+});
+
 test("inspect both layouts and reset views", async ({ page }, info) => {
   test.setTimeout(90000);
   const button = (name: string) =>

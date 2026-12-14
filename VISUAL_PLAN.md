@@ -1,6 +1,6 @@
 # SH 249 at Spring Cypress Road · Visual improvement plan
 
-**Next session — start with milestone 1.** All milestones below are pending. The viewer already supports both junctions, four comparison layouts, shared cameras, review tools, a tour, night lighting and an illustrative traffic demo. Build on those features.
+**Next session — start with milestone 2, daylight, equipment and bridge.** Milestone 1 is complete. The viewer already supports both junctions, four comparison layouts, shared cameras, review tools, a tour, night lighting and an illustrative traffic demo. Build on those features.
 
 ## Design decisions
 
@@ -25,12 +25,29 @@ Capture matching before and after images from a reset camera at a consistent des
 
 ### 1. Pavement and concrete
 
-- [ ] Capture the desktop baseline and record opening measurements before changing rendering. Start in `src/surfaces.ts`. Keep the existing plan polygons, elevations, paint boundaries and cameras fixed.
-- [ ] Give roadway concrete, sidewalks, curb faces, grass and striping distinct finishes. Keep fine aggregate at close range and add broader, subtle tone and roughness variation that survives at driver distance. Use the existing world scale and give vertical curb faces texture coordinates that vary with height.
-- [ ] Try subtle joint shading, wear along the pavement edges and slight variation in paint reflectivity. Keep warning tiles distinct, lettering crisp and black contrast markings legible. Avoid invented damage, prominent tire tracks or aging that implies a change in project scope.
-- [ ] Compare procedural detail with small, reusable local material maps where helpful. Check for visible tiling overhead and shimmer while orbiting. Use deterministic placement so the surface stays still across comparisons.
+- [x] Capture the desktop baseline and record opening measurements before changing rendering. Start in `src/surfaces.ts`. Keep the existing plan polygons, elevations, paint boundaries and cameras fixed.
+- [x] Give roadway concrete, sidewalks, curb faces, grass and striping distinct finishes. Keep fine aggregate at close range and add broader, subtle tone and roughness variation that survives at driver distance. Use the existing world scale and give vertical curb faces texture coordinates that vary with height.
+- [x] Try subtle joint shading, wear along the pavement edges and slight variation in paint reflectivity. Keep warning tiles distinct, lettering crisp and black contrast markings legible. Avoid invented damage, prominent tire tracks or aging that implies a change in project scope.
+- [x] Compare procedural detail with small, reusable local material maps where helpful. Check for visible tiling overhead and shimmer while orbiting. Use deterministic placement so the surface stays still across comparisons.
 
 **Done when** the crosswalk has visible material depth, the driver view reads cleanly toward the horizon, and switching or dragging Compare introduces no shift in shared pavement detail. Review this pass before changing the lighting so its effect is easy to judge.
+
+#### Milestone 1 review
+
+Compared reset views at 1480 × 860 before any lighting changes. The crosswalk and turn lane show grain on the paint, lighter sidewalk panels and shaded curb faces without vertical streaks. The first pass repeated a conspicuous grass pattern overhead. A larger, lower-contrast tile reduced that effect. Six successive Crosswalk orbit captures showed no obvious shimmer in the paint or joints. Checked both Pole A layouts, Pole A at night, Overview, Northbound in Changes, both pedestrian crossings and the sheet 40 overlay. Warning pads, letter openings and black contrast strokes remain distinct. The existing aerial cutoffs and bright night poles remain for later milestones.
+
+The viewer builds four small detail maps once per site and shares a single non-repeating roughness and shading map. This keeps fine grain local while avoiding a repeating pattern of broad stains. No new image downloads, plan edits or changes to surface elevations, cameras or lighting. The desktop test compares a 160 × 60 px patch across a WB stop joint. Existing, Proposed and Compare at 35% and 65% produced identical pixels. It also checks the vertical texture span on both sets of 6 in curb faces. The PDF vector checks passed, the offline HTML opened with networking disabled and both GLBs passed glTF validation without warnings or errors.
+
+| Local production preview | Before | After |
+| --- | ---: | ---: |
+| Initial Overview transfer, bytes | 628,709 | 630,070 |
+| Standalone HTML, bytes | 5,521,483 | 5,523,455 |
+| Navigation to enabled controls, median of three fresh browser contexts | 3.30 s | 3.24 s |
+| Crosswalk orbit, 12 updates | 652 ms | 608 ms |
+| WB stop divider, 10 updates | 767 ms | 777 ms |
+| WB stop demo, 12 frames | 531 ms | 505 ms |
+
+Chromium 160.0.8195.19 with SwiftShader on a four-vCPU Intel Core i7-9700K VM, device scale 1. Transfer sums browser Resource Timing transfer sizes for the navigation, JS, CSS and aerial. Interaction rows give mean intervals between scene renders, counting each pair of Compare renders once. These short software-rendered samples are regression checks only. Check motion and shimmer on a physical desktop GPU before drawing performance conclusions.
 
 ### 2. Daylight, equipment and bridge
 

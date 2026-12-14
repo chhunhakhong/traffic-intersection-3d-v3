@@ -18,8 +18,18 @@ export async function exportScene(
   };
   scene.add(site.base, site[mode]);
   scene.traverse((obj) => {
-    if (obj instanceof T.Mesh && !obj.geometry.index)
-      obj.geometry = mergeVertices(obj.geometry);
+    if (!(obj instanceof T.Mesh)) return;
+    if (!obj.geometry.index) obj.geometry = mergeVertices(obj.geometry);
+    // The ground already packs occlusion, roughness and zero metalness in
+    // RGB. Let GLTFExporter reuse it instead of repacking it per material.
+    const mat = obj.material;
+    if (
+      mat instanceof T.MeshStandardMaterial &&
+      mat.roughnessMap &&
+      mat.roughnessMap === mat.aoMap &&
+      mat.metalness === 0
+    )
+      mat.metalnessMap = mat.roughnessMap;
   });
   const buffer = (await new GLTFExporter().parseAsync(scene, {
     binary: true,

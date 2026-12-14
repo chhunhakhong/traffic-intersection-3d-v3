@@ -1,4 +1,5 @@
 import * as T from "three";
+import { roadFt, type Finishes } from "./finishes";
 import curbs from "../data/curbs.json";
 import paint from "../data/paint.json";
 import vectors from "../data/source/p5b_mk.json";
@@ -27,65 +28,38 @@ export function surface({ v, f }: Surface, material: T.Material) {
   return mesh;
 }
 
-// Seeded, tileable aggregate and illustrative concrete panel joints. Texture
-// coordinates refer to plan metres so adjoining patches share the grain.
-function paving(color: string, joints = false) {
-  let seed = 116;
-  const rand = () =>
-    (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296;
-  const c = document.createElement("canvas");
-  c.width = c.height = 1024;
-  const ctx = c.getContext("2d")!;
-  const pixels = ctx.createImageData(c.width, c.height);
-  for (let i = 0; i < pixels.data.length; i += 4) {
-    const n = 202 + rand() * 52 - (rand() < 0.035 ? rand() * 70 : 0);
-    pixels.data.set([n, n, n, 255], i);
-  }
-  ctx.putImageData(pixels, 0, 0);
-  for (let i = 0; i < 1600; i++) {
-    ctx.fillStyle = "rgba(67,55,53,.032)";
-    ctx.fillRect(rand() * 1024, rand() * 1024, rand() * 48, rand() * 8);
-  }
-  if (joints)
-    for (let i = 0; i < 350; i++) {
-      const x = rand() * 1024,
-        y = rand() * 1024,
-        r = rand() * 97 + 10;
-      const stain = ctx.createRadialGradient(x, y, 0, x, y, r);
-      stain.addColorStop(0, "rgba(72,63,52,.037)");
-      stain.addColorStop(1, "rgba(72,63,52,0)");
-      ctx.fillStyle = stain;
-      ctx.fillRect(x - r, y - r, 2 * r, 2 * r);
-    }
-  if (joints)
-    for (let i = 0; i < 1024; i += 512) {
-      ctx.fillStyle = "rgba(76,64,55,.42)";
-      ctx.fillRect(i, 0, 2, 1024);
-      ctx.fillRect(0, i, 1024, 2);
-      ctx.fillStyle = "rgba(51,45,41,.08)";
-      ctx.fillRect(i, 0, 6, 1024);
-      ctx.fillRect(0, i, 1024, 6);
-    }
-  const map = new T.CanvasTexture(c);
-  map.colorSpace = T.SRGBColorSpace;
-  map.anisotropy = 8;
-  map.wrapS = map.wrapT = T.RepeatWrapping;
-  map.repeat.set(1 / (ft * (joints ? 30 : 12)), 1 / (ft * (joints ? 24 : 12)));
-  map.rotation = -0.058;
-  return new T.MeshStandardMaterial({
-    map,
-    color,
-    side: T.DoubleSide,
-    flatShading: true,
-    roughness: 0.96,
-  });
-}
-function uvWorld(mesh: T.Mesh) {
+// UVs follow plan metres. Keep the site-wide finish in a second channel so
+// the fine grain can turn down the curb without distorting the edge shading.
+function uvWorld(mesh: T.Mesh, curb = false) {
   const geo = mesh.geometry,
     pos = geo.getAttribute("position"),
-    uv = [];
-  for (let i = 0; i < pos.count; i++) uv.push(pos.getX(i), -pos.getZ(i));
+    normal = geo.getAttribute("normal");
+  const uv = [],
+    site = [],
+    colors = [];
+  const { west, south, width, height } = roadFt;
+  const c = Math.cos(0.058),
+    s = Math.sin(0.058);
+  for (let i = 0; i < pos.count; i++) {
+    const east = pos.getX(i),
+      north = -pos.getZ(i),
+      up = pos.getY(i);
+    site.push((east / ft - west) / width, (north / ft - south) / height);
+    const u = c * east - s * north,
+      v = s * east + c * north;
+    const vertical = Math.abs(normal.getY(i)) < 0.01;
+    if (vertical) {
+      const along = Math.abs(normal.getX(i)) > Math.abs(normal.getZ(i)) ? v : u;
+      uv.push(along, 0.75 + up);
+    } else uv.push(u, v);
+    if (curb) {
+      const shade = vertical ? 0.5 + (0.5 * up) / (0.5 * ft) : 1;
+      colors.push(shade, shade, shade);
+    }
+  }
   geo.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
+  geo.setAttribute("uv1", new T.Float32BufferAttribute(site, 2));
+  if (curb) geo.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
 }
 
 function warnings(group: T.Group) {
@@ -129,16 +103,20 @@ function warnings(group: T.Group) {
   group.add(tiles, domes);
 }
 
-export function ground(base: T.Group, existing: T.Group, proposed: T.Group) {
-  const pavement = paving("#808387", true),
-    slab = paving("#cdc9bd"),
-    grass = paving("#718c51");
+export function ground(
+  base: T.Group,
+  existing: T.Group,
+  proposed: T.Group,
+  materials: Finishes,
+) {
+  const { west, south, width, height } = roadFt;
   const road = new T.Mesh(
-    new T.PlaneGeometry(960 * ft, 467 * ft)
+    new T.PlaneGeometry(width * ft, height * ft)
       .rotateX(-Math.PI / 2)
-      .translate(80 * ft, 0, 6.5 * ft),
-    pavement,
+      .translate((west + width / 2) * ft, 0, -(south + height / 2) * ft),
+    materials.road,
   );
+  road.name = "shared/road";
   uvWorld(road);
   road.receiveShadow = true;
   base.add(road);
@@ -165,13 +143,13 @@ export function ground(base: T.Group, existing: T.Group, proposed: T.Group) {
     const mesh = new T.Mesh(geo, mat);
     mesh.name = name;
     mesh.receiveShadow = true;
-    uvWorld(mesh);
+    uvWorld(mesh, mat === materials.curb);
     target.add(mesh);
   }
-  layer(existing, curbs.existing, 0.5 * ft, slab, "existing/curb");
-  layer(proposed, curbs.proposed, 0.5 * ft, slab, "proposed/curb");
-  layer(base, curbs.grass, 0.51 * ft, grass, "shared/grass");
-  layer(proposed, curbs.walks, 0.006, paving("#b4afa2", true), "proposed/walk");
+  layer(existing, curbs.existing, 0.5 * ft, materials.curb, "existing/curb");
+  layer(proposed, curbs.proposed, 0.5 * ft, materials.curb, "proposed/curb");
+  layer(base, curbs.grass, 0.51 * ft, materials.grass, "shared/grass");
+  layer(proposed, curbs.walks, 0.006, materials.walk, "proposed/walk");
   for (const run of curbs.slopes) {
     const mesh = surface(
       {
@@ -182,7 +160,7 @@ export function ground(base: T.Group, existing: T.Group, proposed: T.Group) {
         ]),
         f: [[0, 1, 2, 3]],
       },
-      slab,
+      materials.walk,
     );
     mesh.name = "proposed/ramp/" + run.id;
     uvWorld(mesh);
@@ -192,9 +170,9 @@ export function ground(base: T.Group, existing: T.Group, proposed: T.Group) {
 }
 
 // Preserve inner contours (including counters in O, A, D and R) during triangulation.
-export function markings(mode: "existing" | "proposed") {
+export function markings(mode: "existing" | "proposed", materials: Finishes) {
   const group = new T.Group();
-  for (const color of ["white", "contrast"]) {
+  for (const color of ["white", "contrast"] as const) {
     const shapes = Object.entries(paint).flatMap(([key, feature]) => {
       if (!key.startsWith(mode + "/") || color !== feature.color) return [];
       return feature.polygonsFt.map(([shell, ...holes]) => {
@@ -208,14 +186,9 @@ export function markings(mode: "existing" | "proposed") {
     if (!shapes.length) continue;
     const mesh = new T.Mesh(
       new T.ShapeGeometry(shapes).rotateX(-Math.PI / 2),
-      new T.MeshStandardMaterial({
-        color: color === "white" ? "#fffef5" : "#202225",
-        side: T.DoubleSide,
-        polygonOffset: true,
-        polygonOffsetFactor: -1,
-        polygonOffsetUnits: -1,
-      }),
+      materials[color],
     );
+    uvWorld(mesh);
     mesh.position.y = 0.012;
     mesh.receiveShadow = true;
     mesh.name = mode + "/paint/" + color;

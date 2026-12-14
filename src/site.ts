@@ -4,6 +4,7 @@ import * as T from "three";
 import signals from "../data/signals.json";
 import { bridge } from "./bridge";
 
+import { finishes } from "./finishes";
 import { ground, markings } from "./surfaces";
 import { equipment } from "./equipment";
 
@@ -19,7 +20,8 @@ export async function loadSite() {
     proposed = new T.Group();
   const pavement = { existing: new T.Group(), proposed: new T.Group() };
   const hardware = { existing: new T.Group(), proposed: new T.Group() };
-  ground(base, pavement.existing, pavement.proposed);
+  const materials = finishes();
+  ground(base, pavement.existing, pavement.proposed, materials);
   const mainlanes = bridge();
   base.add(mainlanes);
   const pins = [];
@@ -27,7 +29,7 @@ export async function loadSite() {
     const group = mode === "existing" ? existing : proposed;
     group.add(pavement[mode], hardware[mode]);
     hardware[mode].add(roadside(mode));
-    pavement[mode].add(markings(mode));
+    pavement[mode].add(markings(mode, materials));
     for (const pole of signals[mode]) {
       const model = equipment(pole, mode);
       hardware[mode].add(model);

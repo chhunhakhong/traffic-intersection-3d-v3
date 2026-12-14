@@ -526,6 +526,7 @@ export function createViewer(
       if (obj instanceof T.Mesh || obj instanceof T.Line) {
         obj.geometry.dispose();
         obj.material.map?.dispose();
+        obj.material.roughnessMap?.dispose();
         obj.material.dispose();
         if (obj instanceof T.InstancedMesh) obj.dispose();
       }
