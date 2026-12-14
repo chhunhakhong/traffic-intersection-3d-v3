@@ -1,6 +1,6 @@
 # SH 249 at Spring Cypress Road
 
-**[Open the interactive 3D viewer](https://fraxinus1098.github.io/traffic-intersection-3d/)**  ·  [Take the guided tour](https://fraxinus1098.github.io/traffic-intersection-3d/?tour=1)  ·  [Download the offline viewer](https://github.com/fraxinus1098/traffic-intersection-3d/releases/latest/download/SH249.html)
+**[Open the interactive 3D viewer](https://fraxinus1098.github.io/traffic-intersection-3d/)**  ·  [Take the guided tour](https://fraxinus1098.github.io/traffic-intersection-3d/?tour=1)  ·  [Offline HTML viewer](https://fraxinus1098.github.io/traffic-intersection-3d/SH249.html)
 
 See how a proposed traffic signal upgrade would change two intersections in Harris County, Texas. SH 249 crosses over Spring Cypress Road on a bridge. Its two frontage roads meet Spring Cypress Road at street level, one on each side of the bridge.
 
@@ -43,11 +43,11 @@ For a closer review, **Site plan** hides the bridge. Tap a pole label for its pl
 
 | File | How to use it |
 |---|---|
-| [Offline HTML viewer](https://github.com/fraxinus1098/traffic-intersection-3d/releases/latest/download/SH249.html) · about 5.5 MB | Save the file, then double-click it on a computer with a WebGL 2 browser. The model, tour, photos and plan layers are included. |
+| [Offline HTML viewer](https://fraxinus1098.github.io/traffic-intersection-3d/SH249.html) · about 5.5 MB | Right-click the link and choose **Save link as**. Double-click the saved file to open it in a WebGL 2 browser. The model, tour, photos and plan layers are included. |
 | [Google Earth KMZ](https://fraxinus1098.github.io/traffic-intersection-3d/SH249.kmz) | Open in Google Earth Pro. Turn on one layout at a time to explore pavement markings and simplified signal locations. |
 | [Existing GLB](https://fraxinus1098.github.io/traffic-intersection-3d/existing.glb) · [Proposed GLB](https://fraxinus1098.github.io/traffic-intersection-3d/proposed.glb) | Open either static model in a 3D viewer that supports GLB. |
 
-You can also download the latest web build directly from **Tools → Download offline viewer**. [Credits and licenses](https://fraxinus1098.github.io/traffic-intersection-3d/credits.txt) accompany the downloads.
+The viewer and all downloads update together after each successful GitHub Pages deployment. For a one-click HTML download, open the viewer and choose **Tools → Download offline viewer**. [Credits and licenses](https://fraxinus1098.github.io/traffic-intersection-3d/credits.txt) accompany the downloads.
 
 ## Background and sources
 
@@ -64,4 +64,4 @@ Use Node 22.17+ and Python 3.10+. Run `npm ci`, then `npm run dev`. Local develo
 - After building, install pyproj and run `npm run export` to add offline HTML, GLB, KMZ and credits to `dist/`. The export checks the offline file with networking disabled. Run `npm run gallery` to refresh the README images.
 - For intentional data revisions, use `python3 scripts/curbs.py` with Shapely 2.2 or `python3 scripts/paint.py` with Shapely 2.2 and PyMuPDF 2.2. Review the PDF drawing indices and test changes before publishing.
 
-[GitHub Actions](.github/workflows/pages.yml) builds and deploys the site from main. The offline release asset is a versioned snapshot. See the [project brief](PROJECT_BRIEF.md) and [working conventions](AGENTS.md).
+[GitHub Actions](.github/workflows/pages.yml) builds and deploys the site from main. See the [project brief](PROJECT_BRIEF.md) and [working conventions](AGENTS.md).
