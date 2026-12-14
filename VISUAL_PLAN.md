@@ -1,6 +1,6 @@
 # SH 249 at Spring Cypress Road · Visual improvement plan
 
-**Next session — start with milestone 2, daylight, equipment and bridge.** Milestone 1 is complete. The viewer already supports both junctions, four comparison layouts, shared cameras, review tools, a tour, night lighting and an illustrative traffic demo. Build on those features.
+**Next session — start with milestone 4, desktop controls and navigation.** Milestones 1–3 are complete. The viewer already supports both junctions, four comparison layouts, shared cameras, review tools, a tour, night lighting and an illustrative traffic demo. Build on those features.
 
 ## Design decisions
 
@@ -51,21 +51,52 @@ Chromium 160.0.8195.19 with SwiftShader on a four-vCPU Intel Core i7-9700K VM, d
 
 ### 2. Daylight, equipment and bridge
 
-- [ ] Tune sun, sky, exposure and indirect light in `src/viewer.ts`. Test a compact local environment for reflections. Add soft contact shading at bases, curb edges and column feet. Check both junctions before increasing shadow resolution.
-- [ ] In `src/equipment.ts` and `src/roadside.ts`, refine galvanized steel, black housings, visor depth cues, lens faces and sign lettering. Prioritize visible material differences at Pole A. Keep the generated assemblies, IDs and mounting stations.
-- [ ] In `src/bridge.ts`, vary the concrete finish on the deck, beams, barriers and columns. Make the underside darker near beam intersections while keeping equipment beneath the bridge visible. Preserve the sampled deck profile.
-- [ ] Check that lighting adjustments leave the sky, photo backdrop, plan sheets and comparison highlights correctly exposed. Try more expensive effects only if the simpler pass leaves a visible problem.
+- [x] Tune sun, sky, exposure and indirect light in `src/viewer.ts`. Test a compact local environment for reflections. Add soft contact shading at bases, curb edges and column feet. Check both junctions before increasing shadow resolution.
+- [x] In `src/equipment.ts` and `src/roadside.ts`, refine galvanized steel, black housings, visor depth cues, lens faces and sign lettering. Prioritize visible material differences at Pole A. Keep the generated assemblies, IDs and mounting stations.
+- [x] In `src/bridge.ts`, vary the concrete finish on the deck, beams, barriers and columns. Make the underside darker near beam intersections while keeping equipment beneath the bridge visible. Preserve the sampled deck profile.
+- [x] Check that lighting adjustments leave the sky, photo backdrop, plan sheets and comparison highlights correctly exposed. Try more expensive effects only if the simpler pass leaves a visible problem.
 
 **Done when** poles and columns appear grounded, the bridge has readable depth, and the signals remain easy to distinguish in sunlight and shade.
 
+#### Milestone 2 review
+
+Compared both Pole A layouts, the night preset, both crossings, the northbound approach, Changes, the street photo and sheet 40 at 1480 × 860. The updated lettering fills more of each panel. The visor lips and recessed lens shading separate unlit faces from the housing. The bridge uses the existing profile, concrete grain and local shading around the cap, slab and column connections. Both junctions retained the 2048 × 2048 shadow map. The sky and light levels change independently of the photo and sheet textures.
+
+A 256 × 128 local environment test took 5.52 s to enable controls in the software renderer. Computing the sky and ground colors directly from the reflection angle on steel avoids filtering the environment at startup. Night reflections are subdued. The bright areas near lamps remain for milestone 5.
+
 ### 3. Vegetation and aerial transitions
 
-- [ ] In `src/context.ts`, vary tree silhouettes, foliage and trunks using a few reusable forms. Retain the 80 recorded tree locations, crown sizes and heights. Keep the illustrative tree line out of Overview and Site plan.
-- [ ] Break up solid green areas with restrained grass variation. Give existing building shells simple roof edges, muted facade variation and shaded windows. Keep buildings visually secondary.
-- [ ] Soften the rectangular site boundary by matching ground tones and blending the outer terrain into the registered aerial. Address conspicuous road and bridge cutoffs with simplified context beyond the drawing limits where useful. Keep plan markings inside their source limits.
-- [ ] Preserve the NAIP image proportions and tie point. Keep all illustrative extensions separate from review geometry, measurements and sight-line checks.
+- [x] In `src/context.ts`, vary tree silhouettes, foliage and trunks using a few reusable forms. Retain the 80 recorded tree locations, crown sizes and heights. Keep the illustrative tree line out of Overview and Site plan.
+- [x] Break up solid green areas with restrained grass variation. Give existing building shells simple roof edges, muted facade variation and shaded windows. Keep buildings visually secondary.
+- [x] Soften the rectangular site boundary by matching ground tones and blending the outer terrain into the registered aerial. Address conspicuous road and bridge cutoffs with simplified context beyond the drawing limits where useful. Keep plan markings inside their source limits.
+- [x] Preserve the NAIP image proportions and tie point. Keep all illustrative extensions separate from review geometry, measurements and sight-line checks.
 
 **Done when** the site reads continuously in Overview and the skyline looks natural from Driver and Pedestrian. Confirm the aerial registration test still passes.
+
+#### Milestone 3 review
+
+The first distant tree forms looked angular at driver height. A shared leaf texture now breaks up the skyline and covers curved clusters on the measured trees. The three crown forms use the original locations, radii and heights. The browser checks all 80 records to 0.001 ft and the margin texture against the registered aerial to 0.001 m. Buildings retain their footprints and heights with muted trim, shaded windows and simple roof edges.
+
+The backdrop blends the outside margins into the same NAIP texture and continues six approaches and both bridge ends without extending the paint. Site plan and the closer overhead presets omit the backdrop. Only perspective views include the distant tree line. The transitions are approximate, especially where the aerial shows older pavement. See [assumptions](ASSUMPTIONS.md).
+
+#### Combined desktop review
+
+Compared local production previews of the milestone 1 and milestone 3 builds at 1480 × 860, device scale 1. Both runs used Chromium 160.0.8195.19 and SwiftShader on the same four-vCPU Intel Core i7-9700K VM. Startup is the median of three fresh browser contexts. Interaction times are mean intervals between scene renders, counting both halves of Compare as one update.
+
+| Measure | Milestone 1 | Milestone 3 |
+| --- | ---: | ---: |
+| Initial Overview transfer, bytes | 630,070 | 633,092 |
+| Standalone HTML, bytes | 5,523,455 | 5,532,605 |
+| Navigation to enabled controls | 3.07 s | 4.77 s |
+| Crosswalk orbit, 12 updates | 598 ms | 595 ms |
+| WB stop divider, 10 updates | 703 ms | 616 ms |
+| WB stop demo, 12 frames | 492 ms | 453 ms |
+
+Startup remains slower on the software renderer after simplifying the reflection calculation, sharing the foliage and metal textures and overlapping the aerial request with geometry generation. The final three opening times ranged from 4.13 to 4.92 s. The short interaction samples showed no slowdown. Check startup and motion on a physical desktop GPU before drawing performance conclusions.
+
+The shared WB stop pavement patch stayed identical across Existing, Proposed and both divider positions. Reviewed both crossings, four driver views, Overview, both Pole A layouts, night, Northbound Changes, sheet 40 and the northbound street photo. A small depth offset cleared patches of grass showing through the margin in portrait Overview. Reviewed the PDF overlays for sheets 24–27, 38, 40 and 41. The plan inputs and camera records are unchanged.
+
+The data check, production build and PDF audit passed. All nine browser checks passed on the final revision across two runs after the first process stopped following check six. The offline viewer opened with networking disabled. Both GLBs passed glTF validation with zero warnings and errors. The exports omit the backdrop and its illustrative approaches.
 
 ### 4. Desktop controls and navigation
 

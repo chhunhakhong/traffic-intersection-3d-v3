@@ -4,7 +4,7 @@ import curbs from "../data/curbs.json";
 const ft = 0.3048;
 export const roadFt = { west: -400, south: -240, width: 960, height: 467 };
 
-function randomSequence(seed: number) {
+export function randomSequence(seed: number) {
   return () =>
     (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296;
 }
@@ -50,7 +50,7 @@ function joint(pixel: number, spacing: number) {
 const tiles = {
   road: { size: 1024, seed: 116, widthFt: 30, heightFt: 24 },
   walk: { size: 512, seed: 412, widthFt: 12, heightFt: 12 },
-  grass: { size: 512, seed: 76, widthFt: 31, heightFt: 31 },
+  grass: { size: 512, seed: 76, widthFt: 79, heightFt: 79 },
   paint: { size: 256, seed: 38, widthFt: 4, heightFt: 4 },
 };
 
@@ -62,6 +62,7 @@ function detail(kind: keyof typeof tiles) {
   const mottling = noise(random, 13),
     grit = noise(random, size / 4);
   const strokes = noise(random, size / 32, size);
+  const meadow = noise(randomSequence(178), 5, 7);
   for (let y = 0, i = 0; y < size; y++) {
     for (let x = 0; x < size; x++, i += 4) {
       const u = x / size,
@@ -69,9 +70,12 @@ function detail(kind: keyof typeof tiles) {
       const fleck = random() - 0.5;
       const patch = mottling(u, v),
         grain = grit(u, v);
-      let tone: number;
+      let tone: number,
+        tint = 0;
       if (kind === "grass") {
-        tone = 196 + fleck * 74 + patch * 7 + grain * 23;
+        const broad = meadow(u, v) * 9;
+        tone = 193 + fleck * 76 + patch * 9 + grain * 26 + broad;
+        tint = patch * 10 + broad;
       } else if (kind === "paint") {
         tone = 244 + fleck * 33 + patch * 6 + grain * 8;
       } else {
@@ -81,7 +85,7 @@ function detail(kind: keyof typeof tiles) {
         tone += (u < 0.5 ? 2 : -2) + (v < 0.5 ? -2 : 2);
         if (random() < 0.045) tone -= random() * 80;
       }
-      pixels.data[i] = tone + (kind === "grass" ? patch * 9 : 0);
+      pixels.data[i] = tone + tint;
       pixels.data[i + 1] = tone;
       pixels.data[i + 2] = tone;
       pixels.data[i + 3] = 255;
@@ -115,7 +119,7 @@ function siteFinish() {
         ctx.closePath();
       }
     }
-    ctx.lineWidth = 1.6;
+    ctx.lineWidth = 2.2;
     ctx.lineJoin = "round";
     ctx.stroke();
     ctx.globalCompositeOperation = "destination-in";
@@ -131,7 +135,7 @@ function siteFinish() {
         v = y / h;
       const variation = broad(u, v) + medium(u, v) * 0.7 + fine(u, v) * 0.45;
       const edge = pixels.data[i + 3] / 255;
-      pixels.data[i] = 195 + variation * 45 - edge * 95;
+      pixels.data[i] = 195 + variation * 45 - edge * 140;
       pixels.data[i + 1] = 220 + variation * 28;
       pixels.data[i + 3] = 255;
     }
@@ -140,6 +144,32 @@ function siteFinish() {
   const map = new T.CanvasTexture(ctx.canvas);
   map.channel = 1;
   return map;
+}
+
+// Wrap a shared mottled zinc finish around the tubes and fittings.
+function galvanized() {
+  const ctx = canvas(128, 512);
+  const pixels = ctx.createImageData(128, 512);
+  const random = randomSequence(249);
+  const patches = noise(random, 24, 96);
+  for (let i = 0; i < 128 * 512; i++) {
+    const tone =
+      234 +
+      14 * patches((i % 128) / 128, Math.floor(i / 128) / 512) +
+      30 * (random() - 0.5);
+    pixels.data[4 * i] = pixels.data[4 * i + 1] = pixels.data[4 * i + 2] = tone;
+    pixels.data[4 * i + 3] = 255;
+  }
+  ctx.putImageData(pixels, 0, 0);
+  const map = new T.CanvasTexture(ctx.canvas);
+  map.wrapS = map.wrapT = T.RepeatWrapping;
+  map.colorSpace = T.SRGBColorSpace;
+  return new T.MeshStandardMaterial({
+    color: "#b5bec6",
+    map,
+    metalness: 0.68,
+    roughness: 0.34,
+  });
 }
 
 export type Finishes = ReturnType<typeof finishes>;
@@ -173,6 +203,7 @@ export function finishes() {
   const curb = material(walk, "#ded9cb", 1, 0.65);
   curb.vertexColors = true;
   return {
+    steel: galvanized(),
     road: material(detail("road"), "#969799", 0.96),
     grass: material(detail("grass"), "#819f5f", 1),
     curb,

@@ -1,5 +1,6 @@
 import * as T from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { contacts, reflections } from "./lighting";
 import { demonstration } from "./demonstration";
 import { review, sightlines, type Sheet, type Photo } from "./review";
 import cameras from "../data/cameras.json";
@@ -37,6 +38,8 @@ export function createViewer(
   renderer.shadowMap.autoUpdate = false;
   host.append(renderer.domElement);
   const scene = new T.Scene();
+  const shading = contacts(site);
+  const reflection = reflections(site.steel);
   // A steady, on-demand camera is sufficient for this static study.
   const sky = new T.Mesh(
     new T.SphereGeometry(650, 32, 24),
@@ -50,12 +53,12 @@ export function createViewer(
       return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+1.),f.x),f.y);}
     void main(){
       vec3 d=normalize(dir);
-      vec3 sky=mix(vec3(.82,.885,.94),vec3(.11,.345,.64),smoothstep(-.12,.37,d.y));
+      vec3 sky=mix(vec3(.78,.873,.945),vec3(.063,.264,.56),smoothstep(-.045,.44,d.y));
       vec2 p=d.xz*1.55/max(.02,d.y);
       float cloud=0.,wt=.5;
       for(int i=0;i<6;i++){cloud+=wt*noise(p);p=p*2.08+7.2;wt*=.53;}
-      sky=mix(sky,vec3(.99,.97,.965),.66*smoothstep(.52,.82,cloud)*smoothstep(.02,.13,d.y));
-      sky+=vec3(1.,.82,.6)*.4*pow(max(0.,dot(d,normalize(vec3(.7,1.,.6)))),7.);
+      sky=mix(sky,vec3(.99,.97,.965),.75*smoothstep(.49,.81,cloud)*smoothstep(.02,.13,d.y));
+      sky+=vec3(1.,.82,.6)*.4*pow(max(0.,dot(d,normalize(vec3(.86,1.,.44)))),10.);
       gl_FragColor=vec4(mix(sky,sky*vec3(.014,.025,.065),night),1.);
       #include <colorspace_fragment>
     }`,
@@ -66,7 +69,13 @@ export function createViewer(
     new T.MeshStandardMaterial({ color: "#82925f" }),
   );
   horizon.position.y = -0.12;
-  const ambient = new T.HemisphereLight(0xe2efff, 0xcbbbab, 1.65);
+  // Balance exposure through the lights, keeping unlit review layers in sRGB.
+  const daylight = { sky: 0xd6e8ff, bounce: 1.46, sun: 2.85 };
+  const ambient = new T.HemisphereLight(
+    daylight.sky,
+    0xd7c9b9,
+    daylight.bounce,
+  );
   scene.add(
     site.backdrop,
     site.base,
@@ -76,9 +85,9 @@ export function createViewer(
     horizon,
     ambient,
   );
-  const sun = new T.DirectionalLight(0xfff1d9, 2.38);
+  const sun = new T.DirectionalLight(0xfff3df, daylight.sun);
   sun.target.position.set(0, 0, 0);
-  sun.position.set(100, 150, 62);
+  sun.position.set(120, 140, 62);
   sun.castShadow = true;
   Object.assign(sun.shadow.camera, {
     left: -102,
@@ -177,9 +186,10 @@ export function createViewer(
     transition = 0;
   aerial.material.color.setScalar(0.42);
   function night(on: boolean) {
-    ambient.intensity = on ? 0.32 : 1.65;
-    sun.intensity = on ? 0.14 : 2.38;
-    ambient.color.set(on ? 0x8aa6ff : 0xe2efff);
+    ambient.intensity = on ? 0.32 : daylight.bounce;
+    sun.intensity = on ? 0.14 : daylight.sun;
+    ambient.color.set(on ? 0x8aa6ff : daylight.sky);
+    reflection.value = on ? 0.1 : 1;
     sky.material.uniforms.night.value = Number(on);
     aerial.material.color.setScalar(on ? 0.055 : 0.42);
     lamps.forEach((lamp) => (lamp.visible = on));
@@ -217,6 +227,7 @@ export function createViewer(
       site.pavement.existing.visible = site.pavement.proposed.visible = false;
       sky.visible = horizon.visible = site.backdrop.visible = false;
     }
+    for (const mesh of shading.foundations) mesh.visible = !photo;
     if (mode === "split") {
       renderer.setScissorTest(true);
       for (const before of [true, false]) {
@@ -358,7 +369,7 @@ export function createViewer(
     site.woods.visible = detail;
     site.backdrop.visible = detail || view === "Overview";
     if (site.mainlanes.visible !== (view !== "Plan")) {
-      site.mainlanes.visible = view !== "Plan";
+      shading.feet.visible = site.mainlanes.visible = view !== "Plan";
       renderer.shadowMap.needsUpdate = true;
     }
     scene.background = new T.Color("#192a34");

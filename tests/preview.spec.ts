@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
-import type { Scene, Camera, Mesh, WebGLRenderer } from "three";
+import survey from "../data/trees.json" with { type: "json" };
+import type { Scene, Camera, InstancedMesh, Mesh, WebGLRenderer } from "three";
 
 declare global {
   interface Window {
@@ -89,6 +90,66 @@ test("NAIP pixels register to the plan origin and both junctions", async ({
   }
 });
 
+test("tree dimensions follow the survey and the margin uses registered aerial pixels", async ({
+  page,
+}) => {
+  const { trees, maxDriftM } = await page.evaluate(() => {
+    const { scene } = window.frame;
+    const trees: number[][] = [];
+    scene.traverseVisible((obj) => {
+      if (!obj.name.startsWith("shared/trees/crowns/")) return;
+      const mesh = obj as InstancedMesh;
+      const matrix = obj.matrix.clone(),
+        p = obj.position.clone();
+      const vertices = mesh.geometry.getAttribute("position");
+      for (let i = 0; i < mesh.count; i++) {
+        mesh.getMatrixAt(i, matrix);
+        const { x, z } = p.setFromMatrixPosition(matrix);
+        let r = 0,
+          h = 0;
+        for (let j = 0; j < vertices.count; j++) {
+          p.fromBufferAttribute(vertices, j).applyMatrix4(matrix);
+          h = Math.max(h, p.y);
+          r = Math.max(r, Math.hypot(p.x - x, p.z - z));
+        }
+        trees.push([x, -z, r, h].map((n) => n / 0.3048));
+      }
+    });
+    const aerial = scene.getObjectByName("shared/aerial/NAIP2022") as Mesh;
+    const edges = scene.getObjectByName(
+      "illustrative/approaches/aerial",
+    ) as Mesh;
+    const corner = (i: number) =>
+      aerial.position
+        .clone()
+        .fromBufferAttribute(aerial.geometry.attributes.position, i);
+    const origin = corner(0),
+      right = corner(1).sub(origin),
+      down = corner(2).sub(origin);
+    const { position, uv } = edges.geometry.attributes;
+    let maxDriftM = 0;
+    for (let i = 0; i < position.count; i++) {
+      const p = origin
+        .clone()
+        .addScaledVector(right, uv.getX(i))
+        .addScaledVector(down, 1 - uv.getY(i));
+      maxDriftM = Math.max(
+        maxDriftM,
+        Math.hypot(p.x - position.getX(i), p.z - position.getZ(i)),
+      );
+    }
+    return { trees, maxDriftM };
+  });
+  expect(maxDriftM).toBeLessThan(0.001);
+  expect(trees).toHaveLength(80);
+  for (const { x, y, r, h } of survey.trees)
+    expect(
+      trees.some((row) =>
+        [x, y, r, h].every((v, i) => Math.abs(row[i] - v) < 0.001),
+      ),
+    ).toBe(true);
+});
+
 test("curb texture follows height and shared pavement stays fixed in Compare", async ({
   page,
 }) => {
@@ -172,10 +233,28 @@ test("inspect both layouts and reset views", async ({ page }, info) => {
   ]) {
     await button(name).click();
     await expect(button(name)).toHaveAttribute("aria-pressed", "true");
-    const { heightFt, calls } = await page.evaluate(() => ({
-      heightFt: window.frame.camera.position.y / 0.3048,
-      calls: window.frame.renderer.info.render.calls,
-    }));
+    const { heightFt, calls, visible } = await page.evaluate(() => {
+      const { scene, camera, renderer } = window.frame;
+      const visible: string[] = [];
+      scene.traverseVisible((obj) => {
+        if (
+          obj.name.startsWith("illustrative/") ||
+          obj.name.startsWith("shared/shading/")
+        )
+          visible.push(obj.name);
+      });
+      return {
+        heightFt: camera.position.y / 0.3048,
+        calls: renderer.info.render.calls,
+        visible,
+      };
+    });
+    const street = ["WB stop", "SB stop", "Crosswalk"].includes(name);
+    expect(visible.includes("illustrative/trees/horizon")).toBe(street);
+    expect(visible.includes("illustrative/approaches")).toBe(
+      street || name === "Overview",
+    );
+    expect(visible.includes("shared/shading/columns")).toBe(name !== "Plan");
     console.log(name, calls, "draw calls");
     expect(
       await page.evaluate(

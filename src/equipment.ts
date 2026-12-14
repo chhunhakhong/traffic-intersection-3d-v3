@@ -19,7 +19,7 @@ function signFace(legend: string, w: number, h: number) {
   const ctx = canvas.getContext("2d")!;
   const { width, height } = canvas;
   const arrow = legend === "left" || legend === "right";
-  ctx.fillStyle = arrow ? "#171a1c" : "#006e49";
+  ctx.fillStyle = arrow ? "#101417" : "#007451";
   ctx.fillRect(0, 0, width, height);
   ctx.strokeStyle = ctx.fillStyle = "#ffffff";
   ctx.beginPath();
@@ -49,31 +49,40 @@ function signFace(legend: string, w: number, h: number) {
   }
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.font = arrow ? "900 62px sans-serif" : "bold 132px sans-serif";
+  ctx.font = arrow
+    ? "900 72px Arial, sans-serif"
+    : "bold 153px Arial, sans-serif";
+  ctx.letterSpacing = arrow ? "1px" : "3px";
   ctx.fillText(
     arrow ? "ONE WAY" : legend,
     width / 2 + (arrow ? (legend === "left" ? 31 : -31) : 0),
-    height * 0.53,
-    width - (arrow ? 138 : 94),
+    height * 0.525,
+    width - (arrow ? 128 : 64),
   );
   const map = new T.CanvasTexture(canvas);
   map.colorSpace = T.SRGBColorSpace;
   map.anisotropy = 8;
-  return new T.MeshStandardMaterial({ map, roughness: 0.7 });
+  return new T.MeshStandardMaterial({
+    map,
+    roughness: 0.65,
+    emissiveMap: map,
+    emissive: 0xffffff,
+    emissiveIntensity: 0.17,
+  });
 }
 
 // Dark bezel, individual emitters and a brighter center remain visible when zoomed.
-function redLens() {
+function lens(lit: boolean) {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 128;
   const ctx = canvas.getContext("2d")!;
-  const gradient = ctx.createRadialGradient(64, 64, 12, 64, 64, 64);
-  gradient.addColorStop(0, "#ff5a32");
-  gradient.addColorStop(0.76, "#ff200a");
-  gradient.addColorStop(1, "#a40d08");
+  const gradient = ctx.createRadialGradient(58, 48, 5, 64, 64, 64);
+  gradient.addColorStop(0, lit ? "#ff7540" : "#35404a");
+  gradient.addColorStop(0.76, lit ? "#ff1908" : "#172027");
+  gradient.addColorStop(1, lit ? "#940702" : "#080c10");
   ctx.fillStyle = gradient;
   ctx.fillRect(0, 0, 128, 128);
-  ctx.fillStyle = "#ffad7260";
+  ctx.fillStyle = lit ? "#ffbf7da0" : "#98b9d62b";
   for (let x = 4; x < 128; x += 6)
     for (let y = 4; y < 128; y += 6) {
       ctx.beginPath();
@@ -82,10 +91,16 @@ function redLens() {
     }
   const map = new T.CanvasTexture(canvas);
   map.colorSpace = T.SRGBColorSpace;
-  return new T.MeshBasicMaterial({ map });
+  return lit
+    ? new T.MeshBasicMaterial({ map })
+    : new T.MeshStandardMaterial({ map, metalness: 0.18, roughness: 0.31 });
 }
 
-export function equipment(pole: Pole, mode: Condition) {
+export function equipment(
+  pole: Pole,
+  mode: Condition,
+  steel: T.MeshStandardMaterial,
+) {
   const group = new T.Group();
   group.name = mode + "/pole/" + pole.id;
   group.scale.setScalar(0.3048);
@@ -93,14 +108,13 @@ export function equipment(pole: Pole, mode: Condition) {
     layout = pole.sheet === north.sheet ? north : plan;
   const material = (color: string, metalness = 0, roughness = 0.74) =>
     new T.MeshStandardMaterial({ color, metalness, roughness });
-  const steel = material("#a6b1b9", 0.46, 0.38),
-    hardware = material("#64727c", 0.5, 0.42);
-  const black = material("#202327"),
-    face = material("#101419"),
+  const hardware = material("#73818a", 0.38, 0.42);
+  const black = material("#292d32"),
+    face = material("#0d1015"),
     concrete = material("#aaa79e");
   const trim = material("#ffc814"),
     porcelain = material("#eceae0");
-  const red = redLens();
+  const red = lens(true);
   const lenses = [
     red,
     new T.MeshBasicMaterial({ color: 0xffbe18 }),
@@ -108,11 +122,12 @@ export function equipment(pole: Pole, mode: Condition) {
   ];
   const arrowRed = new T.MeshBasicMaterial({ color: 0xff3322 });
   black.side = T.DoubleSide;
-  const glass = material("#272929", 0.15, 0.24);
+  const glass = lens(false);
   // Bake static paint into vertex colors. Keep specular metal, textured
   // faces and lenses separate from the matte finish.
+  const lip = material("#444a52");
   const matte = new T.MeshStandardMaterial({
-    roughness: 0.74,
+    roughness: 0.56,
     vertexColors: true,
     side: T.DoubleSide,
   });
@@ -128,6 +143,7 @@ export function equipment(pole: Pole, mode: Condition) {
     geo.translate(pos.x, pos.y, pos.z);
     if (
       mat instanceof T.MeshStandardMaterial &&
+      mat !== matte &&
       !mat.map &&
       mat.metalness === 0
     ) {
@@ -351,9 +367,16 @@ export function equipment(pole: Pole, mode: Condition) {
         Math.PI * 1.42,
       );
       visor.rotateX(-Math.PI / 2);
-      // Cylinder axis becomes -Z and the open sector is below the lens.
-
-      add(visor, black, local(x, y, 0.74), rot);
+      // Darken the recessed end, with a thin rolled edge catching skylight.
+      const colors = [];
+      const vertices = visor.getAttribute("position");
+      for (let j = 0; j < vertices.count; j++)
+        colors.push(...(vertices.getZ(j) < 0 ? face : black).color.toArray());
+      visor.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
+      add(visor, matte, local(x, y, 0.74), rot);
+      const rim = new T.TorusGeometry(0.51, 0.014, 4, 32, 1.42 * Math.PI);
+      rim.rotateZ(-0.21 * Math.PI);
+      add(rim, lip, local(x, y, 1.09), rot);
       const turn = h.kind === "h4";
       add(
         new T.CircleGeometry(0.457, 32),
@@ -429,7 +452,9 @@ export function equipment(pole: Pole, mode: Condition) {
     }
     // Sign plates and housings already cast shadows for the flush artwork.
     mesh.castShadow = mat === matte || mat === steel || mat === hardware;
-    mesh.receiveShadow = !(mat instanceof T.MeshBasicMaterial);
+    mesh.receiveShadow =
+      !(mat instanceof T.MeshBasicMaterial) &&
+      !(mat instanceof T.MeshStandardMaterial && mat.emissiveMap);
     group.add(mesh);
     for (const g of parts) g.dispose();
   }

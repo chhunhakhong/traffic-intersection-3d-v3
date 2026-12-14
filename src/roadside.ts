@@ -8,14 +8,14 @@ import type { Condition } from "./site";
 
 type Phase = Condition | "shared";
 const colors = {
-  steel: "#a8b3bb",
-  black: "#181c20",
+  black: "#262b30",
   button: "#edac20",
   slab: "#d1cbbc",
   lid: "#62696b",
   white: "#f9f8ec",
 };
 type Finish =
+  | "steel"
   | keyof typeof colors
   | "ped"
   | "crossing"
@@ -34,7 +34,8 @@ function graphic(kind: Finish) {
   c.width = c.height = 384;
   const g = c.getContext("2d")!;
   const text = (value: string, x: number, y: number, size: number) => {
-    g.font = "bold " + size + "px sans-serif";
+    g.font = "bold " + size + "px Arial, sans-serif";
+    g.letterSpacing = "1px";
     g.textAlign = "center";
     g.textBaseline = "middle";
     g.fillText(value, x, y, 345);
@@ -110,13 +111,18 @@ function graphic(kind: Finish) {
   }
   const map = new T.CanvasTexture(c);
   map.colorSpace = T.SRGBColorSpace;
-  map.anisotropy = 4;
+  map.anisotropy = 8;
   return kind === "ped" || kind === "crossing"
     ? new T.MeshBasicMaterial({ map })
-    : new T.MeshStandardMaterial({ map });
+    : new T.MeshStandardMaterial({
+        map,
+        roughness: 0.73,
+        emissiveMap: map,
+        emissive: 0x505050,
+      });
 }
 
-export function roadside(phase: Phase) {
+export function roadside(phase: Phase, steel: T.MeshStandardMaterial) {
   const group = new T.Group();
   group.scale.setScalar(0.3048);
   const parts = new Map<Finish, T.BufferGeometry[]>();
@@ -295,14 +301,17 @@ export function roadside(phase: Phase) {
     }
   for (const [key, list] of parts) {
     const mat =
-      key in colors
-        ? new T.MeshStandardMaterial({
-            color: colors[key as keyof typeof colors],
-          })
-        : graphic(key);
+      key === "steel"
+        ? steel
+        : key in colors
+          ? new T.MeshStandardMaterial({
+              color: colors[key as keyof typeof colors],
+              roughness: key === "black" ? 0.56 : 0.86,
+            })
+          : graphic(key);
     const mesh = new T.Mesh(mergeGeometries(list), mat);
     if (key === "crossing") mesh.name = "proposed/pedestrian/demo-crossings";
-    mesh.castShadow = mesh.receiveShadow = key in colors;
+    mesh.castShadow = mesh.receiveShadow = key === "steel" || key in colors;
     group.add(mesh);
   }
   return group;

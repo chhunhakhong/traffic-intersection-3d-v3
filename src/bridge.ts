@@ -1,4 +1,5 @@
 import * as T from "three";
+import type { Finishes } from "./finishes";
 import profile from "../data/bridge.json";
 import { surface, type Surface } from "./surfaces";
 
@@ -27,20 +28,41 @@ const point = (s: number, q: number, z: number) => [
   z * 0.3048,
 ];
 
-export function bridge() {
+export const bridgeLimits = [-235, 207] as const;
+export const deckHalfFt = half;
+
+// The backdrop continues the sampled grade, then drops to meet the aerial.
+// The outermost point on each side follows the existing bank toe.
+export function bridgeSection(limit: number, distanceFt: number, q: number) {
+  const v = limit + Math.sign(limit) * distanceFt;
+  const bank = Math.abs(q) > half;
+  const s = station(v, q);
+  const z = bank ? 0.45 : height(s);
+  const xyz = point(
+    s,
+    q,
+    T.MathUtils.lerp(z, 0, T.MathUtils.smoothstep(distanceFt, 95, 288)),
+  );
+  const [x, y] = xyz;
+  return { xyz, u: x * ax + y * ay, v: x * nx + y * ny };
+}
+
+export function bridge(materials: Finishes) {
   const group = new T.Group();
   group.name = "shared/bridge/SH249";
   const colors = {
-    deck: "#929394",
-    fascia: "#e1dfd9",
-    beam: "#9f9d96",
-    shadow: "#797d81",
+    deck: "#a6a8ab",
+    fascia: "#ede9de",
+    column: "#e1ddcf",
+    beam: "#bdb9ae",
+    shadow: "#77787a",
     stripe: "#99342c",
     white: "#fdfbf6",
     yellow: "#efb633",
-    bank: "#879560",
+    bank: "#819957",
   };
   type Finish = keyof typeof colors;
+  const capStations = Object.values(profile.bentsFt).map((b) => b.v);
   const batches = new Map<Finish, Surface>();
   function quad(
     mat: Finish,
@@ -81,8 +103,7 @@ export function bridge() {
       a = b;
     }
   }
-  const lo = -235,
-    hi = 207;
+  const [lo, hi] = bridgeLimits;
   const [[south, skewS], [north, skewN]] = profile.abutments;
   // Subdivide across the skew so that paint and the roadway follow the same grade.
   const grid = (z: number) =>
@@ -176,6 +197,7 @@ export function bridge() {
       section.map(([x, y]) => [q + x, y - structure]),
       south + q * skewS,
       north + q * skewN,
+      4,
     );
   }
   for (const { v, columns } of Object.values(profile.bentsFt)) {
@@ -232,7 +254,21 @@ export function bridge() {
       }
       for (let i = 0; i < 4; i++) {
         const j = (i + 1) % 4;
-        quad("fascia", bottom[i], bottom[j], top[j], top[i]);
+        // Separate the contact at the cap and foot from the sunlit shaft.
+        const atHeight = (k: number, t: number) => [
+          bottom[k][0],
+          bottom[k][1],
+          top[k][2] * t,
+        ];
+        let a = bottom[i],
+          b = bottom[j];
+        for (const t of [0.14, 0.76, 1]) {
+          const c = atHeight(j, t),
+            d = atHeight(i, t);
+          quad("column", a, b, c, d);
+          a = d;
+          b = c;
+        }
       }
     }
   }
@@ -265,14 +301,63 @@ export function bridge() {
     }
   }
   for (const [key, geo] of batches) {
+    const paint = key === "white" || key === "yellow" || key === "stripe";
+    const map = paint
+      ? null
+      : key === "bank"
+        ? materials.grass.map
+        : key === "deck"
+          ? materials.road.map
+          : materials.curb.map;
     const mesh = surface(
       geo,
       new T.MeshStandardMaterial({
         color: colors[key],
+        map,
+        vertexColors: !paint,
+        roughness: key === "deck" ? 0.88 : 1,
         side: T.DoubleSide,
         flatShading: true,
       }),
     );
+    if (!paint) {
+      const uv = [],
+        tones = [];
+      const normal = mesh.geometry.getAttribute("normal");
+      for (const [i, [x, y, z]] of geo.v.entries()) {
+        const s = x * ax + y * ay,
+          q = x * nx + y * ny;
+        // Project formwork onto the dominant plane in bridge coordinates.
+        const along = normal.getX(i) * ax - normal.getZ(i) * ay;
+        if (Math.abs(normal.getY(i)) > 0.7) uv.push(s, q);
+        else uv.push(Math.abs(along) > 0.7 ? q : s, z);
+        const v = (y - 0.045 * x) / 0.3048;
+        const depth = height(s / 0.3048) - z / 0.3048;
+        let shade = 1;
+        if (key === "column") {
+          const top = depth - structure - 2.8;
+          shade =
+            0.96 -
+            0.48 * Math.max(0, 1 - top / 3) -
+            0.35 * Math.max(0, 1 - z / 0.6);
+        } else if (key === "beam" || key === "fascia") {
+          const gap = Math.min(
+            ...capStations.map((station) => Math.abs(v - station)),
+          );
+          const cap = 1 - T.MathUtils.smoothstep(gap, 1.8, 7);
+          const slab =
+            1 - T.MathUtils.smoothstep(depth, profile.slabFt, structure);
+          if (depth >= profile.slabFt - 0.02)
+            shade -= (key === "beam" ? 0.5 : 0.24) * slab + 0.24 * cap;
+        }
+        tones.push(shade, shade, shade);
+      }
+      mesh.geometry.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
+      mesh.geometry.setAttribute(
+        "color",
+        new T.Float32BufferAttribute(tones, 3),
+      );
+    }
     mesh.castShadow = key !== "white" && key !== "yellow";
     mesh.receiveShadow = key !== "deck";
     mesh.name = "shared/bridge/" + key;
