@@ -1,156 +1,150 @@
-# SH 249 at Spring Cypress Road · Visual improvement plan
+# Making SH 249 at Spring Cypress Road look real
 
-**Milestones 1–5 complete.** The next review is a desktop GPU check of night lighting, navigation and motion. The measurements below use software rendering. Keep the existing camera IDs, plan records and local-only runtime.
+**Planning only · Based on `8a502c1` · Next up is Phase 0.** The current viewer, controls, plan data and downloads are the starting point. The proposed changes and performance targets have yet to be tested.
 
-## Design decisions
+[Output options](#choose-the-output-by-what-people-need-to-do) · [Phases](#phases-and-stopping-points) · [Verification](#how-to-judge-and-ship-each-phase) · [Next session](#next-session)
 
-- **One viewer.** Keep Existing, Proposed, Changes and Compare in their current roles. Keep Site plan as a camera preset. Use the existing Tools menu, Labels toggle, Tour and fullscreen controls. A person comparing two layouts should be able to change lighting or hide labels without changing their view or losing their selection. No separate presentation or engineering mode.
-- **Desktop first.** A larger download is acceptable when the improvement is visible and the viewer still opens and responds comfortably on desktop. There is no 10 MB ceiling. Keep current mobile tests and take simple responsive fixes as opportunities arise. Skip a dedicated mobile redesign.
-- **Simple surroundings.** Use the existing tree measurements, building footprints, aerial and two photo overlays. No additional site photography, business reconstruction, storefront branding or detailed commercial lots. Spend effort on the road, bridge, signals and visible edges of the site.
-- **Preserve the comparison.** Share lighting, surroundings and surface treatment across layouts. Keep the camera, lens and texture coordinates fixed when switching. Differences should come from the project records. Keep Changes colors, plan excerpts and photo overlays readable and faithful to their source colors.
+## Recommendation
 
-## Desktop review views
+Keep **one editable Three.js model**. Improve the browser viewer first, preserve the single-file HTML, and use the same model for an optional offline render of a few important views. Start with the **turn lane, west crossing and bridge opening**. That short stretch puts concrete, paint, galvanized steel, foliage, deep shade and bright sky in one frame. It also has a 16-second walk we can replay to catch details that flicker or slide.
 
-Capture matching before and after images from a reset camera at a consistent desktop viewport, such as 1480 × 860. Save baselines outside `test-results/` before rerunning Playwright, which clears that directory. Use the gallery in [README.md](README.md) for orientation.
+![Current Channel view, with the ramp in front, the bridge on the left and the mast arm above the crossing](docs/images/channel.jpg)
 
-| Preset | What to inspect |
-| --- | --- |
-| Pole A | Steel highlights, lenses, sign lettering, pole bases and distant tree silhouettes. Repeat at night. |
-| Driver (`WB stop`) | Pavement at a shallow angle, signal contrast, horizon and continuity across the Compare divider. |
-| Pedestrian (`Crosswalk`) | Slab joints, curb faces, paint, warning pads, bridge shade and the far sidewalk. |
-| Overview | Both junctions in one frame, bridge ends, aerial seams and repeating textures. |
-| Site plan (`Plan`) and Northbound | Check sheet alignment, labels, Changes colors and whether improvements carry across to the second junction. |
+The first convincing result should be visible from **Channel**. At the bottom of the frame, light catches the broom finish on the ramp and the tops of the warning domes. Across the road, a narrow highlight follows the mast. On the left, you can see daylight bounce off the pavement onto the lower columns, with dark seams where beams meet the deck. Beyond them the road continues toward the other junction. Dragging Compare should change the installation while the sun, grain and background stay put.
 
-## Implementation order
+The reference images work because light reveals how things are made and where they've been used. Here, the equivalent of light through a broken window is the bright opening under SH 249. The equivalent of worn tile is concrete polished along travel paths, rougher at the edge, with a little grit collecting at the curb. **Spend the first effort on those relationships.** A custom C++ light solver would still need convincing surfaces, believable surroundings and a way to keep both layouts synchronized.
 
-### 1. Pavement and concrete
+## What the current views tell us
 
-- [x] Capture the desktop baseline and record opening measurements before changing rendering. Start in `src/surfaces.ts`. Keep the existing plan polygons, elevations, paint boundaries and cameras fixed.
-- [x] Give roadway concrete, sidewalks, curb faces, grass and striping distinct finishes. Keep fine aggregate at close range and add broader, subtle tone and roughness variation that survives at driver distance. Use the existing world scale and give vertical curb faces texture coordinates that vary with height.
-- [x] Try subtle joint shading, wear along the pavement edges and slight variation in paint reflectivity. Keep warning tiles distinct, lettering crisp and black contrast markings legible. Avoid invented damage, prominent tire tracks or aging that implies a change in project scope.
-- [x] Compare procedural detail with small, reusable local material maps where helpful. Check for visible tiling overhead and shimmer while orbiting. Use deterministic placement so the surface stays still across comparisons.
+These are visual observations and proposed treatments. The two [credited street photos](SOURCE_DATA.md#inputs) are useful for scale, contrast and surface character. They show different weather and viewpoints from the gallery. They cannot establish plan-existing equipment locations, pavement distress, grades or lighting levels.
 
-**Done when** the crosswalk has visible material depth, the driver view reads cleanly toward the horizon, and switching or dragging Compare introduces no shift in shared pavement detail. Review this pass before changing the lighting so its effect is easy to judge.
+| Inspect | What's visible now | First improvement to try |
+| --- | --- | --- |
+| [Channel](docs/images/channel.jpg) and [Crosswalk](docs/images/walk.jpg) | Slabs have grain, but concrete and paint look similarly smooth in oblique light. The ramp edges are unusually clean. | Separate the way paint, broomed slabs, curb faces and warning domes catch light. Concentrate variation at joints and shared edges. |
+| [Westbound Compare](docs/images/driver.jpg) and [the view out from under the deck](data/reference/1503912631573961_photo.jpg) | The photo shows directional grooves, a dirty gutter, a deep band of shade and strong differences between faces of the same support. | Test fine relief at driver height and bounce light on one row of columns. Look back toward the opening from `EB stop`. |
+| [Pole A](docs/images/proposed.jpg) and [night](docs/images/night.jpg) | The faces are legible. The long arm has little to reflect, and the road behind it dissolves into a wall of trees. | Let metal pick up sky, road and bridge. Give the approach a visible path into the distance. |
+| [Northbound photo](data/reference/28581715364843976_photo.jpg) and [Overview](docs/images/overview.jpg) | The photo has overlapping trees, roadside structures and irregular grass edges. From above, sharp modeled areas meet a soft aerial. | Add depth in layers using the recorded trees and footprints. Preserve the registered aerial for orientation. |
+| [Traffic demo](docs/images/traffic.jpg) | The close walker, slab-sided cars and dark windows reveal the simplified models. | Improve silhouettes, glass and contact with pavement once the static scene works. Keep traffic optional. |
 
-#### Milestone 1 review
+Both street photos are by graharg on Mapillary, cropped and lens-corrected under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Use the existing copies for comparison only. No new street photography or individual business reconstruction is needed.
 
-Compared reset views at 1480 × 860 before any lighting changes. The crosswalk and turn lane show grain on the paint, lighter sidewalk panels and shaded curb faces without vertical streaks. The first pass repeated a conspicuous grass pattern overhead. A larger, lower-contrast tile reduced that effect. Six successive Crosswalk orbit captures showed no obvious shimmer in the paint or joints. Checked both Pole A layouts, Pole A at night, Overview, Northbound in Changes, both pedestrian crossings and the sheet 40 overlay. Warning pads, letter openings and black contrast strokes remain distinct. The existing aerial cutoffs and bright night poles remain for later milestones.
+## Choose the output by what people need to do
 
-The viewer builds four small detail maps once per site and shares a single non-repeating roughness and shading map. This keeps fine grain local while avoiding a repeating pattern of broad stains. No new image downloads, plan edits or changes to surface elevations, cameras or lighting. The desktop test compares a 160 × 60 px patch across a WB stop joint. Existing, Proposed and Compare at 35% and 65% produced identical pixels. It also checks the vertical texture span on both sets of 6 in curb faces. The PDF vector checks passed, the offline HTML opened with networking disabled and both GLBs passed glTF validation without warnings or errors.
+| Route | Advantages | Costs and limits | Decision |
+| --- | --- | --- | --- |
+| Three.js WebGL 2 on the web and in `SH249.html` | Keeps live Compare, saved cameras, plan tools, mobile coverage and offline use. Improvements reach both junctions. | Every effect competes with navigation and two views in Compare. Embedded maps increase the HTML size. | **Primary delivery.** Put the best affordable improvements here. |
+| Higher-detail assets in the same viewer | Larger local textures, better shadows or baked lighting can load after controls work. Same cameras and controls. | More memory and more combinations to test. A single HTML file still carries every embedded byte. | **Preferred interactive upgrade** if measurements justify it. Offer a local static folder for the heavier version. |
+| Blender Cycles stills or a short film | Path-traced bounce, reflections and soft shadows at presentation resolution. Useful as a lighting reference even for the browser. | Render time, material translation and camera matching. Viewers can't move freely in a film. | **Preferred companion.** Try one matched still before committing to a sequence. Blender can render the generated geometry without hand-modeling the site. |
+| Three.js WebGPU with node materials | Opens up compute and advanced effects while retaining a web interface. | The [migration guide](https://threejs.org/manual/pages/webgpurenderer.html) calls for porting custom shaders and material hooks. That includes our sky and steel. The WebGL fallback still needs testing. | Revisit for a specific effect or measured bottleneck. |
+| Native desktop application, e.g. Unreal Engine with [Lumen](https://dev.epicgames.com/documentation/en-us/unreal-engine/lumen-technical-details-in-unreal-engine) | Dynamic indirect light and reflections during free exploration. | Hardware requirements, packaging, scene import and a second implementation of any review tools. | Consider only if high-detail **free movement** becomes essential and the web trial falls short. |
 
-| Local production preview | Before | After |
-| --- | ---: | ---: |
-| Initial Overview transfer, bytes | 628,709 | 630,070 |
-| Standalone HTML, bytes | 5,521,483 | 5,523,455 |
-| Navigation to enabled controls, median of three fresh browser contexts | 3.30 s | 3.24 s |
-| Crosswalk orbit, 12 updates | 652 ms | 608 ms |
-| WB stop divider, 10 updates | 767 ms | 777 ms |
-| WB stop demo, 12 frames | 531 ms | 505 ms |
+The single-file format affects packaging. A folder alone will not make a frame faster. If the goal is a beautiful 4K comparison for a meeting, the offline stills are the shortest route after the first material pass. If the goal is exploring every angle, continue through the browser phases.
 
-Chromium 160.0.8195.19 with SwiftShader on a four-vCPU Intel Core i7-9700K VM, device scale 1. Transfer sums browser Resource Timing transfer sizes for the navigation, JS, CSS and aerial. Interaction rows give mean intervals between scene renders, counting each pair of Compare renders once. These short software-rendered samples are regression checks only. Check motion and shimmer on a physical desktop GPU before drawing performance conclusions.
+## Phases and stopping points
 
-### 2. Daylight, equipment and bridge
+**First decision point is the end of Phase 2.** Review the whole walk then. If it feels convincing, extend the approach to the rest of the site. If the bridge still looks flat, bring the Phase 6 lighting test forward before adding more detail.
 
-- [x] Tune sun, sky, exposure and indirect light in `src/viewer.ts`. Test a compact local environment for reflections. Add soft contact shading at bases, curb edges and column feet. Check both junctions before increasing shadow resolution.
-- [x] In `src/equipment.ts` and `src/roadside.ts`, refine galvanized steel, black housings, visor depth cues, lens faces and sign lettering. Prioritize visible material differences at Pole A. Keep the generated assemblies, IDs and mounting stations.
-- [x] In `src/bridge.ts`, vary the concrete finish on the deck, beams, barriers and columns. Make the underside darker near beam intersections while keeping equipment beneath the bridge visible. Preserve the sampled deck profile.
-- [x] Check that lighting adjustments leave the sky, photo backdrop, plan sheets and comparison highlights correctly exposed. Try more expensive effects only if the simpler pass leaves a visible problem.
+| Phase | What to bring back for review | Relative effort |
+| --- | --- | --- |
+| 0 | Fixed views, paired photo references and a performance baseline | Small |
+| 1 | Three material treatments under identical light, then one finished crossing | Medium |
+| 2 | A daylight walk and a view through the bridge with usable detail in sun and shade | Large |
+| 3 | Close views of both sides of the equipment and the bridge connections | Medium |
+| 4 | Four approaches with convincing depth and a clean overhead view | Large |
+| 5 | The same site after dark and one full demo cycle | Medium to large |
+| 6 | An optional matched offline still, then a decision on baked light or a film | Medium for the still, large for a repeatable bake |
 
-**Done when** poles and columns appear grounded, the bridge has readable depth, and the signals remain easy to distinguish in sunlight and shade.
+Effort estimates assume the current model stays editable in Three.js. Treat each checkbox as a reviewable piece of work. Split larger phases across chats and leave the next action at the top of this file.
 
-#### Milestone 2 review
+### 0 · Establish a fair comparison
 
-Compared both Pole A layouts, the night preset, both crossings, the northbound approach, Changes, the street photo and sheet 40 at 1480 × 860. The updated lettering fills more of each panel. The visor lips and recessed lens shading separate unlit faces from the housing. The bridge uses the existing profile, concrete grain and local shading around the cap, slab and column connections. Both junctions retained the 2048 × 2048 shadow map. The sky and light levels change independently of the photo and sheet textures.
+- [ ] Save reset views outside `test-results/` before Playwright clears it. Use 1480 × 860 at device scale 1, labels off, static traffic and fixed daylight. Capture Channel, Crosswalk, EB stop, WB stop in Compare, Pole A day and night, NB stop, NB walk and Overview. Keep the original framing for each.
+- [ ] Use the two poses in [data/photos.json](data/photos.json) for a **scene-only** comparison against each local photo. The current photo tool hides the base and pavement. A future diagnostic capture should retain the whole scene and reuse the lens, crop and off-center projection in [src/review.ts](src/review.ts). Compare the resulting images side by side. Never move plan objects to fit the picture.
+- [ ] Measure cold open, motion, Compare and download costs using the protocol below. Record any missing hardware results as pending. Capture a short walk and slow pan for motion review.
 
-A 256 × 128 local environment test took 5.52 s to enable controls in the software renderer. Computing the sky and ground colors directly from the reflection angle on steel avoids filtering the environment at startup. Night reflections are subdued. The bright areas near lamps remain for milestone 5.
+**Exit** with repeatable frames, timings where available and three marked areas to judge again at the same scale. Use the near ramp, shaded bridge bay and road beyond Pole A. If hardware is unavailable, continue visual trials and leave the default quality decision open.
 
-### 3. Vegetation and aerial transitions
+### 1 · Make the concrete and paint respond to light
 
-- [x] In `src/context.ts`, vary tree silhouettes, foliage and trunks using a few reusable forms. Retain the 80 recorded tree locations, crown sizes and heights. Keep the illustrative tree line out of Overview and Site plan.
-- [x] Break up solid green areas with restrained grass variation. Give existing building shells simple roof edges, muted facade variation and shaded windows. Keep buildings visually secondary.
-- [x] Soften the rectangular site boundary by matching ground tones and blending the outer terrain into the registered aerial. Address conspicuous road and bridge cutoffs with simplified context beyond the drawing limits where useful. Keep plan markings inside their source limits.
-- [x] Preserve the NAIP image proportions and tie point. Keep all illustrative extensions separate from review geometry, measurements and sight-line checks.
+- [ ] **First checkpoint, one material.** Hold the sky and camera fixed. Compare the existing road, a procedural relief map, and one locally prepared concrete sample with the same physical scale. Use Channel and WB stop, then check the walk. Keep the simplest version whose grooves and aggregate still read at normal viewing size without shimmering.
+- [ ] **Second checkpoint, the crossing.** Carry the winner to the curb, sidewalk and ramp with their own grain direction. Give paint a subtly different sheen while retaining the exact outlines, letter openings and black contrast strokes. Use the existing raised domes. Look for paint that appears to float at the shallowest angle.
+- [ ] Vary broad slab tone, medium joint lips and fine pores independently. Add sparse grit along common curb edges and subtle travel polish only where consistent across layouts. Keep placement deterministic in world metres. Exclude cracks, repairs, standing water and invented lane traces from the review scene.
 
-**Done when** the site reads continuously in Overview and the skyline looks natural from Driver and Pedestrian. Confirm the aerial registration test still passes.
+[The road tile](src/finishes.ts) spans 30 × 24 ft at 1024², about 8.9 × 7.1 mm per texel. The joints are drawn into color. The shared 1024 × 512 roughness and occlusion field spans 960 × 467 ft, roughly 28 cm per texel. **Keep that field for broad variation.** Try a separate 1 m, 1024² fine tile for relief, about 1 mm per texel. This avoids enlarging every slab texture. Use filtering and fade fine detail at distance.
 
-#### Milestone 3 review
+| Material source | Benefit | Risk and how to use it |
+| --- | --- | --- |
+| Seeded procedural maps | Repeatable, compact, aligned with geometry. | Noise alone looks uniform. Use for joints, wear placement, broad variation and the offline fallback. |
+| Scanned material set | Related color, normal and roughness maps capture irregular detail. | Scale, baked shadows and obvious repeats can give it away. Try a clean sample first. [Poly Haven's concrete](https://polyhaven.com/a/concrete) is a candidate for bridge formwork only, with conspicuous grooves to screen out. Check the [asset terms](https://polyhaven.com/license). |
+| Generated imagery | Useful for a custom patch of fine aggregate, mottling or a leaf cluster. | Generated maps can disagree about depth and lighting. Request a seamless, evenly lit, overhead sample without markings. Derive or author the relief and roughness together, inspect a tiled grid under two light directions and reject visible seams or baked highlights. |
 
-The first distant tree forms looked angular at driver height. A shared leaf texture now breaks up the skyline and covers curved clusters on the measured trees. The three crown forms use the original locations, radii and heights. The browser checks all 80 records to 0.001 ft and the margin texture against the registered aerial to 0.001 m. Buildings retain their footprints and heights with muted trim, shaded windows and simple roof edges.
+**Combine one tested sample with procedural placement.** A normal map lets small grooves catch light as the camera moves. Roughness controls how broad or sharp the highlights are. Keep geometry, sign legends, arrows, pads and signal indications driven by the project records. Use [Three.js standard materials](https://threejs.org/docs/pages/MeshStandardMaterial.html) first. Add custom shading only for a demonstrated need such as blending two scales of roughness.
 
-The backdrop blends the outside margins into the same NAIP texture and continues six approaches and both bridge ends without extending the paint. Site plan and the closer overhead presets omit the backdrop. Only perspective views include the distant tree line. The transitions are approximate, especially where the aerial shows older pavement. See [assumptions](ASSUMPTIONS.md).
+**Exit** when the surfaces look distinct in motion, shared pavement stays fixed in Compare and the same treatment works at NB walk. Save before and after crops plus a full frame. Stop adding texture resolution when only a magnified crop improves.
 
-#### Combined desktop review
+### 2 · Give daylight direction and the bridge depth
 
-Compared local production previews of the milestone 1 and milestone 3 builds at 1480 × 860, device scale 1. Both runs used Chromium 160.0.8195.19 and SwiftShader on the same four-vCPU Intel Core i7-9700K VM. Startup is the median of three fresh browser contexts. Interaction times are mean intervals between scene renders, counting both halves of Compare as one update.
+- [ ] **Exposure and reflections.** Test one coherent sky, sun and ground environment against today's procedural sky, hemisphere fill and steel-only horizon reflection in [viewer.ts](src/viewer.ts) and [lighting.ts](src/lighting.ts). Use a small local [prefiltered environment](https://threejs.org/docs/pages/PMREMGenerator.html) after first paint. Remove overlapping steel highlights and rebalance fill. Compare fixed daylight with one optional low sun angle that rakes across the crossing.
+- [ ] **Color.** Keep lighting in linear space, color maps in sRGB and normal and roughness data uncolored. Compare the existing output with a fixed [tone mapper](https://threejs.org/docs/pages/WebGLRenderer.html) that preserves bright detail. Use one exposure per lighting preset on both sides. If adding post-processing, apply [output conversion](https://threejs.org/docs/pages/OutputPass.html) once. Preserve source photos, plan sheets, Changes colors and annotations outside the effect. Check the custom sky and unlit indications too. The goal is useful highlight detail on ordinary displays. HDR monitor output is a separate decision.
+- [ ] **Shadows.** The current 2048² [sun shadow map](https://threejs.org/manual/pages/shadows.html) covers 204 m across, about 10 cm per sample in light space. Try a tighter, stable street-view region with wider coverage retained for Overview. Compare thin arm shadows, curb contacts and clipping at both junctions. Split view currently refreshes shadows for each half. Profile per-condition caching before increasing resolution. Invalidate when sun, visible casters or bridge visibility change.
+- [ ] **Under the deck.** Compare existing vertex shading with a soft gradient driven by distance to open sky and reflected pavement light. Darken the beam intersections, soften the transition toward the opening and retain detail on the columns. Avoid doubling the existing contact decals. Use the offline trial below if this still looks flat.
 
-| Measure | Milestone 1 | Milestone 3 |
-| --- | ---: | ---: |
-| Initial Overview transfer, bytes | 630,070 | 633,092 |
-| Standalone HTML, bytes | 5,523,455 | 5,532,605 |
-| Navigation to enabled controls | 3.07 s | 4.77 s |
-| Crosswalk orbit, 12 updates | 598 ms | 595 ms |
-| WB stop divider, 10 updates | 703 ms | 616 ms |
-| WB stop demo, 12 frames | 492 ms | 453 ms |
+**Exit** when the bright opening, shaded beams and dark signal housings all retain detail at EB stop. Check the reverse direction, the night preset and dragging the divider. Keep neutral daylight as the default. This is the first point to choose between a better interactive scene and immediate presentation renders.
 
-Startup remains slower on the software renderer after simplifying the reflection calculation, sharing the foliage and metal textures and overlapping the aerial request with geometry generation. The final three opening times ranged from 4.13 to 4.92 s. The short interaction samples showed no slowdown. Check startup and motion on a physical desktop GPU before drawing performance conclusions.
+### 3 · Finish the structures people see up close
 
-The shared WB stop pavement patch stayed identical across Existing, Proposed and both divider positions. Reviewed both crossings, four driver views, Overview, both Pole A layouts, night, Northbound Changes, sheet 40 and the northbound street photo. A small depth offset cleared patches of grass showing through the margin in portrait Overview. Reviewed the PDF overlays for sheets 24–27, 38, 40 and 41. The plan inputs and camera records are unchanged.
+- [ ] **Pole A and the island.** Refine mast collars, bracket joints, sign backs and edge highlights. Show the distinction between galvanized metal, painted housings, shaded lens interiors and clear lens covers. Inspect from behind at Channel. The existing model already has bolts, visors and access covers. Spend geometry on visible silhouettes and use surface maps for tiny seams.
+- [ ] **Bridge.** [Bridge beams and columns](src/bridge.ts) currently reuse the curb map. Give them oriented formwork, subtle pores, changes between pours and restrained runoff below edges. Inspect the fascia stripe, beam seats and column feet in side light. Preserve the sampled profile and support positions.
+- [ ] Reuse repeated parts and simplify distant decorative detail. Keep illustrative pieces separate from measurement and sight-line geometry. Carry improvements across both junctions using the same equipment builders.
 
-The data check, production build and PDF audit passed. All nine browser checks passed on the final revision across two runs after the first process stopped following check six. The offline viewer opened with networking disabled. Both GLBs passed glTF validation with zero warnings and errors. The exports omit the backdrop and its illustrative approaches.
+**Exit** when an unlit lens stays distinguishable from a lit one, signs remain legible, close connections look supported and inspection still returns the right IDs. Check the proposed H and R arrows and the shadow of each layout separately.
 
-### 4. Desktop controls and navigation
+### 4 · Make the road continue beyond the intersection
 
-- [x] In `src/main.tsx` and `src/style.css`, keep frequent presets one click away. Group remaining cameras by approach and crossing, with clear direction names. Preserve current preset IDs, shared URLs, reset behavior and tour stops.
-- [x] Let fullscreen controls recede when idle and return on pointer movement or keyboard focus. Keep active tools, attribution, demo notices and the Compare handle accessible. Add keyboard camera navigation and a screenshot action that retains required credits.
-- [x] Try a collapsible location inset for street views showing the camera and facing direction. Reuse plan coordinates. Keep it clear of the signals and comparison divider.
-- [x] Keep the draggable divider. Try a momentary Existing preview that restores the prior layout on release or lost focus. Add a short summary of documented changes per junction. Consider paired views only if the divider leaves a clear comparison problem.
+- [ ] Start with the vanishing points at Pole A and NB stop. [The six approaches](src/approaches.ts) fade into the 2022 aerial and [the distant trees](src/trees.ts) form a ring of 560 planes. Break up the skyline along road corridors and layer the verge, distant pavement and tree groups so roads recede naturally. Use gentle distance haze only beyond the review area.
+- [ ] Keep all 80 measured tree envelopes and 18 building footprints. Vary branch openings, leaf clusters, grass edges and near-tree contact shade. Add window recesses, roof shadows and muted reflections to the most visible generic buildings. Try sparse background silhouettes of utilities only where supported by the photos, clearly illustrative and outside review geometry.
+- [ ] Test street and overhead separately. Avoid sharp steps into blurry aerial pixels, trees across travel paths and sudden changes during the island walk. Keep inferred context out of Site plan, photo masks and review exports. Stop painted markings at the source limits.
 
-**Done when** a reviewer can find any approach, compare from the same position, inspect equipment and share the view without losing orientation. Keep optional controls out of the primary toolbar.
+**Exit** when the road reads as continuous from all four driver presets and the background stays secondary to the signals. Confirm aerial registration and tree dimensions still pass.
 
-#### Milestone 4 review
+### 5 · Night and movement
 
-The one-click presets cover both junctions, the site plan, island, Pole A and the default driver and pedestrian views. More groups all four approaches and three crossings. The plan-based location map follows the eye and heading, collapses on request and moves across the screen when the divider is near its right edge. The junction summaries give existing and proposed pole IDs and head counts by sheet.
+- [ ] Revisit night exposure after daylight materials settle. Shape lamp falloff, keep illuminated and unlit lenses distinct, and test a narrow reflection on paint and steel. Keep lamp pools illustrative. Try restrained glow only if the light source remains readable.
+- [ ] Improve the existing three vehicle forms with curved panels, wheel wells, glass reflections and grounding. Improve the close pedestrian's proportions, foot placement and contact shadow. Inspect starts, stops and the nearest pass on the island walk and in the demo. Keep the camera stable and reduced-motion behavior intact.
+- [ ] For a presentation shot, test low sun or damp pavement separately. Limit reflections to appropriate surfaces. Try roughness variation before a second reflected camera. Reserve volumetric shafts for a shot where the bridge actually interrupts the light. Puddles would imply unverified drainage, so keep them out of normal review.
 
-Checked the arrow keys, zoom, preset reset and reopening a shared camera. Holding V or the button in Tools restores the original Compare position on release or loss of window focus. The divider and brief preview covered the comparison without adding paired windows. Fullscreen hides idle controls after 3.2 s while retaining the divider, credits and active notices. Tab restores the controls. Saving a PNG copies the rendered scene, includes the comparison boundary and adds a caption and attribution beneath the frame. Inspected a downloaded northbound photo comparison with its Mapillary source and license.
+**Exit** when static day and night still work without the demo, the optional 52 s example restores the original signals on exit, and the route stays smooth. Keep the illustrative timing notice, traffic off by default and H/R left arrows red.
 
-### 5. Night lighting, movement and tour
+### 6 · Optional high-detail rendering and baked light
 
-- [x] Shape streetlight falloff toward the roadway, reduce bright clipping on poles, tune sign reflections and keep signal glow restrained. Keep night lighting labeled illustrative. Consider alternate daylight angles under Tools after the default day and night views work well.
-- [x] Improve the optional demo in `src/demonstration.ts` with reusable sedan, pickup and SUV forms, glass, wheels, shadows, vehicle lights and more natural pedestrian movement. Keep traffic off by default. Consider light background activity as a separate toggle only if useful.
-- [x] Smooth stops, starts and tour transitions. Explore a continuous drive or walk between existing viewpoints. Preserve the example timing notice and static H/R indications. Documented turning movements or phase changes require supporting records.
-- [x] Add a graphics quality control under Tools only if desktop measurements show a useful tradeoff. Reduce shadow and foliage costs first. Preserve comparison geometry at every setting.
+The useful idea in the supplied lighting breakdown is the division of work. Compute light bouncing between fixed surfaces once, store it in a texture called a lightmap, then draw direct sunlight, shadows and reflections as the viewer runs. This is most promising under the bridge, where the sky is blocked and bounced light matters. A single daylight bake loses its value when the sun moves or the deck disappears in Site plan.
 
-**Done when** the night scene retains detail around lamps, motion conveys scale, and leaving the demo restores the static scene without stray vehicles or changed indications.
+1. **One matched render.** Start from the generated Proposed GLB and the Channel camera. [The export](scripts/model.ts) contains the base and one condition. It omits the backdrop, camera, viewer lighting, custom reflections and demo. Transfer the missing context from the same site builder and save camera position, forward/up, projection, viewport crop, sun, material settings, asset versions and revision alongside the render. Check metre scale, axes and screen positions of the pole, ramp and fascia before judging light. Remove duplicated painted-in shade where the renderer computes it.
+2. **Decide where the result belongs.** Compare one Cycles frame at browser resolution against the best web frame. If the improvement is primarily in the background or surfaces, fix those upstream. If the shade is visibly richer, test a small bake. If only a presentation needs the extra quality, produce paired Existing and Proposed 4K stills from the same camera. Test a short sequence for flicker before rendering the full walk. Include condition, illustrative status and credits.
+3. **Bake one bay only if justified.** Follow the [Cycles baking workflow](https://docs.blender.org/manual/en/latest/render/cycles/baking.html?highlight=bake) to compute indirect diffuse light offline. Use shared static bridge geometry and neutral pavement. Exclude direct sunlight, surface color, changing equipment, markings and actors. Keep sun shadows and reflections live. Use a padded, non-overlapping lightmap layout matched to the runtime mesh. [Ground UVs](src/surfaces.ts) already use `uv1` for site variation. Preserve it. Check orientation, seams, brightness and whether the old fill or vertex shade needs to be reduced.
+4. **Keep or discard.** Disable mismatched bakes at night, at other sun angles and when the bridge is hidden. Invalidate on changes to geometry, lighting or material inputs. Reject the bake if it leaves ghost shadows, adds inconspicuous detail or costs too much to distribute. Consider light probes for moving vehicles only if they visibly fail to enter shade. Screen-space ambient occlusion can help small contacts but can produce halos and divider artifacts. Test it separately.
 
-#### Milestone 5 review
+No custom path tracer is planned. Reconsider one only if a repeatable offline bake proves valuable and an existing baker cannot handle a demonstrated requirement.
 
-Compared reset desktop views at 1480 × 860. At Pole A the lamp and nearby steel are now distinct, the mast arm retains a narrow highlight, the sign legends remain readable and the light falls toward the roadway. Checked the northbound driver and westbound Compare views at night. The red lens faces retain their existing emitter pattern. Kept the single daylight angle and left background traffic off to keep both layouts consistent.
+## How to judge and ship each phase
 
-The traffic demo builds three shared vehicle forms on first use. Vehicles ease into and out of stops, with brake lights, nighttime headlight patches and soft ground shadows. The walkers bend at the knees and elbows and match their stride to the length of the crossing. A close review at Crosswalk showed the first walker passing through the eye point. A small offset now keeps the walker to one side. The proposed equipment materials, including the pedestrian hand and vehicle lenses, match the pre-demo state after stopping. The signal groups and example cycle are unchanged. H and R retain their red arrows.
+**Protect the comparison.** Keep [plan facts and attribution](SOURCE_DATA.md) separate from [visual assumptions](ASSUMPTIONS.md). Preserve condition, equipment type, ID, sheet, plan feet and conversion to Three.js metres. Preserve the four existing comparison modes and shared camera URLs. Check sheets 24–27 for equipment, 38–41 for surfaces, and 23, 28 and 67 for relevant details. Review any deliberate geometry change against the [selected sheets](data/reference/SH249_Select_Sheets.pdf), run the PDF audit and update the affected tests. This remains an illustration for review.
 
-The seven-stop tour blends framing and camera position between overhead stops and fades between different projections. Reduced motion skips the tour transitions. The optional walk takes 16 s from Channel to Crosswalk. The browser test compares its endpoint with the reset camera. Dragging or using an arrow key interrupts the walk.
+**Measure before expanding.** The previous revision recorded 638,555 bytes for opening Overview, 5,548,216 bytes for standalone HTML and a 4.06 s median to controls in Chromium with SwiftShader. A prior 256 × 128 environment trial took 5.52 s to controls. These are historical software-rendered observations. They justify checking startup cost and provide no desktop GPU frame rate.
 
-#### Local checks for milestones 4 and 5
+- Use the same named GPU, CPU, browser, viewport and scale for before and after. Report median time to usable controls over three cold production loads, initial transferred bytes, optional bytes, standalone file size and estimated texture memory separately. Record median and 95th percentile frame intervals over repeatable 10 s pans, divider drags and demo playback. Count a split pair once. Check idle rendering stops.
+- Suggested trial targets are a 95th percentile interval below 33 ms in a normal street view and 50 ms in Compare on the chosen desktop. Investigate cold opens or interaction times more than 15% slower than baseline. These are proposed decision thresholds. If the baseline already misses them, prioritize responsiveness and keep expensive effects optional. There is no fixed 10 MB ceiling.
+- A 2048² RGBA8 map with a full mip chain is about 21 MiB in [uncompressed texture memory](https://threejs.org/manual/pages/textures.html). Three such maps cost about 64 MiB before shadows or render targets. Reuse tiles and load larger sets on demand. Consider [KTX2](https://threejs.org/docs/pages/KTX2Loader.html) if memory warrants the added local decoder and packaging work.
+- Keep all runtime resources local. [The offline exporter](scripts/export.mjs) inlines imported assets and expects HTML, JS and CSS only. Exclude optional large sets from that build unless deliberately embedded. On a missing asset, use the same procedural fallback on both sides. Record source, scale, modifications, license and credits for every adopted asset. Keep raw scans, binary scenes and generated outputs out of Git.
 
-Compared the production previews on the same four-vCPU Intel Core i7-9700K VM with Chromium 160.0.8195.19, SwiftShader, 1480 × 860 and device scale 1. Transfer includes the page, JS, CSS and aerial. Cold open is the median of three fresh browser contexts. Interaction values are mean intervals between rendered updates, counting a pair of Compare renders once.
+**Verify the result.** Run `npm run check`, `npm run build` and `npm test`. Inspect full desktop frames and motion, both junctions, portrait Overview and Compare, Changes, sheet 40, photo alignment and a credited PNG. Preserve the [existing pixel comparison](tests/preview.spec.ts) across the 160 × 60 px WB stop patch at 35% and 65%. After asset or export changes run `npm run export`, verify offline operation with networking disabled, inspect both GLBs and check the KMZ. Local work requires no publishing step.
 
-| Measure | Milestone 3 baseline | Milestone 5 |
-| --- | ---: | ---: |
-| Initial Overview transfer, bytes | 633,092 | 638,555 |
-| Standalone HTML, bytes | 5,532,605 | 5,548,216 |
-| Navigation to enabled controls | 4.51 s | 4.06 s |
-| Crosswalk orbit, 12 updates | 590 ms | 560 ms |
-| WB stop divider, 10 updates | 596 ms | 617 ms |
-| WB stop demo, 12 frames | 476 ms | 449 ms |
+## Next session
 
-The divider sample took about 21 ms longer per update. These short software-rendered samples provide no clear case for a graphics quality setting. Retained the existing shadow resolution, foliage and comparison geometry. Check motion and response on a physical desktop GPU before making performance claims.
+> Start Phase 0 from the current viewer. Save the comparison frames, record the available baseline and identify the three review areas. Then run only the first Phase 1 road-material comparison if time permits. Hold lighting, plan data and cameras fixed. Show the full Channel frame and a driver-height crop before extending the treatment.
 
-The data check, production build, all 11 Playwright tests and the PDF audit passed. Reviewed the gallery, desktop approaches on both sides of the bridge, mobile Overview and Compare, and the overlays for sheets 24–27, 38, 40 and 41. No changes to plan or camera records. The offline viewer completed all seven tour stops with networking disabled and the island walk responded to keyboard interruption. Both GLBs passed glTF validation with zero errors or warnings. The KMZ passed its archive, pole count and pavement polygon checks.
+At the end of each session, mark only accepted items, update the next action above and leave a short entry below. Include the revision, views compared, evidence location, results, rejected alternatives and remaining uncertainty.
 
-## Verification and handoff
-
-- Run `npm run check`, `npm run build` and `npm test` after changes. Inspect desktop views above, including both conditions and Compare. Test both sides of the bridge. Check keyboard and shared links when controls change.
-- Record the initial web transfer and standalone HTML size separately. Compare cold open to usable controls, orbit responsiveness, Compare dragging and demo playback on the same desktop, browser and viewport. Record hardware and camera for frame-rate results. Playwright's software renderer can catch regressions but cannot establish desktop GPU performance.
-- If startup or interaction worsens noticeably, reduce the largest costs first. Reuse textures and geometry, load optional web assets on demand and preserve on-demand rendering when idle. Keep all runtime resources local. After asset or export changes, run `npm run export` after building and verify the offline HTML with networking disabled and both GLBs.
-- Record asset origins, licenses and redistribution terms in [SOURCE_DATA.md](SOURCE_DATA.md) and update export credits. Put illustrative choices in [ASSUMPTIONS.md](ASSUMPTIONS.md). Existing uncertainties about ramps, paint, hardware and timing remain in force. Check any deliberate geometry revision against the relevant sheets and update its tests.
-- As each milestone lands, mark completed items, record the evidence and remaining issues here, and move the next-session pointer forward. Keep generated builds and temporary comparison captures out of version control.
+| Session | Decision and evidence | Next action |
+| --- | --- | --- |
+| Planning | Reviewed the gallery, desktop captures, both local photos, render and export paths at `8a502c1`. No visual changes. | Phase 0. Physical desktop GPU results remain open. |
