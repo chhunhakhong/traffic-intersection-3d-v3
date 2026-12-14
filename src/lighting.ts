@@ -20,6 +20,7 @@ export function reflections(steel: T.MeshStandardMaterial) {
         vec3 sky = mix(vec3(.95,.98,1.),vec3(.32,.55,.88),smoothstep(.15,1.,elevation));
         vec3 horizon = mix(ground,sky,smoothstep(-.16,.24,elevation));
         outgoingLight += horizonStrength * horizon * material.specularColorBlended;
+        if (horizonStrength < .5) outgoingLight /= 1.0 + outgoingLight * 1.18;
         #include <opaque_fragment>
       `,
       );
@@ -97,4 +98,48 @@ export function contacts(site: Awaited<ReturnType<typeof loadSite>>) {
   // Exclude these flat decals from equipment occlusion checks.
   feet.raycast = () => {};
   return { feet, foundations };
+}
+
+// Aim each lamp down and slightly into its junction. The plan anchors define
+// the fixtures, while the spread and direction of the light are illustrative.
+export function streetlights(site: Awaited<ReturnType<typeof loadSite>>) {
+  const glazing = new T.MeshBasicMaterial({ color: 0xffedbf });
+  const lens = new T.SphereGeometry(0.14, 16, 8).scale(1, 0.34, 1.6);
+  const lamps = site.pins.map(({ mode, pole }) => {
+    const origin = site[mode]
+      .getObjectByName(mode + "/lamp/" + pole.id)!
+      .getWorldPosition(new T.Vector3());
+    const light = new T.SpotLight(0xffdeac, 48, 25, Math.PI * 0.35, 0.77, 1.35);
+    light.position.copy(origin);
+    light.position.y -= 0.1;
+    const center = new T.Vector3();
+    const peers = site.pins.filter((p) => p.pole.sheet === pole.sheet);
+    for (const p of peers) center.add(point(p.pole.xy, 0));
+    center.divideScalar(peers.length);
+    const base = point(pole.xy, 0);
+    const aim = center.sub(origin).setY(0).setLength(4.5);
+    light.target.position.copy(origin).add(aim).setY(0);
+    const bulb = new T.Mesh(lens, glazing);
+    bulb.rotation.y = Math.atan2(origin.x - base.x, origin.z - base.z);
+    bulb.position.y = 0.084;
+    light.add(bulb);
+    light.visible = false;
+    site.hardware[mode].add(light, light.target);
+    return light;
+  });
+  const signs = new Map<T.MeshStandardMaterial, number>();
+  for (const group of [site.base, ...Object.values(site.hardware)])
+    group.traverse((obj) => {
+      if (
+        obj instanceof T.Mesh &&
+        obj.material instanceof T.MeshStandardMaterial &&
+        obj.material.emissiveMap
+      )
+        signs.set(obj.material, obj.material.emissiveIntensity);
+    });
+  return (on: boolean) => {
+    for (const lamp of lamps) lamp.visible = on;
+    for (const [sign, day] of signs)
+      sign.emissiveIntensity = day * (on ? 1.75 : 1);
+  };
 }

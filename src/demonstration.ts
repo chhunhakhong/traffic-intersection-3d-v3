@@ -1,71 +1,13 @@
 import * as T from "three";
-import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
+import { trafficModels } from "./trafficModels";
 import routes from "../data/demo.json";
 import { point } from "./site";
 
-// Illustrative movements. Distances along each straight lane are in feet.
-function car(color: string) {
-  const group = new T.Group();
-  const metal = new T.MeshStandardMaterial({ color, metalness: 0.25 });
-  const dark = new T.MeshStandardMaterial({ color: 0x172538 });
-  function part(size: number[], pos: number[], material: T.Material) {
-    const mesh = new T.Mesh(new RoundedBoxGeometry(...size, 2, 0.14), material);
-    mesh.position.fromArray(pos);
-    group.add(mesh);
-  }
-  part([1.83, 0.8, 4.55], [0, 0.69, 0], metal);
-  part([1.64, 0.68, 2.58], [0, 1.12, 0.16], dark);
-  part([1.58, 0.14, 2.33], [0, 1.45, 0.18], metal);
-  for (const side of [-1, 1]) {
-    for (const end of [-1, 1]) {
-      const wheel = new T.Mesh(
-        new T.CylinderGeometry(0.325, 0.325, 0.23, 16).rotateZ(Math.PI / 2),
-        dark,
-      );
-      wheel.position.set(0.84 * side, 0.33, 1.43 * end);
-      group.add(wheel);
-    }
-    part(
-      [0.45, 0.14, 0.09],
-      [side * 0.58, 0.83, -2.27],
-      new T.MeshBasicMaterial({ color: 0xfff4cb }),
-    );
-    part(
-      [0.5, 0.16, 0.09],
-      [side * 0.57, 0.83, 2.27],
-      new T.MeshBasicMaterial({ color: 0xe73023 }),
-    );
-  }
-  return group;
-}
-function walker() {
-  const body = new T.Group();
-  const skin = new T.MeshStandardMaterial({ color: 0xb57950 });
-  const coat = new T.MeshStandardMaterial({ color: 0xf69d30 });
-  const pants = new T.MeshStandardMaterial({ color: 0x203451 });
-  const head = new T.Mesh(new T.SphereGeometry(0.13), skin);
-  head.position.y = 1.62;
-  const torso = new T.Mesh(new T.CapsuleGeometry(0.19, 0.32), coat);
-  torso.position.y = 1.17;
-  body.add(head, torso);
-  const limbs = [-1, 1].flatMap((side) =>
-    [false, true].map((arm) => {
-      const length = arm ? 0.62 : 0.84,
-        radius = arm ? 0.057 : 0.083;
-      const limb = new T.Mesh(
-        new T.CapsuleGeometry(radius, length - 2 * radius).translate(
-          0,
-          -length / 2,
-          0,
-        ),
-        arm ? coat : pants,
-      );
-      limb.position.set(side * (arm ? 0.218 : 0.097), arm ? 1.38 : 0.85, 0);
-      body.add(limb);
-      return limb;
-    }),
-  );
-  return { body, limbs };
+// Integral of smoothstep over a four-second acceleration to 8 m/s.
+// Reverse the same curve on approach so velocity and acceleration meet at rest.
+function travel(seconds: number) {
+  const t = T.MathUtils.clamp(seconds / 4, 0, 1);
+  return 32 * (t ** 3 - t ** 4 / 2) + 8 * Math.max(seconds - 4, 0);
 }
 
 export function demonstration(proposed: T.Group) {
@@ -78,14 +20,7 @@ export function demonstration(proposed: T.Group) {
     new T.MeshBasicMaterial({ color: 0xffbf0a }),
     new T.MeshBasicMaterial({ color: 0x22ff9a }),
   ];
-  const cars = [
-    "#2767a1",
-    "#ca452c",
-    "#eef0ec",
-    "#568576",
-    "#e8b74d",
-    "#506286",
-  ];
+  const models = trafficModels();
   const motions = routes.roads.map(
     ({ pathFt, stopsFt, poles, greenStart, id }, road) => {
       const start = point(pathFt[0], 0),
@@ -107,24 +42,17 @@ export function demonstration(proposed: T.Group) {
               dir,
               (x * 0.3048 - start.x) / dir.x - (4 + i * 6.2),
             );
-          const vehicle = car(cars[(road + j + 2 * i) % cars.length]);
+          const { body: vehicle, braking } = models.vehicle(road + j + i);
           vehicle.name = "illustrative/car/" + id + "/" + j + "/" + i;
           vehicle.rotation.y = Math.atan2(-dir.x, -dir.z);
           group.add(vehicle);
           const range = stopsFt.length > 1 ? 58 : 86;
-          const maxInbound = Math.min(range, start.distanceTo(stop) - 2.4);
-          const maxOutbound = Math.min(range, end.distanceTo(stop) - 2.4);
+          const maxInbound = Math.min(range, start.distanceTo(stop) - 2.8);
+          const maxOutbound = Math.min(range, end.distanceTo(stop) - 2.8);
           return (elapsed: number) => {
             const t = elapsed - i * 1.35;
-            // Accelerate from rest, cruise, then replenish the queue during red.
-            const delta =
-              t < 0
-                ? 0
-                : t < 15
-                  ? t < 4
-                    ? t * t
-                    : 8 * t - 16
-                  : -Math.min(range, Math.max(0, 34 - t) ** 2 * 0.55);
+            const delta = t < 15 ? travel(t) : -travel(34 - t);
+            braking(t <= 0 || t >= 30);
             vehicle.visible = delta < maxOutbound && delta > -maxInbound;
             vehicle.position.copy(stop).addScaledVector(dir, delta);
           };
@@ -167,25 +95,44 @@ export function demonstration(proposed: T.Group) {
   pen.stroke();
   const walk = new T.MeshBasicMaterial({ map: new T.CanvasTexture(canvas) });
   const people = routes.walksFt.map(([a, b], i) => {
-    const { body, limbs } = walker();
+    const { body, stride } = models.walker(i);
     body.name = "illustrative/person/" + i;
     group.add(body);
     const start = point(a, 0),
       end = point(b, 0);
-    body.lookAt(end.clone().sub(start));
+    const length = start.distanceTo(end);
+    // Pass just to the right of the fixed eye at the west crossing.
+    const direction = end.clone().sub(start);
+    body.lookAt(direction);
+    const right = direction.cross(body.up).normalize();
+
     return (time: number) => {
-      const t = T.MathUtils.clamp((time - 32) / 17, 0, 1);
-      body.position.lerpVectors(start, end, t);
-      limbs.forEach(
-        (part, j) =>
-          (part.rotation.x =
-            (t > 0 && t < 1 ? Math.sin(time * 10) * 0.39 : 0) *
-            [1, -1, -1, 1][j]),
-      );
+      const t = T.MathUtils.clamp(time - 32, 0, 17);
+      const distance =
+        (length / 16) *
+        (t < 1 ? (t * t) / 2 : t > 16 ? 16 - (17 - t) ** 2 / 2 : t - 0.5);
+      body.position.lerpVectors(start, end, distance / length);
+      if (i === 0)
+        body.position.addScaledVector(
+          right,
+          0.78 * (1 - T.MathUtils.smoothstep(distance, 3, 9)),
+        );
+      stride(distance, Math.min(t, 17 - t, 1));
     };
   });
   return {
     group,
+    night: models.night,
+    reset() {
+      crossing.material = hand;
+      group.visible = false;
+    },
+    dispose() {
+      walk.map?.dispose();
+      walk.dispose();
+      off.dispose();
+      for (const lamp of lit) lamp?.dispose();
+    },
     update(seconds: number) {
       const time = seconds % routes.cycleSeconds;
       crossing.material = time >= 32 && time < 49 ? walk : hand;

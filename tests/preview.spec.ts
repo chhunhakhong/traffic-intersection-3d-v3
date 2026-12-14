@@ -231,8 +231,13 @@ test("inspect both layouts and reset views", async ({ page }, info) => {
     "Northbound",
     "Overview",
   ]) {
+    if (name === "SB stop") await button("More ▴").click();
     await button(name).click();
-    await expect(button(name)).toHaveAttribute("aria-pressed", "true");
+    await expect(button(name === "SB stop" ? "More ▴" : name)).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(new URL(page.url()).searchParams.get("view")).toBe(name);
     const { heightFt, calls, visible } = await page.evaluate(() => {
       const { scene, camera, renderer } = window.frame;
       const visible: string[] = [];
@@ -623,4 +628,136 @@ test("sheet, measurements, equipment, visibility and demo isolation", async ({
   expect(await running()).toBe(false);
   await button("existing").click();
   expect(await running()).toBe(false);
+});
+
+test("keyboard camera, preview, fullscreen and credited image", async ({
+  page,
+  context,
+}, info) => {
+  test.setTimeout(150000);
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true });
+  const marker = page.locator(".inset g[transform]");
+  const initial = await marker.getAttribute("transform");
+  const pose = () =>
+    page.evaluate(() => [
+      ...window.frame.camera.position.toArray(),
+      ...window.frame.camera.quaternion.toArray(),
+      window.frame.camera.zoom,
+    ]);
+  const reset = await pose();
+  await page.keyboard.press("ArrowRight");
+  await expect(marker).not.toHaveAttribute("transform", initial!);
+  await page.keyboard.press("=");
+  const moved = await pose();
+  expect(moved.at(-1)).toBeGreaterThan(1);
+  for (const i of [0, 1, 2]) expect(moved[i]).toBeCloseTo(reset[i], 10);
+  await button("Location map").click();
+  await expect(button("Location map")).toHaveAttribute(
+    "aria-expanded",
+    "false",
+  );
+  await button("Compare").click();
+  const divider = page.getByLabel("Comparison divider");
+  await divider.fill("76");
+  await expect(page.locator(".inset")).toHaveClass(/left/);
+  const url = page.url();
+  await page.keyboard.down("v");
+  await expect(button("existing")).toHaveAttribute("aria-pressed", "true");
+  await expect(divider).toHaveCount(0);
+  await page.evaluate(() => window.dispatchEvent(new Event("blur")));
+  await expect(divider).toHaveValue("76");
+  await page.keyboard.up("v");
+  expect(page.url()).toBe(url);
+  expect(await pose()).toEqual(moved);
+  await button("Tools").click();
+  await button("Hold for Existing").hover();
+  await page.mouse.down();
+  await expect(divider).toHaveCount(0);
+  await page.mouse.move(100, 100);
+  await page.mouse.up();
+  await expect(divider).toHaveValue("76");
+  await button("Close tools").click();
+  await context.grantPermissions(["clipboard-write", "clipboard-read"]);
+  await button("Share").click();
+  const shared = await page.evaluate(() => navigator.clipboard.readText());
+  await page.goto(shared);
+  await expect(button("Tools")).toBeEnabled({ timeout: 30000 });
+  for (const [i, n] of (await pose()).entries())
+    expect(n).toBeCloseTo(moved[i], 4);
+  await button("Pole A").click();
+  expect(await pose()).toEqual(reset);
+  await button("Fullscreen").click();
+  await expect(page.locator("header")).toHaveCSS("opacity", "0", {
+    timeout: 12000,
+  });
+  await expect(divider).toBeVisible();
+  await expect(page.locator(".credits")).toBeVisible();
+  await page.keyboard.press("Tab");
+  await expect(page.locator("header")).toHaveCSS("opacity", "1");
+  await button("Exit fullscreen").click();
+  await button("Tools").click();
+  await page.getByLabel("Street photo").selectOption("28581715364843976");
+  await page.waitForLoadState("networkidle");
+  await button("Tools").click();
+  const download = page.waitForEvent("download");
+  await button("Save PNG").click();
+  const png = await download;
+  expect(png.suggestedFilename()).toBe("SH249-split.png");
+  await png.saveAs(info.outputPath("credited.png"));
+});
+
+test("walk ends at the crossing and the demo restores the static equipment", async ({
+  page,
+}, info) => {
+  test.setTimeout(120000);
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true });
+  const eye = () => page.evaluate(() => window.frame.camera.position.toArray());
+  await button("Pedestrian").click();
+  const end = await eye();
+  await button("Tools").click();
+  await button("Walk to island").click();
+  await expect(page.locator("aside")).toContainText("Illustrative walk");
+  expect((await eye())[0]).toBeLessThan(end[0] - 10);
+  await expect(button("Stop walk")).toHaveCount(0, { timeout: 30000 });
+  for (const [i, n] of (await eye()).entries())
+    expect(n).toBeCloseTo(end[i], 4);
+  const materials = () =>
+    page.evaluate(() => {
+      const hashes: string[] = [];
+      window.frame.scene
+        .getObjectByName("proposed/pole/A")!
+        .parent!.traverse((obj) => {
+          if ((obj as Mesh).isMesh)
+            hashes.push(
+              ((obj as Mesh).material as import("three").Material).uuid,
+            );
+        });
+      return hashes;
+    });
+  const before = await materials();
+  await button("Tools").click();
+  await button("Traffic demo").click();
+  await expect(page.locator("aside")).toContainText("H/R held red");
+  expect(await materials()).not.toEqual(before);
+  const kinds = await page.evaluate(() => {
+    const ids = new Set<string>();
+    window.frame.scene.traverseVisible((obj) => {
+      if (obj.name.startsWith("illustrative/body/"))
+        ids.add(obj.name.split("/").pop()!);
+    });
+    return Array.from(ids).sort();
+  });
+  expect(kinds).toEqual(["pickup", "sedan", "suv"]);
+  await page.screenshot({ path: info.outputPath("demo.png") });
+  await button("Stop demo").click();
+  expect(await materials()).toEqual(before);
+  await button("Southbound").click();
+  await button("Inspect proposed pole A").click();
+  await button("Labels").click();
+  await button("Tools").click();
+  await button("Night").click();
+  await button("Close tools").click();
+  await expect(page.locator("aside")).toContainText("Mast pole A");
 });

@@ -15,6 +15,7 @@ import {
   type View,
   type Display,
 } from "./viewer";
+import { LocationInset } from "./location";
 import "./style.css";
 
 const captions: Record<View, [string, string, string]> = {
@@ -84,7 +85,6 @@ const primary: View[] = [
   "Crosswalk",
   "Pole A",
   "Island",
-  "SB stop",
   "Plan",
 ];
 const names: Partial<Record<View, string>> = {
@@ -142,10 +142,38 @@ const initialPhoto = Object.keys(photos).find(
 const initialSheet = Object.keys(layers).find(
   (k) => k === query.get("sheet"),
 ) as Sheet | undefined;
+const groups: [string, View[]][] = [
+  ["Driver approaches", ["WB stop", "EB stop", "SB stop", "NB stop"]],
+  ["Pedestrian crossings", ["Channel", "Crosswalk", "NB walk"]],
+];
+const summaries = [24, 25].map((sheet) => {
+  function totals(n: number) {
+    const poles = signals[n < 26 ? "existing" : "proposed"].filter(
+      (p) => p.sheet === n,
+    );
+    return (
+      "Sheet " +
+      n +
+      " · " +
+      poles.map((p) => p.id).join(", ") +
+      " · " +
+      poles.flatMap((p) => p.heads).length +
+      " heads"
+    );
+  }
+  return (
+    <div key={sheet} className="summary">
+      <b>{sheet === 24 ? "Southbound" : "Northbound"} · 2 → 3 mast poles</b>
+      <span>{totals(sheet)}</span>
+      <span>{totals(sheet + 2)}</span>
+    </div>
+  );
+});
 const more = views.filter((v) => !primary.includes(v));
 type Selected = { condition: Condition; id: string };
 
 function App() {
+  const marker = useRef<SVGGElement>(null);
   const host = useRef<HTMLDivElement>(null);
   const viewer = useRef<ReturnType<typeof createViewer> | null>(null);
   const [mode, setMode] = useState<Display>(phase);
@@ -154,6 +182,7 @@ function App() {
   const [labels, setLabels] = useState(query.get("labels") !== "off");
   const [tools, openTools] = useState(false);
   const [night, setNight] = useState(query.has("night") && !initialPhoto);
+  const [walking, setWalking] = useState(false);
   const [demo, setDemo] = useState(false);
   const [photo, setPhoto] = useState<Photo | "">(initialPhoto ?? "");
   const [sheet, setSheet] = useState<Sheet | "">(
@@ -176,6 +205,18 @@ function App() {
     Math.max(0.01, Math.min(0.99, Number(query.get("divider")) || 0.5)),
   );
   const [full, setFull] = useState(false);
+  const [idle, setIdle] = useState(false);
+  const [previewing, setPreview] = useState(false);
+  const previewAllowed =
+    !status &&
+    !demo &&
+    !sheet &&
+    !measuring &&
+    !picked &&
+    !result.length &&
+    step < 0 &&
+    mode !== "existing";
+  const preview = previewAllowed && previewing;
   const down = useRef([0, 0]);
   const [selected, select] = useState<Selected | null>(null);
   const [expanded, expand] = useState(false);
@@ -231,8 +272,11 @@ function App() {
     loadSite()
       .then((site) => {
         if (!active) return;
-        const scene = createViewer(host.current!, site, (condition, id) =>
-          select({ condition, id }),
+        const scene = createViewer(
+          host.current!,
+          site,
+          marker.current!,
+          (condition, id) => select({ condition, id }),
         );
         viewer.current = scene;
         if (phase !== "proposed") scene.show(phase, false);
@@ -312,7 +356,77 @@ function App() {
     document.addEventListener("fullscreenchange", change);
     return () => document.removeEventListener("fullscreenchange", change);
   }, []);
+  useEffect(() => {
+    if (!full) return;
+    let timer: ReturnType<typeof setTimeout>;
+    function wake() {
+      setIdle(false);
+      clearTimeout(timer);
+      timer = setTimeout(() => setIdle(true), 3200);
+    }
+    const events = ["pointermove", "pointerdown", "keydown", "focusin"];
+    events.forEach((name) => window.addEventListener(name, wake));
+    wake();
+    return () => {
+      clearTimeout(timer);
+      events.forEach((name) => window.removeEventListener(name, wake));
+      setIdle(false);
+    };
+  }, [full]);
+  const wasPreviewing = useRef(false);
+  useEffect(() => {
+    if (preview || wasPreviewing.current)
+      viewer.current?.show(preview ? "existing" : mode);
+    wasPreviewing.current = preview;
+  }, [preview, mode]);
+  useEffect(() => {
+    function release() {
+      setPreview(false);
+    }
+    function keys(e: KeyboardEvent) {
+      if (
+        status ||
+        e.altKey ||
+        e.ctrlKey ||
+        e.metaKey ||
+        e.target instanceof HTMLSelectElement ||
+        (e.target instanceof HTMLInputElement && e.target.type !== "range")
+      )
+        return;
+      if (e.key.toLowerCase() === "v" && previewAllowed) setPreview(true);
+      if (
+        !(e.target instanceof HTMLInputElement) &&
+        !photo &&
+        [
+          "ArrowLeft",
+          "ArrowRight",
+          "ArrowUp",
+          "ArrowDown",
+          "+",
+          "=",
+          "-",
+        ].includes(e.key)
+      ) {
+        e.preventDefault();
+        viewer.current?.navigate(e.key);
+      }
+    }
+    function up(e: KeyboardEvent) {
+      if (e.key.toLowerCase() === "v") release();
+    }
+    window.addEventListener("keydown", keys);
+    window.addEventListener("keyup", up);
+    window.addEventListener("blur", release);
+    document.addEventListener("visibilitychange", release);
+    return () => {
+      window.removeEventListener("keydown", keys);
+      window.removeEventListener("keyup", up);
+      window.removeEventListener("blur", release);
+      document.removeEventListener("visibilitychange", release);
+    };
+  }, [status, photo, previewAllowed]);
   function reset() {
+    setPreview(false);
     select(null);
     expand(false);
     pick("");
@@ -353,7 +467,7 @@ function App() {
     const timer = setTimeout(() => visit(step + 1), 7500);
     return () => clearTimeout(timer);
   }, [step, auto, status]);
-  function cameraButton(v: View) {
+  function cameraButton(v: View, grouped = false) {
     return (
       <button
         key={v}
@@ -366,16 +480,30 @@ function App() {
           go(v);
         }}
       >
-        {names[v] ?? v}
+        {grouped
+          ? v === "Crosswalk"
+            ? "West crossing"
+            : v === "WB stop"
+              ? "Westbound stop"
+              : names[v]
+          : (names[v] ?? v)}
       </button>
     );
   }
   return (
     <main
       tabIndex={-1}
-      className={mode + (full ? " fullscreen" : "")}
+      className={
+        (preview ? "existing" : mode) +
+        (full ? " fullscreen" : "") +
+        (full && idle && !tools && !expanded && !link ? " idle" : "") +
+        (preview ? " preview" : "")
+      }
+      onPointerDownCapture={() => setPreview(false)}
       onKeyDown={(e) => {
         if (e.key === "Escape") {
+          setPreview(false);
+          viewer.current?.stopMotion();
           stopTour();
           setFull(false);
           expand(false);
@@ -401,9 +529,10 @@ function App() {
             <button
               key={m}
               disabled={!!status}
-              aria-pressed={m === mode}
+              aria-pressed={m === (preview ? "existing" : mode)}
               onClick={() => {
                 stopTour();
+                setPreview(false);
                 pick("");
                 setResult([]);
                 if (demo) {
@@ -444,7 +573,6 @@ function App() {
             onClick={() => {
               stopTour();
               expand(false);
-              select(null);
               openTools(!tools);
             }}
           >
@@ -480,7 +608,15 @@ function App() {
               );
           }}
         />
-        {mode === "split" && (
+        <LocationInset
+          marker={marker}
+          visible={close && !photo && !tools}
+          left={mode === "split" && split > 0.7}
+        />
+        {preview && (
+          <div className="preview-note">Existing · Release to return</div>
+        )}
+        {mode === "split" && !preview && (
           <div
             className="splitter"
             style={{ background: "transparent", width: "100%" }}
@@ -555,6 +691,67 @@ function App() {
                 {demo ? "Stop demo" : "Traffic demo"}
               </button>
             </div>
+            <div className="row">
+              <button
+                disabled={!previewAllowed}
+                title="Hold V from the scene to preview Existing"
+                onPointerDown={(e) => {
+                  e.currentTarget.setPointerCapture(e.pointerId);
+                  setPreview(true);
+                }}
+                onLostPointerCapture={() => setPreview(false)}
+                onKeyDown={(e) => {
+                  if ([" ", "Enter"].includes(e.key)) setPreview(true);
+                }}
+                onKeyUp={() => setPreview(false)}
+                onBlur={() => setPreview(false)}
+              >
+                Hold for Existing
+              </button>
+              <button
+                onClick={() => {
+                  const label =
+                    mode === "split"
+                      ? "Existing | Proposed"
+                      : mode === "changes"
+                        ? "Changes · coral existing / teal proposed"
+                        : mode;
+                  viewer.current?.screenshot(
+                    [
+                      "SH 249",
+                      photo ? "Street photo" : view,
+                      label,
+                      sheet && "Sheet " + sheet,
+                      night && "Illustrative night",
+                      walking && "Illustrative walk",
+                      demo && "Example timing · H/R held red",
+                    ]
+                      .filter(Boolean)
+                      .join(" · "),
+                  );
+                  openTools(false);
+                }}
+              >
+                Save PNG
+              </button>
+            </div>
+            <button
+              onClick={() => {
+                openTools(false);
+                if (walking) viewer.current?.stopMotion();
+                else {
+                  go("Crosswalk");
+                  setWalking(true);
+                  viewer.current?.walk(() => setWalking(false));
+                }
+              }}
+            >
+              {walking ? "End walk" : "Walk to island"}
+            </button>
+            <details>
+              <summary>Changes by junction</summary>
+              {summaries}
+            </details>
             <label>
               Street photo
               <select
@@ -736,7 +933,21 @@ function App() {
           </div>
         )}
         {status && <output>{status}</output>}
-        <aside aria-live="polite">
+        <aside
+          aria-live="polite"
+          className={
+            step >= 0 ||
+            walking ||
+            photo ||
+            measuring ||
+            item ||
+            demo ||
+            inspected ||
+            sheet
+              ? "active"
+              : ""
+          }
+        >
           {step >= 0 ? (
             <div className="tour">
               <small>
@@ -803,6 +1014,19 @@ function App() {
                 ×
               </button>
             </>
+          ) : walking ? (
+            <>
+              <small>Illustrative walk</small>
+              <strong>Turn lane to island</strong>
+              <span>Drag to stop and look around</span>
+              <button
+                className="dismiss"
+                aria-label="Stop walk"
+                onClick={() => viewer.current?.stopMotion()}
+              >
+                ×
+              </button>
+            </>
           ) : demo ? (
             <>
               <small>Illustrative traffic</small>
@@ -863,6 +1087,8 @@ function App() {
                     <b>− Existing</b> <b>+ Proposed</b>
                   </span>
                   <span>Equipment on proposed pavement</span>
+                  {view === "Southbound" && summaries[0]}
+                  {view === "Northbound" && summaries[1]}
                 </>
               ) : (
                 <span>{description}</span>
@@ -870,6 +1096,7 @@ function App() {
             </>
           )}
         </aside>
+        {night && <div className="night-note">Illustrative night lighting</div>}
         {photo ? (
           <div className="credits">
             <a href={"https://www.mapillary.com/app/?pKey=" + photo}>
@@ -899,14 +1126,13 @@ function App() {
             onClick={() => {
               viewer.current?.toggleLabels(!labels);
               setLabels(!labels);
-              select(null);
             }}
           >
             Labels
           </button>
         )}
         <nav aria-label="Camera">
-          {primary.map(cameraButton)}
+          {primary.map((v) => cameraButton(v))}
           <button
             aria-expanded={expanded}
             aria-controls="extra"
@@ -916,7 +1142,12 @@ function App() {
             More ▴
           </button>
           <div id="extra" hidden={!expanded}>
-            {more.map(cameraButton)}
+            {groups.map(([label, entries]) => (
+              <div role="group" aria-label={label} key={label}>
+                <small>{label}</small>
+                {entries.map((v) => cameraButton(v, true))}
+              </div>
+            ))}
           </div>
         </nav>
       </section>
@@ -925,7 +1156,10 @@ function App() {
           {photo
             ? "Photo registration is approximate · Select a camera to leave"
             : (close ? "" : "Select a pole · ") +
-              "Drag to orbit · Right-drag to pan · Scroll to zoom"}
+              "Drag to orbit · Right-drag to pan · Arrows to " +
+              (close ? "look" : "pan") +
+              " · Scroll or ± to zoom" +
+              (previewAllowed ? " · Hold V for Existing" : "")}
         </span>
         <span className="disclaimer">
           {demo ? "Illustrative animation" : "Static signals"} · For

@@ -25,6 +25,8 @@ try {
     ["plan", "Plan", "proposed", "&sheet=40&opacity=0.52&labels=off"],
     ["photo", "Overview", "changes", "&photo=28581715364843976"],
     ["driver", "WB stop", "split"],
+    ["channel", "Channel", "proposed"],
+    ["traffic", "Crosswalk", "proposed"],
   ]) {
     await page.goto(
       server.resolvedUrls.local[0] +
@@ -36,6 +38,18 @@ try {
     );
     await page.waitForSelector("header nav button:enabled");
     await page.waitForLoadState("networkidle");
+    if (name === "traffic") {
+      // Sample the same walking phase on every machine, regardless of frame rate.
+      await page.getByRole("button", { name: "Tools", exact: true }).click();
+      await page.evaluate(() => {
+        performance.now = () => 0;
+      });
+      await page.getByRole("button", { name: "Traffic demo" }).click();
+      await page.evaluate(async () => {
+        performance.now = () => 41_000;
+        await new Promise(requestAnimationFrame);
+      });
+    }
     await page.screenshot({
       path: "docs/images/" + name + ".jpg",
       quality: 91,

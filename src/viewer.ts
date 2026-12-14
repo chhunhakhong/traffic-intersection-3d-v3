@@ -1,8 +1,10 @@
 import * as T from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { contacts, reflections } from "./lighting";
+import { contacts, reflections, streetlights } from "./lighting";
+import { saveScreenshot } from "./screenshot";
 import { demonstration } from "./demonstration";
 import { review, sightlines, type Sheet, type Photo } from "./review";
+import south from "../data/southbound.json";
 import cameras from "../data/cameras.json";
 import { loadSite, point, type Condition } from "./site";
 
@@ -29,6 +31,7 @@ export const isPerspective = (view: View) =>
 export function createViewer(
   host: HTMLElement,
   site: Awaited<ReturnType<typeof loadSite>>,
+  marker: SVGGElement,
   inspect: (phase: Condition, id: string) => void,
 ) {
   const renderer = new T.WebGLRenderer({ antialias: true });
@@ -149,7 +152,7 @@ export function createViewer(
     mode: Display = "proposed",
     labels = true;
   const overlay = review(draw);
-  const simulation = demonstration(site.proposed);
+  let simulation: ReturnType<typeof demonstration> | undefined;
   const photograph = new T.PerspectiveCamera(50, 16 / 9, 0.05, 1000);
   const bridgeDepth = new T.Group();
   const depthOnly = new T.MeshBasicMaterial({
@@ -163,23 +166,9 @@ export function createViewer(
     bridgeDepth.add(mask);
   }
   bridgeDepth.visible = false;
-  const lamps: T.PointLight[] = [];
-  const glazing = new T.MeshBasicMaterial({ color: 0xffebbc });
   const { aerial } = site;
-  site.pins.forEach(({ mode, pole }) => {
-    const anchor = site[mode].getObjectByName(mode + "/lamp/" + pole.id)!;
-    const light = new T.PointLight(0xffdc9f, 180, 26, 1.75);
-    light.position.copy(anchor.getWorldPosition(new T.Vector3())).y -= 0.18;
-    light.visible = false;
-    const bulb = new T.Mesh(new T.SphereGeometry(0.14), glazing);
-    bulb.position.copy(light.position);
-    bulb.position.y += 0.18;
-    light.add(bulb);
-    bulb.position.sub(light.position);
-    lamps.push(light);
-    site.hardware[mode].add(light);
-  });
-  scene.add(overlay.group, simulation.group, bridgeDepth);
+  const illuminate = streetlights(site);
+  scene.add(overlay.group, bridgeDepth);
   let split = 0.5,
     photo: Photo | "" = "",
     animation = 0,
@@ -192,15 +181,21 @@ export function createViewer(
     reflection.value = on ? 0.1 : 1;
     sky.material.uniforms.night.value = Number(on);
     aerial.material.color.setScalar(on ? 0.055 : 0.42);
-    lamps.forEach((lamp) => (lamp.visible = on));
+    illuminate(on);
+    simulation?.night(on);
     draw();
   }
   function traffic(on: boolean) {
     cancelAnimationFrame(animation);
+    if (!simulation) {
+      simulation = demonstration(site.proposed);
+      scene.add(simulation.group);
+      simulation.night(!!sky.material.uniforms.night.value);
+    }
     simulation.group.visible = on;
     const start = performance.now();
     function tick() {
-      simulation.update((performance.now() - start) / 1000);
+      simulation!.update((performance.now() - start) / 1000);
       draw();
       animation = requestAnimationFrame(tick);
     }
@@ -254,6 +249,28 @@ export function createViewer(
     }
     sky.position.copy(camera.position);
     render();
+    if (camera === perspective && !photo) {
+      const { x, z } = camera.position;
+      const direction = camera.getWorldDirection(new T.Vector3());
+      const heading = T.MathUtils.radToDeg(
+        Math.atan2(direction.x, -direction.z),
+      );
+      const east = x / 0.3048,
+        down = z / 0.3048;
+      marker.setAttribute(
+        "transform",
+        `translate(${east} ${down}) rotate(${heading})`,
+      );
+      marker.ownerSVGElement!.setAttribute(
+        "viewBox",
+        [
+          Math.min(-400, east - 70),
+          Math.min(-227, down - 70),
+          Math.max(560, east + 70) - Math.min(-400, east - 70),
+          Math.max(240, down + 70) - Math.min(-227, down - 70),
+        ].join(" "),
+      );
+    }
     const placed: { x: number; y: number }[] = [];
     const width = host.clientWidth,
       height = host.clientHeight;
@@ -297,7 +314,7 @@ export function createViewer(
     }
   }
   let portrait = false;
-  function resize() {
+  function resize(refresh = true) {
     const w = host.clientWidth,
       h = host.clientHeight;
     if (!w || !h) return;
@@ -344,10 +361,17 @@ export function createViewer(
     }
     perspective.updateProjectionMatrix();
     renderer.setSize(w, h);
-    draw();
+    if (refresh) draw();
+  }
+  let finishWalk: (() => void) | undefined;
+  function stopMotion() {
+    cancelAnimationFrame(transition);
+    finishWalk?.();
+    finishWalk = undefined;
   }
   function goto(next: View, smooth = false) {
-    cancelAnimationFrame(transition);
+    stopMotion();
+    const fromSpan = ortho.top / ortho.zoom;
     const from = camera.position.clone(),
       focus = controls.target.clone();
     const previous = camera;
@@ -407,25 +431,76 @@ export function createViewer(
     controls.removeEventListener("change", draw);
     controls.update();
     controls.addEventListener("change", draw);
-    resize();
-    if (smooth && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      if (previous === camera && camera === ortho) {
-        const to = camera.position.clone(),
-          target = controls.target.clone(),
-          start = performance.now();
-        function step() {
-          const t = T.MathUtils.smoothstep(performance.now() - start, 0, 800);
-          camera.position.lerpVectors(from, to, t);
-          controls.target.lerpVectors(focus, target, t);
-          controls.update();
-          if (t < 1) transition = requestAnimationFrame(step);
-        }
-        step();
-      } else
-        host.animate([{ opacity: 0.2 }, { opacity: 1 }], { duration: 600 });
+    const animate =
+      smooth && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const fly = animate && previous === ortho && camera === ortho;
+    resize(!fly);
+    if (fly) {
+      const to = camera.position.clone(),
+        target = controls.target.clone();
+      const ratio = ortho.top / fromSpan;
+      const start = performance.now();
+      function step() {
+        const t = T.MathUtils.smootherstep(performance.now() - start, 0, 1350);
+        ortho.zoom = ratio ** (1 - t);
+        ortho.updateProjectionMatrix();
+        ortho.position.lerpVectors(from, to, t);
+        controls.target.lerpVectors(focus, target, t);
+        controls.removeEventListener("change", draw);
+        controls.update();
+        controls.addEventListener("change", draw);
+        draw();
+        if (t < 1) transition = requestAnimationFrame(step);
+      }
+      // The controls can suppress events at identical poses (layout-only step).
+      if (
+        from.distanceTo(to) < 0.001 &&
+        focus.distanceTo(target) < 0.001 &&
+        ratio === 1
+      )
+        draw();
+      else step();
+    } else if (animate) {
+      host.animate([{ opacity: 0.35 }, { opacity: 1 }], {
+        duration: 700,
+        easing: "ease-out",
+      });
     }
   }
-  controls.addEventListener("start", () => cancelAnimationFrame(transition));
+  // Both endpoints use the same lens. Bend the walk through the center of
+  // the island sidewalk and turn toward the median in the last few metres.
+  function walk(done: () => void) {
+    finishWalk = done;
+    const start = cameras.Channel,
+      end = cameras.Crosswalk;
+    const sidewalk = south.island.walkFt;
+    const midpoint = (a: number, b: number) =>
+      point(sidewalk[a], 5).lerp(point(sidewalk[b], 5), 0.5);
+    const path = new T.CatmullRomCurve3([
+      new T.Vector3().fromArray(start.positionM),
+      midpoint(0, 1),
+      midpoint(2, 10),
+      new T.Vector3().fromArray(end.positionM),
+    ]);
+    const first = new T.Vector3().fromArray(start.direction);
+    const last = new T.Vector3().fromArray(end.direction);
+    const begin = performance.now();
+    function step() {
+      const t = T.MathUtils.clamp((performance.now() - begin) / 16000, 0, 1);
+      const fraction = t - (Math.sin(t * 2 * Math.PI) * 0.45) / (2 * Math.PI);
+      path.getPointAt(fraction, perspective.position);
+      controls.target
+        .lerpVectors(first, last, T.MathUtils.smootherstep(fraction, 0.54, 1))
+        .normalize()
+        .multiplyScalar(12)
+        .add(perspective.position);
+      controls.update();
+      if (t < 1) transition = requestAnimationFrame(step);
+      else stopMotion();
+    }
+    step();
+  }
+  controls.addEventListener("start", stopMotion);
   function show(next: Display, refresh = true) {
     mode = next;
     site.existing.visible = mode !== "proposed";
@@ -469,6 +544,43 @@ export function createViewer(
     const result = overlay.measure(p);
     draw();
     return result;
+  }
+  function navigate(key: string) {
+    if (photo) return;
+    stopMotion();
+    const dx = Number(key === "ArrowRight") - Number(key === "ArrowLeft");
+    const dy = Number(key === "ArrowUp") - Number(key === "ArrowDown");
+    if (!dx && !dy) {
+      camera.zoom = T.MathUtils.clamp(
+        camera.zoom * (key === "-" ? 1 / 1.12 : 1.12),
+        controls.minZoom,
+        controls.maxZoom,
+      );
+      camera.updateProjectionMatrix();
+      draw();
+      return;
+    }
+    if (camera === perspective) {
+      const offset = camera.position.clone().sub(controls.target);
+      const polar = new T.Spherical().setFromVector3(offset);
+      polar.theta -= dx * 0.065;
+      polar.phi = T.MathUtils.clamp(
+        polar.phi + dy * 0.045,
+        0.05,
+        controls.maxPolarAngle,
+      );
+      controls.target.copy(camera.position).sub(offset.setFromSpherical(polar));
+    } else {
+      const right = new T.Vector3().setFromMatrixColumn(camera.matrixWorld, 0);
+      const forward = new T.Vector3().crossVectors(camera.up, right);
+      const shift = right
+        .multiplyScalar(dx)
+        .addScaledVector(forward, dy)
+        .multiplyScalar((ortho.top * 0.12) / ortho.zoom);
+      controls.target.add(shift);
+      camera.position.add(shift);
+    }
+    controls.update();
   }
   function pose(value?: string) {
     if (value) {
@@ -517,17 +629,17 @@ export function createViewer(
   }
   function resetDemo() {
     cancelAnimationFrame(animation);
-    simulation.group.visible = false;
-    simulation.update(51);
+    simulation?.reset();
     for (const { mesh, material } of components)
       if (mesh.name.includes("/lenses/")) mesh.material = material;
   }
-  const observer = new ResizeObserver(resize);
+  const observer = new ResizeObserver(() => resize());
   observer.observe(host);
   function dispose() {
     cancelAnimationFrame(transition);
     cancelAnimationFrame(animation);
     overlay.dispose();
+    simulation?.dispose();
     observer.disconnect();
     controls.dispose();
     // The mask borrows the bridge meshes' geometries.
@@ -558,6 +670,13 @@ export function createViewer(
   }
   return {
     goto,
+    walk,
+    stopMotion,
+    navigate,
+    screenshot(caption: string) {
+      render();
+      saveScreenshot(renderer.domElement, mode, split, photo, caption);
+    },
     show,
     toggleLabels,
     dispose,

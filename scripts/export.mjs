@@ -20,6 +20,7 @@ const notes = [
   "SH 249 × Spring Cypress Road • independent illustration • " + source,
   "TxDOT plan excerpts · CSJ 0720-03-153. USGS 3DEP and USDA NAIP via TxGIO.",
   "Ground, bridge, metal, lens and foliage textures, reflection environment and contact shading generated locally by this project. Illustrative approaches use the registered USDA NAIP backdrop.",
+  "Viewer-only location map, night lighting, vehicles, pedestrians and island walk generated locally. Motion and timing are illustrative. No field timing or illumination measurements.",
   "Building data © OpenStreetMap contributors, ODbL 1.0. https://www.openstreetmap.org/copyright",
   "Street photos by graharg on Mapillary, cropped and undistorted, CC BY-SA 4.0. https://creativecommons.org/licenses/by-sa/4.0/",
   ...["1503912631573961", "28581715364843976"].map(

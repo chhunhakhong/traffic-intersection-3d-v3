@@ -686,3 +686,164 @@ output {
     display: block !important;
   }
 }
+
+#extra {
+  width: min(380px, 95vw);
+  max-height: 55dvh;
+  overflow: auto;
+  padding: 12px;
+}
+#extra [role="group"] {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+}
+#extra small {
+  padding: 6px 4px;
+  font-size: 10px;
+  text-transform: uppercase;
+}
+#extra button {
+  text-align: left;
+  padding: 9px;
+  flex: none;
+}
+.tools summary {
+  cursor: pointer;
+  color: var(--accent);
+  font-size: 13px;
+}
+.summary {
+  display: grid;
+  gap: 4px;
+  margin-top: 4px;
+  padding-top: 9px;
+  border-top: 1px solid #ffffff30;
+  font-size: 12px;
+}
+.summary span {
+  color: #cad9eb;
+}
+.inset {
+  position: absolute;
+  bottom: 88px;
+  right: 2.3vw;
+}
+.inset.left {
+  right: auto;
+  left: 2.3vw;
+}
+.inset button {
+  background: #101e2bee;
+  border: 1px solid #ffffff42;
+  padding: 7px;
+  border-radius: 9px;
+  font-size: 11px;
+}
+.inset span {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding-inline: 3px;
+}
+.inset b {
+  color: var(--accent);
+}
+.inset svg {
+  width: min(208px, 37vw);
+  height: min(101px, 18vw);
+  margin-top: 6px;
+  background: #677d8e;
+  border-radius: 4px;
+}
+.night-note,
+.preview-note {
+  position: absolute;
+  background: #101e2bdf;
+  font-size: 11px;
+  padding: 3px 8px;
+  bottom: 0;
+}
+.preview-note {
+  left: 50%;
+  top: 16px;
+  bottom: auto;
+  transform: translateX(-50%);
+  border-radius: 6px;
+  padding: 8px;
+  color: var(--accent);
+  pointer-events: none;
+}
+.preview aside,
+.preview .pin,
+.preview .labels {
+  visibility: hidden;
+}
+.tools button[title] {
+  touch-action: none;
+  user-select: none;
+}
+.fullscreen header {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 10;
+  background: #101e2bf5;
+}
+.fullscreen {
+  --head: 80px;
+}
+.fullscreen :is(aside, .labels, .tools, .preview-note) {
+  margin-top: var(--head);
+}
+.fullscreen .tools {
+  max-height: calc(100% - var(--head) - 24px);
+}
+.fullscreen :is(header, section nav, aside, .labels, .inset) {
+  transition: opacity 0.25s;
+}
+.idle
+  :is(header, section nav, aside:not(.active), .labels, .inset):not(
+    :has(:focus-visible)
+  ):not(:focus-visible) {
+  opacity: 0;
+  pointer-events: none;
+}
+
+@media (max-width: 1050px) {
+  section nav {
+    grid-template-columns: repeat(4, 1fr) auto;
+  }
+  .inset {
+    bottom: 114px;
+  }
+}
+@media (max-width: 850px) {
+  .fullscreen {
+    --head: 104px;
+  }
+  .night-note {
+    bottom: 114px;
+    font-size: 10px;
+    pointer-events: none;
+  }
+  .inset.left {
+    bottom: 136px;
+  }
+}
+@media (max-height: 520px) {
+  .fullscreen {
+    --head: 52px;
+  }
+  .inset,
+  .inset.left {
+    bottom: 60px;
+  }
+  .night-note {
+    bottom: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fullscreen :is(header, section nav, aside, .labels, .inset) {
+    transition: none;
+  }
+}

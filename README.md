@@ -16,13 +16,15 @@ The TxDOT plans show four existing signal poles supporting 14 vehicle signals. T
 |---|---|
 | [![Existing traffic signals seen from the island](docs/images/existing.jpg)](https://fraxinus1098.github.io/traffic-intersection-3d/?view=Pole+A&layout=existing) | [![Proposed overhead signals, street sign and crossing](docs/images/proposed.jpg)](https://fraxinus1098.github.io/traffic-intersection-3d/?view=Pole+A&layout=proposed) |
 
-Try **Compare** and drag the divider across the road. Or select **Changes** to see existing equipment in coral and proposed equipment in teal on the proposed pavement.
+Try **Compare** and drag the divider across the road. Hold **V** for a quick look at Existing. Release it to return to the same view and divider position. **Changes** shows existing equipment in coral and proposed equipment in teal on the proposed pavement. Choose **Tools → Changes by junction** to see the pole IDs and signal counts for each sheet.
 
 | Driver's view with the divider | Changes at the southbound junction |
 |---|---|
 | [![Looking west from the stop line](docs/images/driver.jpg)](https://fraxinus1098.github.io/traffic-intersection-3d/?view=WB+stop&layout=split) | [![Signal poles in coral and teal](docs/images/changes.jpg)](https://fraxinus1098.github.io/traffic-intersection-3d/?view=Southbound&layout=changes) |
 | **Walk from the island** | **See the lights at night** |
 | [![Crosswalk leading to the median](docs/images/walk.jpg)](https://fraxinus1098.github.io/traffic-intersection-3d/?view=Crosswalk) | [![Proposed signals and streetlight after dark](docs/images/night.jpg)](https://fraxinus1098.github.io/traffic-intersection-3d/?view=Pole+A&night=1) |
+| **Start the walk to the island** | **See the crossing during the traffic demo** |
+| [![View across the turn lane toward the island](docs/images/channel.jpg)](https://fraxinus1098.github.io/traffic-intersection-3d/?view=Channel) | [![A pedestrian crossing Spring Cypress Road while vehicles wait](docs/images/traffic.jpg)](https://fraxinus1098.github.io/traffic-intersection-3d/?view=Crosswalk) |
 | **Street photo with signal locations** | **The original drawing over the model** |
 | [![Northbound junction with both sets of signals superimposed](docs/images/photo.jpg)](https://fraxinus1098.github.io/traffic-intersection-3d/?layout=changes&photo=28581715364843976) | [![Sheet 40 showing crosswalks and pavement markings](docs/images/plan.jpg)](https://fraxinus1098.github.io/traffic-intersection-3d/?view=Plan&sheet=40&opacity=0.52&labels=off) |
 
@@ -31,19 +33,20 @@ Try **Compare** and drag the divider across the road. Or select **Changes** to s
 ## How to explore
 
 1. Choose **Tour** and press **Play** for a seven-stop walkthrough. Use **Next** to go at your own pace.
-2. Drag to look around. Pinch or scroll to zoom. Pan with two fingers or the right mouse button. Select the same view again to reset it.
-3. Choose **Tools → Traffic demo** for a moving example with cars, pedestrians and signals. Use the × on the demo card to stop it.
-4. Choose **Share** to copy a link to your camera position. Use the fullscreen button for presentations.
+2. Choose **Driver** for the westbound stop or **Pedestrian** for the west crossing. **More** groups all four driving directions and three crossings. The **Location** map shows your position and facing direction. Select it to collapse or expand it.
+3. Drag to look around. Pinch, scroll or use **+** and **−** to zoom. The arrow keys turn your gaze at street level and pan overhead. You can also pan with two fingers or the right mouse button. Select the same view again to reset it.
+4. Choose **Tools → Walk to island** for a 16-second walk across the turn lane. Drag to stop along the way. For the moving example above, choose **Pedestrian**, then **Tools → Traffic demo**. Traffic starts only on request. Select **×** to restore static signals.
+5. Use **Tools → Night** to see illustrative street lighting. **Share** copies a link to your camera position. **Tools → Save PNG** downloads the scene with credits. In fullscreen, move the pointer or press **Tab** to bring back the controls.
 
 For a closer review, **Site plan** hides the bridge. Tap a pole label for its plan details. **Tools** also lets you inspect individual signals, adjust a plan overlay, measure a horizontal distance between two points, or check the view toward the signals from four driver positions.
 
-> **Independent illustration for learning and review.** The animation uses example timing. Measurements, visibility results and street-photo alignment are approximate. This model cannot establish construction dimensions, traffic performance or compliance.
+> **Independent illustration for learning and review.** The demo uses a 52-second example cycle with through traffic only. The H and R left arrows stay red. Night lighting, walking paths, measurements, visibility results and street-photo alignment are approximate. This model cannot establish construction dimensions, traffic performance or compliance.
 
 ## Downloads
 
 | File | How to use it |
 |---|---|
-| [Offline HTML viewer](https://fraxinus1098.github.io/traffic-intersection-3d/SH249.html) · about 5.5 MB | Right-click the link and choose **Save link as**. Double-click the saved file to open it in a WebGL 2 browser. The model, tour, photos and plan layers are included. |
+| [Offline HTML viewer](https://fraxinus1098.github.io/traffic-intersection-3d/SH249.html) · about 5.55 MB | Right-click the link and choose **Save link as**. Double-click the saved file to open it in a WebGL 2 browser. The model, tour, photos and plan layers are included. |
 | [Google Earth KMZ](https://fraxinus1098.github.io/traffic-intersection-3d/SH249.kmz) | Open in Google Earth Pro. Turn on one layout at a time to explore pavement markings and simplified signal locations. |
 | [Existing GLB](https://fraxinus1098.github.io/traffic-intersection-3d/existing.glb) · [Proposed GLB](https://fraxinus1098.github.io/traffic-intersection-3d/proposed.glb) | Open either static model in a 3D viewer that supports GLB. |
 

@@ -1,6 +1,6 @@
 # SH 249 at Spring Cypress Road · Visual improvement plan
 
-**Next session — start with milestone 4, desktop controls and navigation.** Milestones 1–3 are complete. The viewer already supports both junctions, four comparison layouts, shared cameras, review tools, a tour, night lighting and an illustrative traffic demo. Build on those features.
+**Milestones 1–5 complete.** The next review is a desktop GPU check of night lighting, navigation and motion. The measurements below use software rendering. Keep the existing camera IDs, plan records and local-only runtime.
 
 ## Design decisions
 
@@ -100,21 +100,52 @@ The data check, production build and PDF audit passed. All nine browser checks p
 
 ### 4. Desktop controls and navigation
 
-- [ ] In `src/main.tsx` and `src/style.css`, keep frequent presets one click away. Group remaining cameras by approach and crossing, with clear direction names. Preserve current preset IDs, shared URLs, reset behavior and tour stops.
-- [ ] Let fullscreen controls recede when idle and return on pointer movement or keyboard focus. Keep active tools, attribution, demo notices and the Compare handle accessible. Add keyboard camera navigation and a screenshot action that retains required credits.
-- [ ] Try a collapsible location inset for street views showing the camera and facing direction. Reuse plan coordinates. Keep it clear of the signals and comparison divider.
-- [ ] Keep the draggable divider. Try a momentary Existing preview that restores the prior layout on release or lost focus. Add a short summary of documented changes per junction. Consider paired views only if the divider leaves a clear comparison problem.
+- [x] In `src/main.tsx` and `src/style.css`, keep frequent presets one click away. Group remaining cameras by approach and crossing, with clear direction names. Preserve current preset IDs, shared URLs, reset behavior and tour stops.
+- [x] Let fullscreen controls recede when idle and return on pointer movement or keyboard focus. Keep active tools, attribution, demo notices and the Compare handle accessible. Add keyboard camera navigation and a screenshot action that retains required credits.
+- [x] Try a collapsible location inset for street views showing the camera and facing direction. Reuse plan coordinates. Keep it clear of the signals and comparison divider.
+- [x] Keep the draggable divider. Try a momentary Existing preview that restores the prior layout on release or lost focus. Add a short summary of documented changes per junction. Consider paired views only if the divider leaves a clear comparison problem.
 
 **Done when** a reviewer can find any approach, compare from the same position, inspect equipment and share the view without losing orientation. Keep optional controls out of the primary toolbar.
 
+#### Milestone 4 review
+
+The one-click presets cover both junctions, the site plan, island, Pole A and the default driver and pedestrian views. More groups all four approaches and three crossings. The plan-based location map follows the eye and heading, collapses on request and moves across the screen when the divider is near its right edge. The junction summaries give existing and proposed pole IDs and head counts by sheet.
+
+Checked the arrow keys, zoom, preset reset and reopening a shared camera. Holding V or the button in Tools restores the original Compare position on release or loss of window focus. The divider and brief preview covered the comparison without adding paired windows. Fullscreen hides idle controls after 3.2 s while retaining the divider, credits and active notices. Tab restores the controls. Saving a PNG copies the rendered scene, includes the comparison boundary and adds a caption and attribution beneath the frame. Inspected a downloaded northbound photo comparison with its Mapillary source and license.
+
 ### 5. Night lighting, movement and tour
 
-- [ ] Shape streetlight falloff toward the roadway, reduce bright clipping on poles, tune sign reflections and keep signal glow restrained. Keep night lighting labeled illustrative. Consider alternate daylight angles under Tools after the default day and night views work well.
-- [ ] Improve the optional demo in `src/demonstration.ts` with reusable sedan, pickup and SUV forms, glass, wheels, shadows, vehicle lights and more natural pedestrian movement. Keep traffic off by default. Consider light background activity as a separate toggle only if useful.
-- [ ] Smooth stops, starts and tour transitions. Explore a continuous drive or walk between existing viewpoints. Preserve the example timing notice and static H/R indications. Documented turning movements or phase changes require supporting records.
-- [ ] Add a graphics quality control under Tools only if desktop measurements show a useful tradeoff. Reduce shadow and foliage costs first. Preserve comparison geometry at every setting.
+- [x] Shape streetlight falloff toward the roadway, reduce bright clipping on poles, tune sign reflections and keep signal glow restrained. Keep night lighting labeled illustrative. Consider alternate daylight angles under Tools after the default day and night views work well.
+- [x] Improve the optional demo in `src/demonstration.ts` with reusable sedan, pickup and SUV forms, glass, wheels, shadows, vehicle lights and more natural pedestrian movement. Keep traffic off by default. Consider light background activity as a separate toggle only if useful.
+- [x] Smooth stops, starts and tour transitions. Explore a continuous drive or walk between existing viewpoints. Preserve the example timing notice and static H/R indications. Documented turning movements or phase changes require supporting records.
+- [x] Add a graphics quality control under Tools only if desktop measurements show a useful tradeoff. Reduce shadow and foliage costs first. Preserve comparison geometry at every setting.
 
 **Done when** the night scene retains detail around lamps, motion conveys scale, and leaving the demo restores the static scene without stray vehicles or changed indications.
+
+#### Milestone 5 review
+
+Compared reset desktop views at 1480 × 860. At Pole A the lamp and nearby steel are now distinct, the mast arm retains a narrow highlight, the sign legends remain readable and the light falls toward the roadway. Checked the northbound driver and westbound Compare views at night. The red lens faces retain their existing emitter pattern. Kept the single daylight angle and left background traffic off to keep both layouts consistent.
+
+The traffic demo builds three shared vehicle forms on first use. Vehicles ease into and out of stops, with brake lights, nighttime headlight patches and soft ground shadows. The walkers bend at the knees and elbows and match their stride to the length of the crossing. A close review at Crosswalk showed the first walker passing through the eye point. A small offset now keeps the walker to one side. The proposed equipment materials, including the pedestrian hand and vehicle lenses, match the pre-demo state after stopping. The signal groups and example cycle are unchanged. H and R retain their red arrows.
+
+The seven-stop tour blends framing and camera position between overhead stops and fades between different projections. Reduced motion skips the tour transitions. The optional walk takes 16 s from Channel to Crosswalk. The browser test compares its endpoint with the reset camera. Dragging or using an arrow key interrupts the walk.
+
+#### Local checks for milestones 4 and 5
+
+Compared the production previews on the same four-vCPU Intel Core i7-9700K VM with Chromium 160.0.8195.19, SwiftShader, 1480 × 860 and device scale 1. Transfer includes the page, JS, CSS and aerial. Cold open is the median of three fresh browser contexts. Interaction values are mean intervals between rendered updates, counting a pair of Compare renders once.
+
+| Measure | Milestone 3 baseline | Milestone 5 |
+| --- | ---: | ---: |
+| Initial Overview transfer, bytes | 633,092 | 638,555 |
+| Standalone HTML, bytes | 5,532,605 | 5,548,216 |
+| Navigation to enabled controls | 4.51 s | 4.06 s |
+| Crosswalk orbit, 12 updates | 590 ms | 560 ms |
+| WB stop divider, 10 updates | 596 ms | 617 ms |
+| WB stop demo, 12 frames | 476 ms | 449 ms |
+
+The divider sample took about 21 ms longer per update. These short software-rendered samples provide no clear case for a graphics quality setting. Retained the existing shadow resolution, foliage and comparison geometry. Check motion and response on a physical desktop GPU before making performance claims.
+
+The data check, production build, all 11 Playwright tests and the PDF audit passed. Reviewed the gallery, desktop approaches on both sides of the bridge, mobile Overview and Compare, and the overlays for sheets 24–27, 38, 40 and 41. No changes to plan or camera records. The offline viewer completed all seven tour stops with networking disabled and the island walk responded to keyboard interruption. Both GLBs passed glTF validation with zero errors or warnings. The KMZ passed its archive, pole count and pavement polygon checks.
 
 ## Verification and handoff
 
