@@ -22,14 +22,26 @@
 - Added Changes, pole inspection, shareable presets and collision handling for labels. Verified desktop and mobile views, layout switching and camera resets. Plan hides the bridge for pavement review.
 - A Chromium test served the production build under /study/ with all six requests local and 2,452,953 decoded bytes. The proposed Plan view used 106 draw calls in the Playwright software renderer. The draw-call test is a regression check. Hardware frame rates remain unmeasured.
 
-## Next milestone · Engineering review tools
+## Visual review and access complete
 
-1. Add optional registered plan layers and point-to-point measurements, with clear sheet and unit readouts.
-2. Refine the remaining inferred curb limits, Type 5 transitions, lane signs and paint treatments as better evidence becomes available. Confirm the H/R sequence before adding animated indications.
-3. Extend selection from mast poles to pedestrian equipment and individual heads.
+- Removed perspective fog and adjusted surface contrast, the aerial background and portrait framing. Overview opens on both junctions.
+- Rebuilt pavement polygons from sheets 38–41. Preserved the interior contours of lettering, sampled curved arrows and dotted guides, reviewed stripe widths and separated proposed contrast paint. Added data tests for all 32 ONLY markings and 58 arrows across both layouts.
+- Added GitHub Pages publishing, a self-contained HTML viewer, separate GLBs, a Google Earth KMZ and a nine-image README gallery. The standalone build includes the optional sheet and photo layers. Local viewing stays independent of publication.
+- Added plain-language presets, fullscreen, camera sharing, an adjustable before-and-after divider and a seven-stop presentation with manual steps or autoplay.
 
-## Future work
+## Engineering review tools complete
 
-- Explore night lighting and camera transitions.
-- Derive lane paths, turns, queues and pedestrian crossings. Separate illustrative timing from documented phasing.
-- Compare both versions on the same hardware and viewpoints before considering publication.
+- Added registered excerpts from sheets 24–27 and 38–41 with opacity control and horizontal measurements in feet and metres.
+- Extended inspection to individual vehicle heads and pedestrian equipment. Added preset sight-line checks from all four driver positions and two approximate Mapillary photo overlays.
+- Added night lighting, camera transitions and an optional traffic demonstration with through lanes, short queues, pedestrian crossings and changing displays. The example cycle is illustrative. H and R remain red.
+
+## Next milestone · Field and plan validation
+
+1. Verify remaining inferred curb limits, Type 5 transitions, lane signs and uncertain paint treatments against additional source material.
+2. Obtain a confirmed phase and timing plan, including H/R, before modeling documented operations. Extend the demonstration to turns and continuous journeys between junctions.
+3. Review overlay alignment and visibility against more field photographs. Compare both viewers on named hardware at matching camera positions before reporting frame rates.
+
+## Longer term
+
+- Test the data and renderer split with a second documented intersection. Keep site-specific geometry and assumptions separate.
+- Expand accessibility testing on physical phones and tablets. Collect feedback from reviewers and first-time visitors.

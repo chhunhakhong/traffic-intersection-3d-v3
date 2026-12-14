@@ -101,6 +101,11 @@ export function equipment(pole: Pole, mode: Condition) {
   const trim = material("#ffc814"),
     porcelain = material("#eceae0");
   const red = redLens();
+  const lenses = [
+    red,
+    new T.MeshBasicMaterial({ color: 0xffbe18 }),
+    new T.MeshBasicMaterial({ color: 0x27ffac }),
+  ];
   const arrowRed = new T.MeshBasicMaterial({ color: 0xff3322 });
   black.side = T.DoubleSide;
   const glass = material("#272929", 0.15, 0.24);
@@ -224,6 +229,7 @@ export function equipment(pole: Pole, mode: Condition) {
     tube(lamp(0, 28.8), lamp(4, 30.25), 0.12, 0.085);
     tube(lamp(0, 27.4), lamp(4, 30.25), 0.07, 0.055);
     tube(lamp(4, 30.25), lamp(end, 30.5), 0.085, 0.08);
+    anchor("lamp/" + pole.id, lamp(end, 30.2));
     box(lamp(end, 30.49), 1.07, 0.39, 2.44, steel, yaw(lum), 0.18);
     box(lamp(end + 0.22, 30.27), 0.93, 0.1, 1.63, porcelain, yaw(lum), 0.04);
   }
@@ -351,7 +357,7 @@ export function equipment(pole: Pole, mode: Condition) {
       const turn = h.kind === "h4";
       add(
         new T.CircleGeometry(0.457, 32),
-        i === 0 && !turn ? red : glass,
+        !turn && proposed && i < 3 ? lenses[i] : i === 0 && !turn ? red : glass,
         local(x, y, 0.41),
         rot,
       );
@@ -416,6 +422,11 @@ export function equipment(pole: Pole, mode: Condition) {
   }
   for (const [mat, parts] of batches) {
     const mesh = new T.Mesh(mergeGeometries(parts), mat);
+    const index = lenses.indexOf(mat as T.MeshBasicMaterial);
+    if (proposed && index >= 0) {
+      mesh.name = mode + "/lenses/" + pole.id + "/" + index;
+      if (index) mesh.material = glass;
+    }
     // Sign plates and housings already cast shadows for the flush artwork.
     mesh.castShadow = mat === matte || mat === steel || mat === hardware;
     mesh.receiveShadow = !(mat instanceof T.MeshBasicMaterial);

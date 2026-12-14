@@ -1,5 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
+import south from "../data/southbound.json";
+import north from "../data/northbound.json";
+import prior from "../data/existing.json";
+import layers from "../data/layers.json";
+import photos from "../data/photos.json";
+import type { Photo, Sheet } from "./review";
 import signals from "../data/signals.json";
 import { loadSite, type Condition } from "./site";
 import {
@@ -66,21 +72,76 @@ const captions: Record<View, [string, string, string]> = {
   Overview: ["Both junctions", "Interchange overview", ""],
   Plan: ["Both junctions", "Plan view", ""],
 };
-const modes = ["existing", "proposed", "changes"] as const;
+const modes = ["existing", "proposed", "changes", "split"] as const;
 const query = new URLSearchParams(location.search);
-const initial = views.find((v) => v === query.get("view")) ?? "Pole A";
+const initial = views.find((v) => v === query.get("view")) ?? "Overview";
 const phase = modes.find((m) => m === query.get("layout")) ?? "proposed";
 const primary: View[] = [
-  "Pole A",
-  "WB stop",
-  "SB stop",
-  "Crosswalk",
-  "Island",
+  "Overview",
   "Southbound",
   "Northbound",
-  "Overview",
+  "WB stop",
+  "Crosswalk",
+  "Pole A",
+  "Island",
+  "SB stop",
   "Plan",
 ];
+const names: Partial<Record<View, string>> = {
+  "WB stop": "Driver",
+  "SB stop": "Southbound stop",
+  "EB stop": "Eastbound stop",
+  "NB stop": "Northbound stop",
+  "NB walk": "East crossing",
+  Channel: "Turn lane",
+  Crosswalk: "Pedestrian",
+  "Pole A": "Pole A",
+  Plan: "Site plan",
+};
+const tour: [View, Display, string][] = [
+  [
+    "Overview",
+    "proposed",
+    "The bridge carries SH 249 over Spring Cypress Road. The two frontage roads meet it at separate traffic lights.",
+  ],
+  [
+    "Southbound",
+    "existing",
+    "Two mast poles support the existing signals at the southbound junction in the plans.",
+  ],
+  [
+    "Southbound",
+    "changes",
+    "Three proposed poles form a new arrangement. Coral marks existing equipment and teal marks proposed equipment.",
+  ],
+  [
+    "Island",
+    "proposed",
+    "Striped crossings link the sidewalk to the island. The yellow panels mark the curb ramps.",
+  ],
+  [
+    "WB stop",
+    "split",
+    "Drag the divider to compare what a westbound driver sees from the same stop.",
+  ],
+  [
+    "Northbound",
+    "proposed",
+    "At the other junction, three new mast poles carry ten vehicle signals.",
+  ],
+  [
+    "Crosswalk",
+    "proposed",
+    "Look across Spring Cypress Road from the island. The median divides the walk into two parts.",
+  ],
+];
+const live = "https://fraxinus1098.github.io/traffic-intersection-3d/";
+const initialPhoto = Object.keys(photos).find(
+  (k) => k === query.get("photo"),
+) as Photo | undefined;
+const initialSheet = Object.keys(layers).find(
+  (k) => k === query.get("sheet"),
+) as Sheet | undefined;
 const more = views.filter((v) => !primary.includes(v));
 type Selected = { condition: Condition; id: string };
 
@@ -90,7 +151,32 @@ function App() {
   const [mode, setMode] = useState<Display>(phase);
   const [view, setView] = useState<View>(initial);
   const [status, setStatus] = useState("Loading plans…");
-  const [labels, setLabels] = useState(true);
+  const [labels, setLabels] = useState(query.get("labels") !== "off");
+  const [tools, openTools] = useState(false);
+  const [night, setNight] = useState(query.has("night") && !initialPhoto);
+  const [demo, setDemo] = useState(false);
+  const [photo, setPhoto] = useState<Photo | "">(initialPhoto ?? "");
+  const [sheet, setSheet] = useState<Sheet | "">(
+    initialPhoto ? "" : (initialSheet ?? ""),
+  );
+  const [opacity, setOpacity] = useState(
+    Math.min(1, Math.max(0, Number(query.get("opacity") ?? 0.58) || 0)),
+  );
+  const [measuring, setMeasure] = useState(false);
+  const [reading, setReading] = useState("");
+  const [picked, pick] = useState("");
+  const [result, setResult] = useState<
+    ReturnType<ReturnType<typeof createViewer>["visibility"]>
+  >([]);
+  const [step, setStep] = useState(query.has("tour") ? 0 : -1);
+  const [auto, setAuto] = useState(query.has("tour"));
+  const [notice, setNotice] = useState("");
+  const [link, setLink] = useState("");
+  const [split, setSplit] = useState(
+    Math.max(0.01, Math.min(0.99, Number(query.get("divider")) || 0.5)),
+  );
+  const [full, setFull] = useState(false);
+  const down = useRef([0, 0]);
   const [selected, select] = useState<Selected | null>(null);
   const [expanded, expand] = useState(false);
   const [area, title, note] = captions[view];
@@ -99,6 +185,34 @@ function App() {
   const inspected =
     selected && signals[selected.condition].find((p) => p.id === selected.id);
   const poles = signals[mode === "existing" ? "existing" : "proposed"];
+  const condition = mode === "existing" ? "existing" : "proposed";
+  const pedestrians =
+    condition === "existing"
+      ? prior.pedestals
+      : [...south.pedestals, ...north.pedestals];
+  const inventory = [
+    ...poles.flatMap((p) =>
+      p.heads.map((h) => ({
+        key: condition + "/head/" + h.id,
+        label: "Signal " + h.id,
+        detail: "Pole " + p.id + " · Sheet " + p.sheet + " · " + h.facing + "°",
+        xy: h.xy,
+      })),
+    ),
+    ...pedestrians.map((p) => ({
+      key:
+        condition +
+        ("mast" in p && p.mast ? "/mast-ped/" : "/pedestal/") +
+        p.id,
+      label: "Pedestrian " + p.id,
+      detail:
+        "Sheet " +
+        ((condition === "existing" ? 24 : 26) + Number(p.xyFt[0] > 0)) +
+        ("faces" in p ? " · Faces " + p.faces.join(", ") : " · Existing"),
+      xy: p.xyFt,
+    })),
+  ];
+  const item = inventory.find((e) => e.key === picked);
   const description = wide
     ? poles.length +
       " mast poles · " +
@@ -121,8 +235,21 @@ function App() {
           select({ condition, id }),
         );
         viewer.current = scene;
+        if (phase !== "proposed") scene.show(phase, false);
         scene.goto(initial);
-        if (phase !== "proposed") scene.show(phase);
+        if (!labels) scene.toggleLabels(false);
+        if (phase === "split" && split !== 0.5) scene.divide(split);
+        if (night) scene.night(true);
+        if (sheet) {
+          if (!query.has("pose"))
+            scene.locate(
+              +sheet % 2 ? "north" : "south",
+              window.innerWidth < 600 ? 3.5 : 2.15,
+            );
+          scene.sheet(sheet, opacity);
+        }
+        if (photo) scene.setPhoto(photo);
+        else scene.pose(query.get("pose") ?? undefined);
         setStatus("");
       })
       .catch((error) => {
@@ -135,34 +262,129 @@ function App() {
     };
   }, []);
   useEffect(() => {
-    const url = new URL(location.href);
-    url.searchParams.set("layout", mode);
-    url.searchParams.set("view", view);
-    history.replaceState(null, "", url);
-  }, [mode, view]);
+    if (location.protocol === "file:") return;
+    history.replaceState(null, "", shareUrl(false));
+  }, [mode, view, night, photo, sheet, labels, opacity, split]);
+  function shareUrl(exact: boolean) {
+    const url = new URL(location.protocol === "file:" ? live : location.href);
+    url.search = "";
+    const params = url.searchParams;
+    params.set("layout", mode);
+    params.set("view", view);
+    if (photo) params.set("photo", photo);
+    if (sheet) {
+      params.set("sheet", sheet);
+      params.set("opacity", String(opacity));
+    }
+    if (mode === "split") params.set("divider", String(split));
+    if (!labels) params.set("labels", "off");
+    if (night) params.set("night", "1");
+    if (exact && viewer.current && !photo)
+      params.set("pose", viewer.current.pose());
+    return url.href;
+  }
+  async function share() {
+    const url = shareUrl(true);
+    try {
+      await navigator.clipboard.writeText(url);
+      setNotice("View link copied");
+      setTimeout(() => setNotice(""), 2400);
+    } catch {
+      setLink(url);
+    }
+  }
+  function fullscreen() {
+    if (document.fullscreenElement) {
+      void document.exitFullscreen();
+      return;
+    }
+    if (full) {
+      setFull(false);
+      return;
+    }
+    const root = document.querySelector("main")!;
+    if (root.requestFullscreen)
+      root.requestFullscreen().catch(() => setFull(true));
+    else setFull(true);
+  }
+  useEffect(() => {
+    const change = () => setFull(!!document.fullscreenElement);
+    document.addEventListener("fullscreenchange", change);
+    return () => document.removeEventListener("fullscreenchange", change);
+  }, []);
+  function reset() {
+    select(null);
+    expand(false);
+    pick("");
+    setReading("");
+    setMeasure(false);
+    setResult([]);
+    setSheet("");
+    setPhoto("");
+
+    if (demo) {
+      viewer.current?.traffic(false);
+      setDemo(false);
+    }
+  }
+  function stopTour() {
+    setStep(-1);
+    setAuto(false);
+  }
+  function go(v: View, m: Display = mode, smooth = false) {
+    reset();
+    setView(v);
+    setMode(m);
+    viewer.current?.show(m, false);
+    viewer.current?.goto(v, smooth);
+  }
+  function visit(i: number) {
+    if (i >= tour.length || i < 0) {
+      stopTour();
+      return;
+    }
+    const [v, m] = tour[i];
+    setStep(i);
+    openTools(false);
+    go(v, m, true);
+  }
+  useEffect(() => {
+    if (!auto || step < 0 || status) return;
+    const timer = setTimeout(() => visit(step + 1), 7500);
+    return () => clearTimeout(timer);
+  }, [step, auto, status]);
   function cameraButton(v: View) {
     return (
       <button
         key={v}
         disabled={!!status}
-        aria-pressed={view === v}
+        aria-pressed={view === v && !photo}
+        title={captions[v][0]}
         onClick={() => {
-          setView(v);
-          select(null);
-          expand(false);
-          viewer.current?.goto(v);
+          stopTour();
+          openTools(false);
+          go(v);
         }}
       >
-        {v}
+        {names[v] ?? v}
       </button>
     );
   }
   return (
     <main
-      className={mode}
+      tabIndex={-1}
+      className={mode + (full ? " fullscreen" : "")}
       onKeyDown={(e) => {
         if (e.key === "Escape") {
+          stopTour();
+          setFull(false);
           expand(false);
+          openTools(false);
+          setLink("");
+          if (measuring) {
+            setMeasure(false);
+            viewer.current?.clearMeasure();
+          }
           select(null);
         }
       }}
@@ -181,22 +403,423 @@ function App() {
               disabled={!!status}
               aria-pressed={m === mode}
               onClick={() => {
+                stopTour();
+                pick("");
+                setResult([]);
+                if (demo) {
+                  viewer.current?.traffic(false);
+                  setDemo(false);
+                }
+                if (sheet) {
+                  viewer.current?.sheet("", 0);
+                  setSheet("");
+                }
                 setMode(m);
                 select(null);
                 expand(false);
+                openTools(false);
+                setLink("");
+                if (measuring) {
+                  setMeasure(false);
+                  viewer.current?.clearMeasure();
+                }
                 viewer.current?.show(m);
               }}
             >
-              {m}
+              {m === "split" ? "Compare" : m}
             </button>
           ))}
         </nav>
+        <div className="actions">
+          <button
+            disabled={!!status}
+            aria-pressed={step >= 0}
+            onClick={() => (step >= 0 ? stopTour() : visit(0))}
+          >
+            ▷ Tour
+          </button>
+          <button
+            disabled={!!status}
+            aria-pressed={tools}
+            onClick={() => {
+              stopTour();
+              expand(false);
+              select(null);
+              openTools(!tools);
+            }}
+          >
+            Tools
+          </button>
+          <button disabled={!!status} onClick={share}>
+            Share
+          </button>
+          <button
+            onClick={fullscreen}
+            aria-label={full ? "Exit fullscreen" : "Fullscreen"}
+          >
+            {full ? "↙" : "⛶"}
+          </button>
+        </div>
       </header>
       <section>
-        <div ref={host} className="stage" />
+        <div
+          ref={host}
+          className={"stage" + (measuring ? " measure" : "")}
+          onPointerDown={(e) => (down.current = [e.clientX, e.clientY])}
+          onPointerUp={(e) => {
+            if (
+              measuring &&
+              Math.hypot(
+                e.clientX - down.current[0],
+                e.clientY - down.current[1],
+              ) < 5
+            )
+              setReading(
+                viewer.current?.measure(e.clientX, e.clientY) ||
+                  "Pick the second point",
+              );
+          }}
+        />
+        {mode === "split" && (
+          <div
+            className="splitter"
+            style={{ background: "transparent", width: "100%" }}
+          >
+            <i style={{ left: split * 100 + "%" }} />
+            <div
+              style={{ left: Math.min(78, Math.max(22, split * 100)) + "%" }}
+            >
+              Existing <b>↔</b> Proposed
+            </div>
+            <input
+              aria-label="Comparison divider"
+              type="range"
+              min="1"
+              max="99"
+              value={Math.round(split * 100)}
+              onChange={(e) => {
+                const amount = Number(e.target.value) / 100;
+                setSplit(amount);
+                viewer.current?.divide(amount);
+              }}
+            />
+          </div>
+        )}
+        {notice && <output>{notice}</output>}
+        {link && (
+          <div className="copy">
+            <input
+              aria-label="View URL"
+              readOnly
+              value={link}
+              onFocus={(e) => e.target.select()}
+            />
+            <button onClick={() => setLink("")}>Close</button>
+          </div>
+        )}
+        {tools && (
+          <div className="tools" role="region" aria-label="Viewer tools">
+            <button
+              className="dismiss"
+              aria-label="Close tools"
+              onClick={() => openTools(false)}
+            >
+              ×
+            </button>
+            <small>Explore</small>
+            <div className="row">
+              <button
+                disabled={!!photo}
+                aria-pressed={night}
+                onClick={() => {
+                  setNight(!night);
+                  viewer.current?.night(!night);
+                }}
+              >
+                Night
+              </button>
+              <button
+                aria-pressed={demo}
+                onClick={() => {
+                  if (demo) {
+                    viewer.current?.traffic(false);
+                    setDemo(false);
+                  } else {
+                    go(view === "Overview" ? "Southbound" : view, "proposed");
+                    viewer.current?.traffic(true);
+                    setDemo(true);
+                    openTools(false);
+                  }
+                }}
+              >
+                {demo ? "Stop demo" : "Traffic demo"}
+              </button>
+            </div>
+            <label>
+              Street photo
+              <select
+                value={photo}
+                onChange={(e) => {
+                  const id = e.target.value as Photo | "";
+                  go(view);
+                  setPhoto(id);
+                  if (id) {
+                    setNight(false);
+                    viewer.current?.night(false);
+                    viewer.current?.setPhoto(id);
+                  }
+                  openTools(false);
+                }}
+              >
+                <option value="">No photo</option>
+                <option value="1503912631573961">Southbound junction</option>
+                <option value="28581715364843976">Northbound junction</option>
+              </select>
+            </label>
+            <small>Engineering review</small>
+            <label>
+              Plan overlay
+              <select
+                value={sheet}
+                onChange={(e) => {
+                  const id = e.target.value as Sheet | "";
+                  if (id) {
+                    go(
+                      "Plan",
+                      [24, 25, 38, 39].includes(+id) ? "existing" : "proposed",
+                    );
+                    viewer.current?.locate(
+                      +id % 2 ? "north" : "south",
+                      window.innerWidth < 600 ? 3.5 : 2.15,
+                    );
+                  }
+                  setSheet(id);
+                  viewer.current?.sheet(id, opacity);
+                }}
+              >
+                <option value="">No sheet</option>
+                {Object.keys(layers).map((id) => (
+                  <option key={id} value={id}>
+                    {id} · {+id < 30 ? "Signals" : "Paint"} ·{" "}
+                    {+id % 2 ? "Northbound" : "Southbound"}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {sheet && (
+              <label>
+                Opacity · {Math.round(opacity * 100)}%
+                <input
+                  type="range"
+                  min="0"
+                  max="1"
+                  step=".01"
+                  value={opacity}
+                  onChange={(e) => {
+                    const n = Number(e.target.value);
+                    setOpacity(n);
+                    viewer.current?.sheet(sheet, n);
+                  }}
+                />
+              </label>
+            )}
+            <button
+              aria-pressed={measuring}
+              onClick={() => {
+                if (view !== "Plan" || photo || demo || item)
+                  go("Plan", condition);
+                viewer.current?.clearMeasure();
+                setReading("");
+                setMeasure(!measuring);
+                openTools(false);
+              }}
+            >
+              Measure distance
+            </button>
+            <label>
+              Inspect equipment
+              <select
+                value={picked}
+                onChange={(e) => {
+                  const key = e.target.value;
+                  if (!key) {
+                    pick("");
+                    return;
+                  }
+                  go("Plan", condition);
+                  pick(key);
+                  viewer.current?.locate(key);
+                  openTools(false);
+                }}
+              >
+                <option value="">Choose a signal or crossing</option>
+                {inventory.map((it) => (
+                  <option key={it.key} value={it.key}>
+                    {it.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Driver sight lines
+              <select
+                value={result.length ? view : ""}
+                onChange={(e) => {
+                  const v = e.target.value as View;
+                  if (!v) {
+                    setResult([]);
+                    return;
+                  }
+                  go(v, condition);
+                  setResult(viewer.current!.visibility());
+                }}
+              >
+                <option value="">Check a stop position</option>
+                {["WB", "EB", "SB", "NB"].map((v, i) => (
+                  <option key={v} value={v + " stop"}>
+                    {["Westbound", "Eastbound", "Southbound", "Northbound"][i]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {!!result.length && (
+              <div className="results">
+                <span>At preset · distance and angle from center</span>
+                {result.map((r) => (
+                  <div key={r.id}>
+                    {r.id} · {r.range} ft · {r.angle}° · {r.result}
+                  </div>
+                ))}
+                <span>Model rays only. No compliance assessment.</span>
+              </div>
+            )}
+            {location.protocol !== "file:" && (
+              <a
+                href={
+                  import.meta.env.DEV ? live + "SH249.html" : "./SH249.html"
+                }
+                download
+              >
+                Download offline viewer ↓
+              </a>
+            )}
+            <a
+              target="_blank"
+              rel="noreferrer"
+              href="https://github.com/fraxinus1098/traffic-intersection-3d#downloads"
+            >
+              Downloads &amp; sources ↗
+            </a>
+            <a
+              href={
+                location.protocol === "file:"
+                  ? "#credits"
+                  : live + "credits.txt"
+              }
+              onClick={(e) => {
+                if (location.protocol === "file:") {
+                  e.preventDefault();
+                  const w = window.open();
+                  if (w) {
+                    const pre = w.document.createElement("pre");
+                    pre.textContent =
+                      document.querySelector("details pre")?.textContent ?? "";
+                    w.document.body.appendChild(pre);
+                  }
+                }
+              }}
+              target="_blank"
+              rel="noreferrer"
+            >
+              Credits &amp; licenses
+            </a>
+          </div>
+        )}
         {status && <output>{status}</output>}
         <aside aria-live="polite">
-          {inspected && selected ? (
+          {step >= 0 ? (
+            <div className="tour">
+              <small>
+                Tour · {step + 1} / {tour.length}
+              </small>
+              <strong>{title}</strong>
+              <span>{tour[step][2]}</span>
+              <div className="row">
+                <button disabled={!step} onClick={() => visit(step - 1)}>
+                  Back
+                </button>
+                <button onClick={() => setAuto(!auto)}>
+                  {auto ? "Pause" : "Play"}
+                </button>
+                <button onClick={() => visit(step + 1)}>
+                  {step === tour.length - 1 ? "Finish" : "Next"}
+                </button>
+                <button onClick={stopTour}>Exit</button>
+              </div>
+            </div>
+          ) : photo ? (
+            <>
+              <small>Street photo · Nov 2026</small>
+              <strong>
+                {photo === "1503912631573961" ? "Southbound" : "Northbound"}{" "}
+                junction
+              </strong>
+              <span>Approximate signal overlay</span>
+              <button
+                className="dismiss"
+                aria-label="Exit photo"
+                onClick={() => go(view)}
+              >
+                ×
+              </button>
+            </>
+          ) : measuring ? (
+            <>
+              <small>Horizontal distance {sheet && " · Sheet " + sheet}</small>
+              <strong>{reading || "Pick two points"}</strong>
+              <span>Plan plane · approximate</span>
+              <button
+                className="dismiss"
+                aria-label="End measurement"
+                onClick={() => {
+                  setMeasure(false);
+                  viewer.current?.clearMeasure();
+                }}
+              >
+                ×
+              </button>
+            </>
+          ) : item ? (
+            <>
+              <small>{condition}</small>
+              <strong>{item.label}</strong>
+              <span>{item.detail}</span>
+              <span>Plan XY ({item.xy.join(", ")}) ft</span>
+              <button
+                className="dismiss"
+                aria-label="Close equipment"
+                onClick={() => pick("")}
+              >
+                ×
+              </button>
+            </>
+          ) : demo ? (
+            <>
+              <small>Illustrative traffic</small>
+              <strong>Example timing</strong>
+              <span>Through traffic and crossings · H/R held red</span>
+              <button
+                className="dismiss"
+                aria-label="Stop demo"
+                onClick={() => {
+                  viewer.current?.traffic(false);
+                  setDemo(false);
+                }}
+              >
+                ×
+              </button>
+            </>
+          ) : inspected && selected ? (
             <>
               <button
                 className="dismiss"
@@ -226,13 +849,15 @@ function App() {
             </>
           ) : (
             <>
-              <small>{area}</small>
+              <small>{sheet ? "Sheet " + sheet + " · TxDOT" : area}</small>
               <strong>
                 {view === "Pole A" && mode === "existing"
                   ? "Before pole A"
                   : title}
               </strong>
-              {mode === "changes" ? (
+              {mode === "split" ? (
+                <span>Drag to compare both layouts</span>
+              ) : mode === "changes" ? (
                 <>
                   <span className="key">
                     <b>− Existing</b> <b>+ Proposed</b>
@@ -245,16 +870,29 @@ function App() {
             </>
           )}
         </aside>
-        {close ? (
-          <a
-            className="credits"
-            href="https://www.openstreetmap.org/copyright"
-            target="_blank"
-            rel="noreferrer"
-          >
-            © OpenStreetMap contributors · USGS · USDA
-          </a>
+        {photo ? (
+          <div className="credits">
+            <a href={"https://www.mapillary.com/app/?pKey=" + photo}>
+              graharg · Mapillary
+            </a>{" "}
+            · cropped ·{" "}
+            <a href="https://creativecommons.org/licenses/by-sa/4.0/">
+              CC BY-SA 4.0
+            </a>
+          </div>
         ) : (
+          (close || view === "Overview") && (
+            <a
+              className="credits"
+              href="https://www.openstreetmap.org/copyright"
+              target="_blank"
+              rel="noreferrer"
+            >
+              © OpenStreetMap contributors · USGS · USDA
+            </a>
+          )
+        )}
+        {!close && !photo && mode !== "split" && !measuring && (
           <button
             className="labels"
             aria-pressed={labels}
@@ -284,11 +922,14 @@ function App() {
       </section>
       <footer>
         <span>
-          {!close && "Select a pole · "}Drag to orbit · Right-drag to pan ·
-          Scroll to zoom
+          {photo
+            ? "Photo registration is approximate · Select a camera to leave"
+            : (close ? "" : "Select a pole · ") +
+              "Drag to orbit · Right-drag to pan · Scroll to zoom"}
         </span>
         <span className="disclaimer">
-          Static signals · For illustration only
+          {demo ? "Illustrative animation" : "Static signals"} · For
+          illustration only
         </span>
       </footer>
     </main>

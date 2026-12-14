@@ -18,6 +18,7 @@ const colors = {
 type Finish =
   | keyof typeof colors
   | "ped"
+  | "crossing"
   | "push"
   | "pushLeft"
   | "pushRight"
@@ -39,14 +40,14 @@ function graphic(kind: Finish) {
     g.fillText(value, x, y, 345);
   };
   const ink = "#181c20";
-  g.fillStyle = kind === "ped" ? ink : "white";
+  g.fillStyle = kind === "ped" || kind === "crossing" ? ink : "white";
   g.fillRect(0, 0, 384, 384);
   g.fillStyle = g.strokeStyle = ink;
   g.lineWidth = 8;
   g.beginPath();
   g.roundRect(9, 9, 366, 366, 16);
   g.stroke();
-  if (kind === "ped") {
+  if (kind === "ped" || kind === "crossing") {
     g.fillStyle = "#ff5926";
     g.beginPath();
     g.roundRect(108, 160, 174, 145, 54);
@@ -110,7 +111,7 @@ function graphic(kind: Finish) {
   const map = new T.CanvasTexture(c);
   map.colorSpace = T.SRGBColorSpace;
   map.anisotropy = 4;
-  return kind === "ped"
+  return kind === "ped" || kind === "crossing"
     ? new T.MeshBasicMaterial({ map })
     : new T.MeshStandardMaterial({ map });
 }
@@ -180,7 +181,14 @@ export function roadside(phase: Phase) {
           d = p.mast ? 1.28 : 0.88;
         part("steel", 0.16, 2, 0.83, 8.7, d - 0.44);
         part("black", 1.68, 1.68, 0.75, 8.83, d);
-        part("ped", 1.5, 1.5, 0, 8.83, d + 0.38);
+        const demoCrossing =
+          proposed &&
+          (p.id === "F" ||
+            p.id === "R" ||
+            ((p.id === "G" || p.id === "Q") &&
+              all.find((q) => q.id === p.id)?.faces[i] ===
+                (p.id === "G" ? "F" : "R")));
+        part(demoCrossing ? "crossing" : "ped", 1.5, 1.5, 0, 8.83, d + 0.38);
         part("black", 1.72, 0.09, 0.58, 9.63, d + 0.65);
         for (const side of [-0.8, 0.8])
           part("black", 0.07, 1.57, 0.58, 8.8, d + 0.65, side);
@@ -293,6 +301,7 @@ export function roadside(phase: Phase) {
           })
         : graphic(key);
     const mesh = new T.Mesh(mergeGeometries(list), mat);
+    if (key === "crossing") mesh.name = "proposed/pedestrian/demo-crossings";
     mesh.castShadow = mesh.receiveShadow = key in colors;
     group.add(mesh);
   }

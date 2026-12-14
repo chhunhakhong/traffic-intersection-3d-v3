@@ -1,6 +1,6 @@
 import * as T from "three";
 import curbs from "../data/curbs.json";
-import markings from "../data/markings.json";
+import paint from "../data/paint.json";
 import vectors from "../data/source/p5b_mk.json";
 import pads from "../data/source/p5b_pads.json";
 
@@ -130,13 +130,13 @@ function warnings(group: T.Group) {
 }
 
 export function ground(base: T.Group, existing: T.Group, proposed: T.Group) {
-  const pavement = paving("#999a99", true),
+  const pavement = paving("#808387", true),
     slab = paving("#cdc9bd"),
-    grass = paving("#798951");
+    grass = paving("#718c51");
   const road = new T.Mesh(
-    new T.PlaneGeometry(960 * ft, 450 * ft)
+    new T.PlaneGeometry(960 * ft, 467 * ft)
       .rotateX(-Math.PI / 2)
-      .translate(80 * ft, 0, 15 * ft),
+      .translate(80 * ft, 0, 6.5 * ft),
     pavement,
   );
   uvWorld(road);
@@ -191,29 +191,51 @@ export function ground(base: T.Group, existing: T.Group, proposed: T.Group) {
   warnings(proposed);
 }
 
-// The source mesh begins with two triangles per white line, in source order.
-// Preserve the verified fills, hatch polygons and dotted guides verbatim.
-export function proposedPaint(white: Surface) {
-  const shadow: Surface = { v: white.v, f: [] },
-    keep: number[][] = [];
-  let n = 0;
-  vectors.lines.forEach(([a, b, color], i) => {
-    if (color !== "white") return;
-    // The source mesh builder omits degenerate strokes shorter than 0.05 ft.
-    const start = a as number[],
-      end = b as number[];
-    if (Math.hypot(end[0] - start[0], end[1] - start[1]) < 0.05) return;
-    const pair = white.f.slice(n * 2, n * 2 + 2);
-    (markings.contrast6in.includes(i) ? shadow.f : keep).push(...pair);
-    if (markings.wide8in.includes(i)) {
-      for (let k = 0; k < 4; k++) {
-        const [x, y] = k === 0 || k === 3 ? start : end;
-        const p = white.v[4 * n + k];
-        p[0] += (p[0] - x * ft) / 3;
-        p[1] += (p[1] - y * ft) / 3;
-      }
-    }
-    n++;
-  });
-  return [{ v: white.v, f: keep.concat(white.f.slice(n * 2)) }, shadow];
+// Preserve inner contours (including counters in O, A, D and R) during triangulation.
+export function markings(mode: "existing" | "proposed") {
+  const group = new T.Group();
+  for (const color of ["white", "contrast"]) {
+    const shapes = Object.entries(paint).flatMap(([key, feature]) => {
+      if (!key.startsWith(mode + "/") || color !== feature.color) return [];
+      return feature.polygonsFt.map(([shell, ...holes]) => {
+        const points = (ring: number[][]) =>
+          ring.map(([x, y]) => new T.Vector2(x * ft, y * ft));
+        const outline = new T.Shape(points(shell));
+        outline.holes = holes.map((h) => new T.Path(points(h)));
+        return outline;
+      });
+    });
+    if (!shapes.length) continue;
+    const mesh = new T.Mesh(
+      new T.ShapeGeometry(shapes).rotateX(-Math.PI / 2),
+      new T.MeshStandardMaterial({
+        color: color === "white" ? "#fffef5" : "#202225",
+        side: T.DoubleSide,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        polygonOffsetUnits: -1,
+      }),
+    );
+    mesh.position.y = 0.012;
+    mesh.receiveShadow = true;
+    mesh.name = mode + "/paint/" + color;
+    group.add(mesh);
+  }
+  if (mode === "proposed") {
+    const markers = new T.InstancedMesh(
+      new T.BoxGeometry(ft / 3, 0.023, ft / 3),
+      new T.MeshStandardMaterial(),
+      vectors.rpm.length,
+    );
+    vectors.rpm.forEach(([x, y, amber], i) => {
+      markers.setMatrixAt(
+        i,
+        new T.Matrix4().makeTranslation(Number(x) * ft, 0.022, -Number(y) * ft),
+      );
+      markers.setColorAt(i, new T.Color(amber ? "#ffc031" : "#ffffff"));
+    });
+    markers.name = "proposed/paint/markers";
+    group.add(markers);
+  }
+  return group;
 }

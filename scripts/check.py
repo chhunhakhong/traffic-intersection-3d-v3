@@ -140,3 +140,25 @@ print('Both junctions, 19 pads, 157 white lines, bridge and camera inputs OK')
 if '--pdf' in sys.argv:
     from audit import audit
     audit()
+
+paint = read('paint.json')
+for sheet in [38,39,40,41]:
+    condition = 'existing' if sheet<40 else 'proposed'
+    prefix = f'{condition}/paint/{sheet}/'
+    features = {int(k.split('/')[-1]):v for k,v in paint.items() if k.startswith(prefix)}
+    assert len([v for v in features.values() if v['kind']=='arrow']) == 14+sheet%2
+    assert len([v for v in features.values() if v['kind']=='word']) == 17*(sheet%2)
+    assert sum(v['kind']=='bar' for v in features.values()) == {38:36,39:34,40:35,41:35}[sheet]
+    letters = sorted(i for i,v in features.items() if v['kind']=='only')
+    assert len(letters)==32
+    for i in letters[::4]:
+        glyphs = [features[i+j] for j in range(4)]
+        assert all(g['kind']=='only' for g in glyphs)
+        assert [len(g['polygonsFt'][0]) for g in glyphs]==[2,1,1,1]
+    for feature in features.values():
+        for poly in feature['polygonsFt']:
+            assert all(len(ring)>=3 and all(math.isfinite(x+y) for x,y in ring) for ring in poly)
+    assert (DATA/'sheets'/f'{sheet}.png').exists()
+assert sum(v['color']=='contrast' for v in paint.values())==15
+assert set(read('layers.json'))==set('24 25 26 27 38 39 40 41'.split())
+print('32 complete ONLY words, 58 arrows, 140 crossing and stop-bar fills, 15 contrast segments OK')

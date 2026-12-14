@@ -53,7 +53,7 @@ def station(base, end, xy):
 
 def markings(doc, out, rows):
     plan = json.loads((DATA/'southbound.json').read_text())
-    mesh = json.loads((DATA/'source/p5b_proposed_mk_ramps.json').read_text())['objs'][0]
+    paint = json.loads((DATA/'paint.json').read_text())
     pads = json.loads((DATA/'source/p5b_pads.json').read_text())
 
     def point(xy):
@@ -70,8 +70,7 @@ def markings(doc, out, rows):
             prev = end
         ink.finish(width=.42, color=(.92, .13, .45))
 
-    # Compare the actual rendered triangle corners to the filled plan polygons.
-    vertices = [(888.5+x*1.8/.3048, 447.6-y*1.8/.3048) for x, y, _ in mesh['v']]
+    # Compare current runtime rings with identified plan polygons.
     for sheet, i in [(38, 12), (40, 14)]:
         page = doc[i]
         d = page.get_drawings()
@@ -96,6 +95,7 @@ def markings(doc, out, rows):
                 for xy, p in zip(plan['stopBarsFt'][name], edge):
                     assert math.dist(point(xy), p)/1.8 < .02
             for j in [57, 60, 63, 66, 68, 70, 72, 74, 76, 78, 80, 83, 86, 89, 92, 127]:
+                vertices = [point(v) for v in paint[f'proposed/paint/40/{j}']['polygonsFt'][0][0]]
                 items = d[j]['items']
                 polygon = [items[0][1]] + [item[2] for item in items[:3]]
                 corners = [min(vertices, key=lambda v: math.dist(p, v)) for p in polygon]

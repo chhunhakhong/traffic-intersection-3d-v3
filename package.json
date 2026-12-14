@@ -6,7 +6,9 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build --base=./",
     "preview": "vite preview",
-    "check": "python3 scripts/check.py"
+    "check": "python3 scripts/check.py",
+    "export": "node scripts/export.mjs && python3 scripts/earth.py",
+    "gallery": "node scripts/gallery.mjs"
   },
   "description": "SH 249 at Spring Cypress Road • intersection study",
   "dependencies": {

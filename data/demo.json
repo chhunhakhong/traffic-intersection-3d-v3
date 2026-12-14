@@ -1,0 +1,55 @@
+{
+  "cycleSeconds": 52,
+  "roads": [
+    {
+      "id": "east",
+      "greenStart": 0,
+      "poles": ["C", "K"],
+      "stopsFt": [-218, 192],
+      "pathFt": [
+        [-397, -44],
+        [535, 7]
+      ]
+    },
+    {
+      "id": "west",
+      "greenStart": 0,
+      "poles": ["A", "M"],
+      "stopsFt": [253, -145],
+      "pathFt": [
+        [522, 56],
+        [-396, 5]
+      ]
+    },
+    {
+      "id": "south",
+      "greenStart": 16,
+      "poles": ["B"],
+      "stopsFt": [-213],
+      "pathFt": [
+        [-306, 221],
+        [-62, -201]
+      ]
+    },
+    {
+      "id": "north",
+      "greenStart": 16,
+      "poles": ["L"],
+      "stopsFt": [239],
+      "pathFt": [
+        [326, -219],
+        [90, 219]
+      ]
+    }
+  ],
+  "walksFt": [
+    [
+      [-237, 43],
+      [-214, -5]
+    ],
+    [
+      [255, 10],
+      [231, 67]
+    ]
+  ]
+}

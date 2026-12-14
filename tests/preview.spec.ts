@@ -34,7 +34,7 @@ test.beforeEach(async ({ page }) => {
         };
     });
   });
-  await page.goto("/");
+  await page.goto("/?view=Pole+A");
   await expect(page.getByRole("button", { name: "Pole A" })).toBeEnabled({
     timeout: 20000,
   });
@@ -43,7 +43,22 @@ test.beforeEach(async ({ page }) => {
 test("inspect both layouts and reset views", async ({ page }, info) => {
   test.setTimeout(90000);
   const button = (name: string) =>
-    page.getByRole("button", { name, exact: true });
+    page.getByRole("button", {
+      name:
+        (
+          {
+            "WB stop": "Driver",
+            "SB stop": "Southbound stop",
+            "EB stop": "Eastbound stop",
+            "NB stop": "Northbound stop",
+            "NB walk": "East crossing",
+            Channel: "Turn lane",
+            Crosswalk: "Pedestrian",
+            Plan: "Site plan",
+          } as Record<string, string>
+        )[name] ?? name,
+      exact: true,
+    });
   const pins = page.locator(".pin:visible");
   const capture = async (name: string) =>
     page.screenshot({ path: info.outputPath(name + ".png") });
@@ -178,7 +193,22 @@ test("compare pole callouts, follow shared views and inspect approach cameras", 
 }, info) => {
   test.setTimeout(90000);
   const button = (name: string) =>
-    page.getByRole("button", { name, exact: true });
+    page.getByRole("button", {
+      name:
+        (
+          {
+            "WB stop": "Driver",
+            "SB stop": "Southbound stop",
+            "EB stop": "Eastbound stop",
+            "NB stop": "Northbound stop",
+            "NB walk": "East crossing",
+            Channel: "Turn lane",
+            Crosswalk: "Pedestrian",
+            Plan: "Site plan",
+          } as Record<string, string>
+        )[name] ?? name,
+      exact: true,
+    });
   await button("Overview").click();
   await button("changes").click();
   const pins = page.locator(".pin:visible");
@@ -272,4 +302,89 @@ test("compare pole callouts, follow shared views and inspect approach cameras", 
     expect(new URL(page.url()).searchParams.get("view")).toBe(name);
     await page.screenshot({ path: info.outputPath(name + ".png") });
   }
+});
+
+test("public tour, comparison, offline-friendly photos and share links", async ({
+  page,
+  context,
+}, info) => {
+  test.setTimeout(180000);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true });
+  await expect(button("Overview")).toHaveAttribute("aria-pressed", "true");
+  await expect(button("Tools")).toBeEnabled({ timeout: 30000 });
+  expect(await page.evaluate(() => window.frame.scene.fog)).toBeNull();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.screenshot({ path: info.outputPath("mobile-overview.png") });
+  await button("▷ Tour").click();
+  await button("Next").click();
+  await expect(page.locator("aside")).toContainText("2 / 7");
+  await button("Exit").click();
+  await button("Compare").click();
+  await page.getByLabel("Comparison divider").fill("68");
+  await page.screenshot({ path: info.outputPath("mobile-compare.png") });
+  await button("Tools").click();
+  await page.getByLabel("Street photo").selectOption("1503912631573961");
+  await expect(page.locator("aside")).toContainText("Street photo");
+  await button("Exit photo").click();
+  await context.grantPermissions(["clipboard-write", "clipboard-read"]);
+  await button("Share").click();
+  const shared = new URL(
+    await page.evaluate(() => navigator.clipboard.readText()),
+  );
+  expect(shared.searchParams.get("pose")?.split(",")).toHaveLength(7);
+  expect(shared.searchParams.get("divider")).toBe("0.68");
+  await page.goto(shared.href);
+  await expect(page.getByLabel("Comparison divider")).toHaveValue("68");
+  await expect(button("Tools")).toBeEnabled({ timeout: 30000 });
+});
+
+test("sheet, measurements, equipment, visibility and demo isolation", async ({
+  page,
+}, info) => {
+  test.setTimeout(180000);
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true });
+  const tools = button("Tools");
+  await tools.click();
+  await page.getByLabel("Plan overlay").selectOption("40");
+  await page.getByLabel(/Opacity/).fill("0.46");
+  await button("Measure distance").click();
+  await page.mouse.click(470, 310);
+  await page.mouse.click(670, 310);
+  await expect(page.locator("aside")).toContainText(/ft · [\d.]+ m/);
+  await page.screenshot({ path: info.outputPath("measure.png") });
+  await button("End measurement").click();
+  await tools.click();
+  await page
+    .getByLabel("Inspect equipment")
+    .selectOption("proposed/pedestal/F");
+  await expect(page.locator("aside")).toContainText("Faces G");
+  await tools.click();
+  await page.getByLabel("Inspect equipment").selectOption("proposed/head/R");
+  await expect(page.locator("aside")).toContainText("Pole A");
+  await tools.click();
+  for (const direction of ["EB", "NB", "SB", "WB"]) {
+    await page
+      .getByLabel("Driver sight lines")
+      .selectOption(direction + " stop");
+    await expect(page.locator(".results")).toContainText(/ft · \d+°/);
+  }
+  await button("Night").click();
+  await button("Close tools").click();
+  await page.screenshot({ path: info.outputPath("night-driver.png") });
+  await tools.click();
+  await button("Night").click();
+  await button("Traffic demo").click();
+  const running = () =>
+    page.evaluate(
+      () => window.frame.scene.getObjectByName("illustrative/traffic")!.visible,
+    );
+  expect(await running()).toBe(true);
+  await button("Stop demo").click();
+  expect(await running()).toBe(false);
+  await button("existing").click();
+  expect(await running()).toBe(false);
 });

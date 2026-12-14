@@ -1,5 +1,7 @@
 import * as T from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { demonstration } from "./demonstration";
+import { review, sightlines, type Sheet, type Photo } from "./review";
 import cameras from "../data/cameras.json";
 import { loadSite, point, type Condition } from "./site";
 
@@ -20,7 +22,7 @@ export const views = [
 ] as const;
 export type View = (typeof views)[number];
 
-export type Display = Condition | "changes";
+export type Display = Condition | "changes" | "split";
 export const isPerspective = (view: View) =>
   view === "Pole A" || view in cameras;
 export function createViewer(
@@ -39,10 +41,11 @@ export function createViewer(
   const sky = new T.Mesh(
     new T.SphereGeometry(650, 32, 24),
     new T.ShaderMaterial({
+      uniforms: { night: { value: 0 } },
       side: T.BackSide,
       depthWrite: false,
       vertexShader: `varying vec3 dir;void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,
-      fragmentShader: `varying vec3 dir; float hash(vec2 p){vec3 p3=fract(vec3(p.xyx)*.1031);p3+=dot(p3,p3.yzx+33.33);return fract((p3.x+p3.y)*p3.z);}
+      fragmentShader: `uniform float night; varying vec3 dir; float hash(vec2 p){vec3 p3=fract(vec3(p.xyx)*.1031);p3+=dot(p3,p3.yzx+33.33);return fract((p3.x+p3.y)*p3.z);}
     float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
       return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+1.),f.x),f.y);}
     void main(){
@@ -53,7 +56,7 @@ export function createViewer(
       for(int i=0;i<6;i++){cloud+=wt*noise(p);p=p*2.08+7.2;wt*=.53;}
       sky=mix(sky,vec3(.99,.97,.965),.66*smoothstep(.52,.82,cloud)*smoothstep(.02,.13,d.y));
       sky+=vec3(1.,.82,.6)*.4*pow(max(0.,dot(d,normalize(vec3(.7,1.,.6)))),7.);
-      gl_FragColor=vec4(sky,1.);
+      gl_FragColor=vec4(mix(sky,sky*vec3(.014,.025,.065),night),1.);
       #include <colorspace_fragment>
     }`,
     }),
@@ -63,6 +66,7 @@ export function createViewer(
     new T.MeshStandardMaterial({ color: "#82925f" }),
   );
   horizon.position.y = -0.12;
+  const ambient = new T.HemisphereLight(0xe2efff, 0xcbbbab, 1.65);
   scene.add(
     site.backdrop,
     site.base,
@@ -70,7 +74,7 @@ export function createViewer(
     site.proposed,
     sky,
     horizon,
-    new T.HemisphereLight(0xe2efff, 0xcbbbab, 1.65),
+    ambient,
   );
   const sun = new T.DirectionalLight(0xfff1d9, 2.38);
   sun.target.position.set(0, 0, 0);
@@ -135,13 +139,102 @@ export function createViewer(
   let view: View = "Pole A",
     mode: Display = "proposed",
     labels = true;
+  const overlay = review(draw);
+  const simulation = demonstration(site.proposed);
+  const photograph = new T.PerspectiveCamera(50, 16 / 9, 0.05, 1000);
+  const lamps: T.PointLight[] = [];
+  const glazing = new T.MeshBasicMaterial({ color: 0xffebbc });
+  const aerial = site.backdrop.children[0] as T.Mesh<
+    T.PlaneGeometry,
+    T.MeshBasicMaterial
+  >;
+  site.pins.forEach(({ mode, pole }) => {
+    const anchor = site[mode].getObjectByName(mode + "/lamp/" + pole.id)!;
+    const light = new T.PointLight(0xffdc9f, 180, 26, 1.75);
+    light.position.copy(anchor.getWorldPosition(new T.Vector3())).y -= 0.18;
+    light.visible = false;
+    const bulb = new T.Mesh(new T.SphereGeometry(0.14), glazing);
+    bulb.position.copy(light.position);
+    bulb.position.y += 0.18;
+    light.add(bulb);
+    bulb.position.sub(light.position);
+    lamps.push(light);
+    site.hardware[mode].add(light);
+  });
+  scene.add(overlay.group, simulation.group);
+  let split = 0.5,
+    photo: Photo | "" = "",
+    animation = 0,
+    transition = 0;
+  aerial.material.color.setScalar(0.42);
+  function night(on: boolean) {
+    ambient.intensity = on ? 0.32 : 1.65;
+    sun.intensity = on ? 0.14 : 2.38;
+    ambient.color.set(on ? 0x8aa6ff : 0xe2efff);
+    sky.material.uniforms.night.value = Number(on);
+    aerial.material.color.setScalar(on ? 0.055 : 0.42);
+    lamps.forEach((lamp) => (lamp.visible = on));
+    draw();
+  }
+  function traffic(on: boolean) {
+    cancelAnimationFrame(animation);
+    simulation.group.visible = on;
+    const start = performance.now();
+    function tick() {
+      simulation.update((performance.now() - start) / 1000);
+      draw();
+      animation = requestAnimationFrame(tick);
+    }
+    if (on) tick();
+    else {
+      resetDemo();
+      draw();
+    }
+  }
+  function render() {
+    const w = host.clientWidth,
+      h = host.clientHeight;
+    let x = 0,
+      y = 0,
+      width = w,
+      height = h;
+    if (photo) {
+      width = Math.min(w, (h * 16) / 9);
+      height = (width * 9) / 16;
+      x = (w - width) / 2;
+      y = (h - height) / 2;
+      renderer.setViewport(x, y, width, height);
+      scene.background = overlay.photo(photo, photograph);
+      site.base.visible = false;
+      site.pavement.existing.visible = site.pavement.proposed.visible = false;
+      sky.visible = horizon.visible = site.backdrop.visible = false;
+    }
+    if (mode === "split") {
+      renderer.setScissorTest(true);
+      for (const before of [true, false]) {
+        site.existing.visible = before;
+        site.proposed.visible = !before;
+        const divider = T.MathUtils.clamp(w * split - x, 0, width);
+        renderer.setScissor(
+          before ? x : x + divider,
+          y,
+          before ? divider : width - divider,
+          height,
+        );
+        renderer.shadowMap.needsUpdate = true;
+        renderer.render(scene, photo ? photograph : camera);
+      }
+      renderer.setScissorTest(false);
+    } else renderer.render(scene, photo ? photograph : camera);
+    if (photo) renderer.setViewport(0, 0, w, h);
+  }
   function draw() {
     if (camera === perspective && camera.position.y < 0.25) {
       camera.position.y = 0.25;
       camera.lookAt(controls.target);
     }
     sky.position.copy(camera.position);
-    renderer.render(scene, camera);
+    render();
     const placed: { x: number; y: number }[] = [];
     const width = host.clientWidth,
       height = host.clientHeight;
@@ -150,6 +243,7 @@ export function createViewer(
       const p = pin.pos.clone().project(camera);
       pin.tag.hidden =
         !labels ||
+        !!photo ||
         (mode !== "changes" && mode !== pin.mode) ||
         camera === perspective ||
         Math.abs(p.x) > 0.98 ||
@@ -183,17 +277,29 @@ export function createViewer(
       pin.tag.classList.toggle("below", y > anchor);
     }
   }
+  let portrait = false;
   function resize() {
     const w = host.clientWidth,
       h = host.clientHeight;
     if (!w || !h) return;
     const aspect = w / h;
+    if (view === "Overview" && portrait !== aspect < 0.88) {
+      portrait = !portrait;
+      if (!photo) {
+        goto(view);
+        return;
+      }
+    }
     const [width, height] =
       view === "Island"
         ? [27, 29]
         : view === "Southbound" || view === "Northbound"
           ? [85, 86]
-          : [326, 184];
+          : view === "Overview"
+            ? aspect < 0.88
+              ? [201, 355]
+              : [303, 167]
+            : [326, 184];
     const span = Math.max(height, width / aspect) / 2;
     Object.assign(ortho, {
       top: span,
@@ -221,19 +327,32 @@ export function createViewer(
     renderer.setSize(w, h);
     draw();
   }
-  function goto(next: View) {
+  function goto(next: View, smooth = false) {
+    cancelAnimationFrame(transition);
+    const from = camera.position.clone(),
+      focus = controls.target.clone();
+    const previous = camera;
+    portrait = host.clientWidth / host.clientHeight < 0.88;
+    photo = "";
+    controls.enabled = true;
+    site.base.visible = true;
+    site.pavement.existing.visible = mode !== "changes";
+    site.pavement.proposed.visible = true;
+    overlay.measure();
+    overlay.sheet("", 0);
     view = next;
     const detail = isPerspective(view);
     camera = detail ? perspective : ortho;
     controls.object = camera;
     controls.maxPolarAngle = detail ? Math.PI * 0.68 : Math.PI / 2 - 0.008;
-    site.backdrop.visible = sky.visible = horizon.visible = detail;
+    sky.visible = horizon.visible = detail;
+    site.backdrop.visible = detail || view === "Overview";
     if (site.mainlanes.visible !== (view !== "Plan")) {
       site.mainlanes.visible = view !== "Plan";
       renderer.shadowMap.needsUpdate = true;
     }
     scene.background = new T.Color("#192a34");
-    scene.fog = detail ? new T.FogExp2(0xe4eff8, 0.0055) : null;
+
     if (view === "Pole A") {
       camera.position.copy(point([-181, 9], 12));
       controls.target.copy(point([-239, 15], 14.2));
@@ -256,7 +375,11 @@ export function createViewer(
             ? new T.Vector3(0, 230, 0.001)
             : view === "Island"
               ? new T.Vector3(15, 87, 36)
-              : new T.Vector3(-52, 207, 155),
+              : view === "Overview"
+                ? host.clientWidth / host.clientHeight < 0.88
+                  ? new T.Vector3(-165, 230, 25)
+                  : new T.Vector3(-46, 205, 150)
+                : new T.Vector3(-52, 207, 155),
         );
     }
     camera.zoom = 1;
@@ -264,8 +387,25 @@ export function createViewer(
     controls.update();
     controls.addEventListener("change", draw);
     resize();
+    if (smooth && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      if (previous === camera && camera === ortho) {
+        const to = camera.position.clone(),
+          target = controls.target.clone(),
+          start = performance.now();
+        function step() {
+          const t = T.MathUtils.smoothstep(performance.now() - start, 0, 800);
+          camera.position.lerpVectors(from, to, t);
+          controls.target.lerpVectors(focus, target, t);
+          controls.update();
+          if (t < 1) transition = requestAnimationFrame(step);
+        }
+        step();
+      } else
+        host.animate([{ opacity: 0.2 }, { opacity: 1 }], { duration: 600 });
+    }
   }
-  function show(next: Display) {
+  controls.addEventListener("start", () => cancelAnimationFrame(transition));
+  function show(next: Display, refresh = true) {
     mode = next;
     site.existing.visible = mode !== "proposed";
     site.proposed.visible = mode !== "existing";
@@ -273,19 +413,102 @@ export function createViewer(
     for (const { mesh, material, phase } of components)
       mesh.material = mode === "changes" ? highlights[phase] : material;
     renderer.shadowMap.needsUpdate = true;
-    draw();
+    if (refresh) draw();
   }
   function toggleLabels(on: boolean) {
     labels = on;
     draw();
   }
+  function setPhoto(id: Photo | "") {
+    if (!id) {
+      goto(view);
+      return;
+    }
+    photo = id;
+    controls.enabled = false;
+    draw();
+  }
+  function measure(x: number, y: number) {
+    const rect = host.getBoundingClientRect();
+    const ray = new T.Raycaster();
+    ray.setFromCamera(
+      new T.Vector2(
+        ((x - rect.left) * 2) / rect.width - 1,
+        1 - ((y - rect.top) * 2) / rect.height,
+      ),
+      camera,
+    );
+    const p = ray.ray.intersectPlane(
+      new T.Plane(new T.Vector3(0, 1, 0)),
+      new T.Vector3(),
+    );
+    if (!p) return "";
+    const result = overlay.measure(p);
+    draw();
+    return result;
+  }
+  function pose(value?: string) {
+    if (value) {
+      const numbers = value.split(",").map(Number);
+      if (
+        numbers.length === 7 &&
+        numbers.every((n) => Number.isFinite(n) && Math.abs(n) < 1500) &&
+        numbers[6] >= 0.45 &&
+        numbers[6] <= 30
+      ) {
+        camera.position.fromArray(numbers);
+        controls.target.fromArray(numbers, 3);
+        camera.zoom = numbers[6];
+        camera.updateProjectionMatrix();
+        controls.update();
+        draw();
+      }
+    }
+    return [
+      ...camera.position.toArray(),
+      ...controls.target.toArray(),
+      camera.zoom,
+    ]
+      .map((v) => v.toFixed(5))
+      .join(",");
+  }
+  function locate(key: string, zoom = 5) {
+    const anchor = scene.getObjectByName(key);
+    const center =
+      key === "south"
+        ? point([-180, 0], 0)
+        : key === "north"
+          ? point([210, 10], 0)
+          : anchor?.getWorldPosition(new T.Vector3()).setY(0);
+    if (!center) return;
+    camera.position.add(center.clone().sub(controls.target));
+    controls.target.copy(center);
+    camera.zoom = zoom;
+    camera.updateProjectionMatrix();
+    controls.update();
+    draw();
+  }
+  function visibility() {
+    const condition = mode === "existing" ? "existing" : "proposed";
+    return sightlines(camera, condition, [site.base, site.hardware[condition]]);
+  }
+  function resetDemo() {
+    cancelAnimationFrame(animation);
+    simulation.group.visible = false;
+    simulation.update(51);
+    for (const { mesh, material } of components)
+      if (mesh.name.includes("/lenses/")) mesh.material = material;
+  }
   const observer = new ResizeObserver(resize);
   observer.observe(host);
   function dispose() {
+    cancelAnimationFrame(transition);
+    cancelAnimationFrame(animation);
+    overlay.dispose();
     observer.disconnect();
     controls.dispose();
     scene.traverse((obj) => {
-      if (obj instanceof T.Mesh) {
+      if (obj instanceof T.Mesh || obj instanceof T.Line) {
         obj.geometry.dispose();
         obj.material.map?.dispose();
         obj.material.dispose();
@@ -306,5 +529,29 @@ export function createViewer(
     renderer.dispose();
     host.replaceChildren();
   }
-  return { goto, show, toggleLabels, dispose };
+  return {
+    goto,
+    show,
+    toggleLabels,
+    dispose,
+    measure,
+    pose,
+    night,
+    traffic,
+    visibility,
+    locate,
+    setPhoto,
+    divide(value: number) {
+      split = value;
+      draw();
+    },
+    sheet(id: Sheet | "", opacity: number) {
+      overlay.sheet(id, opacity);
+      draw();
+    },
+    clearMeasure() {
+      overlay.measure();
+      draw();
+    },
+  };
 }

@@ -1,0 +1,165 @@
+import * as T from "three";
+import layers from "../data/layers.json";
+import photos from "../data/photos.json";
+import signals from "../data/signals.json";
+import type { Condition } from "./site";
+import { point } from "./site";
+
+const sheets = import.meta.glob("../data/sheets/*.png", {
+  eager: true,
+  import: "default",
+}) as Record<string, string>;
+const pictures = import.meta.glob("../data/reference/*_photo.jpg", {
+  eager: true,
+  import: "default",
+}) as Record<string, string>;
+export type Photo = keyof typeof photos;
+export type Sheet = keyof typeof layers;
+export function review(redraw: () => void) {
+  const loader = new T.TextureLoader();
+  const group = new T.Group();
+  const layersById = new Map<
+    Sheet,
+    T.Mesh<T.PlaneGeometry, T.MeshBasicMaterial>
+  >();
+  function sheet(id: Sheet | "", opacity: number) {
+    for (const layer of layersById.values()) layer.visible = false;
+    if (!id) return;
+    let layer = layersById.get(id);
+    if (!layer) {
+      const [x, y, w, h] = layers[id];
+      const map = loader.load(sheets["../data/sheets/" + id + ".png"], redraw);
+      map.colorSpace = T.SRGBColorSpace;
+      map.anisotropy = 8;
+      layer = new T.Mesh(
+        new T.PlaneGeometry(w * 0.3048, h * 0.3048).rotateX(-Math.PI / 2),
+        new T.MeshBasicMaterial({
+          map,
+          transparent: true,
+          depthWrite: false,
+          depthTest: false,
+        }),
+      );
+      layer.position.copy(point([x + w / 2, y - h / 2], 0.65));
+      layer.renderOrder = 5;
+      layer.name = "review/sheet/" + id;
+      layersById.set(id, layer);
+      group.add(layer);
+    }
+    layer.material.opacity = opacity;
+    layer.visible = true;
+  }
+  const cache = new Map<Photo, T.Texture>();
+  function photo(id: Photo, camera: T.PerspectiveCamera) {
+    const {
+      size: [w, h],
+      focalPx,
+      basis,
+      locationFt,
+    } = photos[id];
+    if (!cache.has(id)) {
+      const map = loader.load(
+        pictures["../data/reference/" + id + "_photo.jpg"],
+        redraw,
+      );
+      map.colorSpace = T.SRGBColorSpace;
+      cache.set(id, map);
+    }
+    const axis = (i: number) =>
+      new T.Vector3(basis[0][i], basis[2][i], -basis[1][i]);
+    camera.position.copy(point(locationFt, locationFt[2]));
+    camera.up.copy(axis(1)).negate();
+    camera.lookAt(camera.position.clone().add(axis(2)));
+    camera.aspect = w / h;
+    camera.fov = T.MathUtils.radToDeg(2 * Math.atan(h / (2 * focalPx)));
+    camera.updateProjectionMatrix();
+    return cache.get(id)!;
+  }
+  const path = new T.Line(
+    new T.BufferGeometry(),
+    new T.LineBasicMaterial({
+      color: 0xff4d36,
+      depthTest: false,
+      transparent: true,
+    }),
+  );
+  group.add(path);
+  path.renderOrder = 6;
+  const dots = [0, 1].map(() => {
+    const dot = new T.Mesh(
+      new T.SphereGeometry(0.32),
+      new T.MeshBasicMaterial({
+        color: 0xffca69,
+        depthTest: false,
+        transparent: true,
+      }),
+    );
+    dot.renderOrder = 7;
+    group.add(dot);
+    return dot;
+  });
+  const points: T.Vector3[] = [];
+  function measure(p?: T.Vector3) {
+    if (!p || points.length === 2) points.length = 0;
+    if (p) points.push(p);
+    dots.forEach((dot, i) => {
+      dot.visible = !!points[i];
+      if (points[i]) dot.position.copy(points[i]);
+    });
+    path.visible = points.length === 2;
+    if (!path.visible) return "";
+    path.geometry.setFromPoints(points);
+    path.geometry.computeBoundingSphere();
+    const m = points[0].distanceTo(points[1]);
+    return (m / 0.3048).toFixed(1) + " ft · " + m.toFixed(2) + " m";
+  }
+  measure();
+  return {
+    group,
+    sheet,
+    photo,
+    measure,
+    dispose: () => cache.forEach((map) => map.dispose()),
+  };
+}
+
+// A camera-space check at the preset eye point. The ray ends short of the
+// housing to avoid counting the face, lens or visor as an obstruction.
+export function sightlines(
+  camera: T.Camera,
+  mode: Condition,
+  occluders: T.Object3D[],
+) {
+  const cast = new T.Raycaster();
+  const ahead = camera.getWorldDirection(new T.Vector3());
+  return signals[mode].flatMap((pole) =>
+    pole.heads.flatMap((head) => {
+      const center = point(head.xy, head.arm === null ? 15.8 : 18.075);
+      const ray = center.clone().sub(camera.position);
+      const range = ray.length();
+      const facing = T.MathUtils.degToRad(head.facing);
+      if (
+        range > 75 ||
+        ray.dot(ahead) < 0 ||
+        ray
+          .normalize()
+          .dot(new T.Vector3(Math.cos(facing), 0, -Math.sin(facing))) > -0.8
+      )
+        return [];
+      const projected = center.clone().project(camera);
+      const inFrame =
+        Math.max(Math.abs(projected.x), Math.abs(projected.y)) <= 1;
+      cast.set(camera.position, ray);
+      cast.far = range - 0.55;
+      const blocked = cast.intersectObjects(occluders, true).length > 0;
+      return [
+        {
+          id: head.id,
+          range: Math.round(range / 0.3048),
+          angle: Math.round(T.MathUtils.radToDeg(ray.angleTo(ahead))),
+          result: !inFrame ? "Outside view" : blocked ? "Obstructed" : "Clear",
+        },
+      ];
+    }),
+  );
+}
