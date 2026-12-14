@@ -60,3 +60,83 @@ for mesh in [*read("source/p3_rd_mesh.json").values(),
 print("Surface indices and coordinates OK")
 if "--pdf" in sys.argv:
     check_pdf(signals["existing"] + signals["proposed"])
+
+south, north = read('southbound.json'), read('northbound.json')
+for plan, ids, ped_ids in [(south, 'ABC', 'DEFGHIJ'), (north, 'KLM', 'NOPQRST')]:
+    poles = {p['id']: p for p in signals['proposed'] if p['sheet'] == plan['sheet']}
+    assert set(poles) == set(ids)
+    for pole in poles.values():
+        assert abs(math.dist(pole['xy'], pole['arms'][0])-pole['Lp']) < .2
+        assert all(math.isfinite(h['facing']) and len(h['xy']) == 2 for h in pole['heads'])
+    for kind in ['signs', 'radar']:
+        keys = [(part['pole'], part['id']) for part in plan[kind]]
+        assert len(set(keys)) == len(keys) == 5
+        assert all(p in poles for p, _ in keys)
+    assert {p['id'] for p in plan['pedestals']} == set(ped_ids)
+    for ped in plan['pedestals']:
+        assert all(any(other['id'] == target and ped['id'] in other['faces']
+                       for other in plan['pedestals']) for target in ped['faces'])
+        assert ped['pushSign'] in ('R10-3eL', 'R10-3eR', 'R10-3eD')
+
+prior = read('existing.json')
+for prefix, items in [('p4_existing', prior['pedestals']),
+                      ('p5_proposed', south['pedestals']+north['pedestals'])]:
+    objects = {o['name']: o for o in read(f'source/{prefix}_signals.json')['objs']}
+    for item in items:
+        tag = prefix[3].upper() + ('_MA_' if item.get('mast') else '_PED_') + item['id']
+        obj, = [obj for name, obj in objects.items() if name.split('_')[:3] == tag.split('_')]
+        assert math.dist(obj['loc'][:2], [c*.3048 for c in item['xyFt']]) < .001
+        if 'pushSign' in item:
+            assert item['pushSign'] in obj['props']['sh249_push_button']
+
+pads = {p['id']: p for p in read('source/p5b_pads.json')}
+curbs = read('curbs.json')
+assert set(pads) == set(range(19))
+assert {s['id'] for s in curbs['slopes']} == {0, 2, 3, 8, 9, 11, 12, 13, 17}
+for slope in curbs['slopes']:
+    a, b, c, d = slope['cornersFt']
+    p = pads[slope['id']]
+    assert abs(math.dist(a, d) - 6) < .002
+    assert abs(math.dist([(x+y)/2 for x, y in zip(a, b)], (p['x'], p['y']))-1) < .002
+for kind in ['existing', 'proposed', 'walks', 'grass']:
+    for poly in curbs[kind]:
+        assert all(len(ring) >= 3 and all(math.isfinite(x+y) for x,y in ring) for ring in poly)
+
+# The width and contrast overrides address original line numbers. Ensure they
+# map to exactly the intended triangle pairs, including after skipped strokes.
+styles = read('markings.json')
+assert set(styles['wide8in']).isdisjoint(styles['contrast6in'])
+lines = read(styles['lineSource'])['lines']
+valid = [i for i, (a,b,color) in enumerate(lines) if color == 'white' and math.dist(a,b) >= .05]
+assert len(valid) == 157 and set(styles['wide8in']+styles['contrast6in']) <= set(valid)
+for n, i in enumerate(valid):
+    vs = changes[0]['v'][4*n:4*n+4]
+    assert set(sum(changes[0]['f'][2*n:2*n+2], [])) == set(range(4*n,4*n+4))
+    for j, xy in enumerate(lines[i][:2]):
+        center = [(x+y)/2 for x,y in zip(vs[j][:2],vs[3-j][:2])]
+        assert math.dist(center, [c*.3048 for c in xy]) < .0002, i
+
+bridge = read('bridge.json')
+assert abs(math.hypot(*bridge['axis'])-1) < .0001
+assert sum(len(b['columns']) for b in bridge['bentsFt'].values()) == 37
+assert [s for s,z in bridge['profileFt']] == list(range(-500,501,10))
+assert bridge['profileFt'][50][1] == 23.69
+cameras = read('cameras.json')
+assert len(cameras) == 7
+for view, cam in cameras.items():
+    assert abs(math.hypot(*cam['direction'])-1) < .0001
+    if view.endswith('stop'):
+        assert cam['positionM'][1] == 1.0668
+assert south['island']['pads'] == [1, 4, 5]
+assert all(int(pads[n]['s']) == 40 for n in south['island']['pads'])
+assert all(len(row) in (2, 6) and all(map(math.isfinite, row))
+           for path in [south['return38Ft'], *south['island']['raisedFt'],
+                        south['island']['walkFt']] for row in path)
+rpm = read('source/p5b_proposed_mk_ramps.json')['objs'][2]
+assert rpm['name'] == 'P_MK_RPM'
+assert all(len(face) == 4 and all(0 <= i < len(rpm['v']) for i in face)
+           for face in rpm['f'])
+print('Both junctions, 19 pads, 157 white lines, bridge and camera inputs OK')
+if '--pdf' in sys.argv:
+    from audit import audit
+    audit()

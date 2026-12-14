@@ -1,26 +1,275 @@
 import { test, expect } from "@playwright/test";
-test("inspect both layouts and reset views", async ({ page }, info) => {
+import type { Scene, Camera, Mesh, WebGLRenderer } from "three";
+
+declare global {
+  interface Window {
+    __THREE_DEVTOOLS__: EventTarget;
+    frame: { scene: Scene; camera: Camera; renderer: WebGLRenderer };
+  }
+}
+
+const failures = new WeakMap<object, string[]>();
+test.afterEach(async ({ page }) => {
+  expect(failures.get(page)).toEqual([]);
+});
+test.beforeEach(async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (msg) => {
     if (msg.type() === "error") errors.push(msg.text());
   });
+  failures.set(page, errors);
+  // Observe actual rendered objects without shipping a test API.
+  await page.addInitScript(() => {
+    const tools = (window.__THREE_DEVTOOLS__ = new EventTarget());
+    tools.addEventListener("observe", (event) => {
+      const scene = (event as CustomEvent).detail;
+      if (scene.isScene)
+        scene.onAfterRender = (
+          renderer: WebGLRenderer,
+          scene: Scene,
+          camera: Camera,
+        ) => {
+          window.frame = { renderer, scene, camera };
+        };
+    });
+  });
   await page.goto("/");
+  await expect(page.getByRole("button", { name: "Pole A" })).toBeEnabled({
+    timeout: 20000,
+  });
+});
+
+test("inspect both layouts and reset views", async ({ page }, info) => {
+  test.setTimeout(90000);
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true });
   const pins = page.locator(".pin:visible");
-  await expect(pins).toHaveCount(6, { timeout: 15000 });
-  await page.screenshot({ path: info.outputPath("overview.png") });
-  await page.getByText("existing", { exact: true }).click();
-  await expect(pins).toHaveCount(4);
-  for (const name of ["Plan", "Northbound", "Southbound", "Overview"]) {
-    await page.getByRole("button", { name }).click();
-    await expect(page.getByRole("button", { name })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
+  const capture = async (name: string) =>
+    page.screenshot({ path: info.outputPath(name + ".png") });
+  await expect(pins).toHaveCount(0);
+  await capture("pole-a");
+  await button("Island").click();
+  const padCount = () =>
+    page.evaluate(() => {
+      let count = 0;
+      window.frame.scene.traverseVisible((obj) => {
+        if (obj.name.startsWith("proposed/pad/")) count++;
+      });
+      return count;
+    });
+  expect(await padCount()).toBe(19);
+  await button("existing").click();
+  expect(await padCount()).toBe(0);
+  await button("proposed").click();
+  for (const name of [
+    "WB stop",
+    "SB stop",
+    "Crosswalk",
+    "Island",
+    "Southbound",
+    "Plan",
+    "Northbound",
+    "Overview",
+  ]) {
+    await button(name).click();
+    await expect(button(name)).toHaveAttribute("aria-pressed", "true");
+    const { heightFt, calls } = await page.evaluate(() => ({
+      heightFt: window.frame.camera.position.y / 0.3048,
+      calls: window.frame.renderer.info.render.calls,
+    }));
+    console.log(name, calls, "draw calls");
+    expect(
+      await page.evaluate(
+        () =>
+          window.frame.scene.getObjectByName("shared/bridge/SH249")!.visible,
+      ),
+    ).toBe(name !== "Plan");
+    expect(calls).toBeGreaterThan(0);
+    expect(calls).toBeLessThan(145);
+    if (name.endsWith("stop")) expect(heightFt).toBeCloseTo(3.5, 4);
+    await capture(name);
   }
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.getByText("proposed", { exact: true }).click();
   await expect(pins).toHaveCount(6);
-  await page.screenshot({ path: info.outputPath("mobile.png") });
-  expect(errors).toEqual([]);
+  await button("Labels").click();
+  await expect(pins).toHaveCount(0);
+  await button("Labels").click();
+  await button("existing").click();
+  await expect(pins).toHaveCount(4);
+  await button("Southbound").click();
+  await capture("existing-southbound");
+  await button("Island").click();
+  await capture("existing-island");
+  await button("proposed").click();
+  await capture("proposed-island");
+});
+
+test("scale, offsets and camera framing on desktop and mobile", async ({
+  page,
+}, info) => {
+  test.setTimeout(60000);
+  const measurements = await page.evaluate(() => {
+    const { scene } = window.frame;
+    function pos(name: string) {
+      const obj = scene.getObjectByName("proposed/" + name)!;
+      return obj
+        .getWorldPosition(obj.position.clone())
+        .multiplyScalar(1 / 0.3048);
+    }
+    return ["R", "S", "T"].map((id) => {
+      const h = pos("head/" + id),
+        mount = pos("mount/" + id);
+      return {
+        x: h.x,
+        y: -h.z,
+        z: h.y,
+        offset: Math.hypot(h.x - mount.x, h.z - mount.z),
+      };
+    });
+  });
+  for (const [i, [x, y, offset]] of [
+    [-228.72, -6.53, 0.714],
+    [-232.86, 4.93, 1.043],
+    [-236.79, 16.24, 1.511],
+  ].entries()) {
+    const h = measurements[i];
+    expect(h.x).toBeCloseTo(x, 3);
+    expect(h.y).toBeCloseTo(y, 3);
+    expect(h.z - 0.575).toBeCloseTo(17.5, 3);
+    expect(h.offset).toBeCloseTo(offset, 2);
+  }
+  for (const [width, height] of [
+    [1280, 800],
+    [844, 390],
+    [390, 844],
+    [320, 640],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await page.getByRole("button", { name: "Pole A" }).click();
+    const bounds = await page.evaluate(() => {
+      const { scene, camera } = window.frame;
+      const p = camera.position.clone();
+      let extent = 0;
+      scene.getObjectByName("proposed/pole/A")!.traverse((child) => {
+        if (!(child as Mesh).isMesh) return;
+        const positions = (child as Mesh).geometry.attributes.position;
+        for (let i = 0; i < positions.count; i++) {
+          p.fromBufferAttribute(positions, i)
+            .applyMatrix4(child.matrixWorld)
+            .project(camera);
+          extent = Math.max(extent, Math.abs(p.x), Math.abs(p.y));
+          if (Math.abs(p.z) > 1) throw Error("Camera clipped equipment");
+        }
+      });
+      return {
+        extent,
+        overflow: document.documentElement.scrollWidth - window.innerWidth,
+      };
+    });
+    expect(bounds.overflow).toBe(0);
+    expect(bounds.extent).toBeLessThan(0.98);
+    if (width === 390)
+      await page.screenshot({ path: info.outputPath("mobile.png") });
+  }
+});
+
+test("compare pole callouts, follow shared views and inspect approach cameras", async ({
+  page,
+}, info) => {
+  test.setTimeout(90000);
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true });
+  await button("Overview").click();
+  await button("changes").click();
+  const pins = page.locator(".pin:visible");
+  await expect(pins).toHaveCount(10);
+  const visibleEquipment = () =>
+    page.evaluate(() => {
+      const ids: string[] = [];
+      window.frame.scene.traverseVisible((obj) => {
+        if (
+          /^(existing|proposed)\/(curb|pole\/C|head\/C|pedestal\/D|radar\/PR1)$/.test(
+            obj.name,
+          )
+        )
+          ids.push(obj.name);
+      });
+      return ids.sort();
+    });
+  expect(await visibleEquipment()).toEqual([
+    "existing/head/C",
+    "existing/pedestal/D",
+    "existing/pole/C",
+    "proposed/curb",
+    "proposed/head/C",
+    "proposed/pedestal/D",
+    "proposed/pole/C",
+    "proposed/radar/PR1",
+  ]);
+  for (const width of [1280, 390, 320]) {
+    await page.setViewportSize({ width, height: 800 });
+    await expect
+      .poll(async () =>
+        pins.evaluateAll((tags) => {
+          const boxes = tags.map((tag) => tag.getBoundingClientRect());
+          return boxes.every((a, i) =>
+            boxes
+              .slice(i + 1)
+              .every(
+                (b) =>
+                  a.right <= b.left ||
+                  b.right <= a.left ||
+                  a.bottom <= b.top ||
+                  b.bottom <= a.top,
+              ),
+          );
+        }),
+      )
+      .toBe(true);
+    await page.screenshot({
+      path: info.outputPath("changes-" + width + ".png"),
+    });
+  }
+  for (const [condition, sheet] of [
+    ["existing", "24"],
+    ["proposed", "26"],
+  ]) {
+    await button("Inspect " + condition + " pole C").click();
+    await expect(page.locator("aside")).toContainText(
+      condition + " · Sheet " + sheet,
+    );
+    await button("Close details").click();
+  }
+  await page.reload();
+  await expect(button("changes")).toHaveAttribute("aria-pressed", "true");
+  await expect(pins).toHaveCount(10);
+  await button("existing").click();
+  expect(await visibleEquipment()).toEqual([
+    "existing/curb",
+    "existing/head/C",
+    "existing/pedestal/D",
+    "existing/pole/C",
+  ]);
+  await button("proposed").click();
+  expect(await visibleEquipment()).toEqual([
+    "proposed/curb",
+    "proposed/head/C",
+    "proposed/pedestal/D",
+    "proposed/pole/C",
+    "proposed/radar/PR1",
+  ]);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  for (const name of ["EB stop", "Channel", "NB stop", "NB walk"]) {
+    await button("More ▴").click();
+    await button(name).click();
+    const eye = await page.evaluate(() =>
+      window.frame.camera.position.toArray(),
+    );
+    expect(eye[1]).toBeCloseTo(
+      name.endsWith("stop") ? 1.0668 : name === "Channel" ? 1.524 : 1.6764,
+      4,
+    );
+    expect(new URL(page.url()).searchParams.get("view")).toBe(name);
+    await page.screenshot({ path: info.outputPath(name + ".png") });
+  }
 });

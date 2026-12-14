@@ -1,0 +1,154 @@
+{
+  "signs": [
+    {
+      "pole": "C",
+      "arm": 0,
+      "id": "street0",
+      "xyFt": [-192.4, -7.15],
+      "legend": "Spring Cypress Rd",
+      "sizeIn": [72, 18]
+    },
+    {
+      "pole": "C",
+      "arm": 1,
+      "id": "street1",
+      "xyFt": [-211.25, 1.5],
+      "legend": "SH 249",
+      "sizeIn": [72, 18]
+    },
+    {
+      "pole": "E",
+      "arm": 0,
+      "id": "street0",
+      "xyFt": [-102.18, -51.72],
+      "legend": "SH 249",
+      "sizeIn": [72, 18]
+    },
+    {
+      "pole": "K",
+      "arm": 0,
+      "id": "street0",
+      "xyFt": [147.64, 49.35],
+      "legend": "SH 249",
+      "sizeIn": [72, 18]
+    },
+    {
+      "pole": "H",
+      "arm": 0,
+      "id": "street0",
+      "xyFt": [235.82, 2.0],
+      "legend": "Spring Cypress Rd",
+      "sizeIn": [72, 18]
+    },
+    {
+      "pole": "H",
+      "arm": 1,
+      "id": "street1",
+      "xyFt": [252.67, -2.7],
+      "legend": "SH 249",
+      "sizeIn": [72, 18]
+    }
+  ],
+  "pedestals": [
+    { "id": "A", "xyFt": [-161.63, 43.59], "mast": false, "facingDeg": [180] },
+    { "id": "B", "xyFt": [-242.6, 42.7], "mast": false, "facingDeg": [0, -52] },
+    {
+      "id": "D",
+      "xyFt": [-174.83, -84.53],
+      "mast": false,
+      "facingDeg": [112, 23]
+    },
+    {
+      "id": "C",
+      "xyFt": [-210.95, -10.3],
+      "mast": true,
+      "facingDeg": [96, -52]
+    },
+    { "id": "E", "xyFt": [-99.5, -67.0], "mast": true, "facingDeg": [-177] },
+    { "id": "F", "xyFt": [194.47, -51.59], "mast": false, "facingDeg": [4] },
+    {
+      "id": "G",
+      "xyFt": [277.5, -49.5],
+      "mast": false,
+      "facingDeg": [180, 120]
+    },
+    {
+      "id": "J",
+      "xyFt": [208.8, 91.6],
+      "mast": false,
+      "facingDeg": [-62, -152]
+    },
+    { "id": "K", "xyFt": [145.1, 65.6], "mast": true, "facingDeg": [25] },
+    { "id": "H", "xyFt": [252.45, 7.15], "mast": true, "facingDeg": [-86, 124] }
+  ],
+  "retained": [
+    {
+      "id": "R3-8_UMS_SB",
+      "sheet": 24,
+      "xyFt": [-179.13, 57.39],
+      "facingDeg": 111.0,
+      "widthFt": 3.0,
+      "heightFt": 2.5
+    },
+    {
+      "id": "R3-8L_W",
+      "sheet": 24,
+      "xyFt": [-207.85, -2.13],
+      "facingDeg": 180.0,
+      "widthFt": 2.5,
+      "heightFt": 2.5
+    },
+    {
+      "id": "R3-8L_CtrMedW",
+      "sheet": 24,
+      "xyFt": [-79.06, -3.44],
+      "facingDeg": 0.0,
+      "widthFt": 2.5,
+      "heightFt": 2.5
+    },
+    {
+      "id": "R3-8R",
+      "sheet": 24,
+      "xyFt": [-206.28, -75.13],
+      "facingDeg": 180.0,
+      "widthFt": 2.5,
+      "heightFt": 2.5
+    },
+    {
+      "id": "R3-8L_CtrMedE",
+      "sheet": 25,
+      "xyFt": [147.78, 6.0],
+      "facingDeg": 180.0,
+      "widthFt": 2.5,
+      "heightFt": 2.5
+    },
+    {
+      "id": "R3-8_UMS_NB",
+      "sheet": 25,
+      "xyFt": [203.0, -60.06],
+      "facingDeg": -60.3,
+      "widthFt": 3.0,
+      "heightFt": 2.5
+    }
+  ],
+  "boxes": [
+    { "id": "E_ITSGB_1", "xyFt": [-155.88, 43.9] },
+    { "id": "E_ITSGB_2", "xyFt": [-82.94, -69.62] },
+    { "id": "E_ITSGB_3", "xyFt": [-42.98, -64.85] },
+    { "id": "E_ITSGB_4", "xyFt": [15.73, 52.44] },
+    { "id": "E_ITSGB_5", "xyFt": [33.91, -60.51] },
+    { "id": "E_ITSGB_6", "xyFt": [102.57, -56.68] },
+    { "id": "E_ITSGB_7", "xyFt": [128.84, 66.43] }
+  ],
+  "cabinets": [
+    { "id": "E_CTRL_L", "xyFt": [8.11, 59.0] },
+    { "id": "E_CTMS_Hub", "xyFt": [89.28, -53.17] },
+    { "id": "P_CTRL_U", "xyFt": [24.72, 59.78] },
+    { "id": "P_CTRL_U_BBU", "xyFt": [27.47, 58.78] }
+  ],
+  "service": [
+    { "id": "E_ELECSVC_M1", "xyFt": [203.06, 98.58] },
+    { "id": "E_ELECSVC_M2", "xyFt": [243.47, 75.81] },
+    { "id": "P_ELECSVC_V", "xyFt": [195.7, 106.7] }
+  ]
+}

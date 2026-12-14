@@ -1,0 +1,51 @@
+{
+  "SB stop": {
+    "positionM": [-64.8736, 1.0668, -18.986],
+    "direction": [0.4973, 0.1219, 0.859],
+    "lensMm": 24.0,
+    "sensorMm": 36.0,
+    "source": "CAM_P7_Drv_SBint_SB"
+  },
+  "WB stop": {
+    "positionM": [-38.4993, 1.0668, -3.5265],
+    "direction": [-0.991, 0.1219, 0.0545],
+    "lensMm": 24.0,
+    "sensorMm": 36.0,
+    "source": "CAM_P7_Drv_SBint_WB"
+  },
+  "EB stop": {
+    "positionM": [-67.1231, 1.0668, 10.3754],
+    "direction": [0.9911, 0.1219, -0.0542],
+    "lensMm": 24.0,
+    "sensorMm": 36.0,
+    "source": "CAM_P7_Drv_SBint_EB"
+  },
+  "Crosswalk": {
+    "positionM": [-71.2714, 1.5362, -11.1161],
+    "direction": [0.4268, -0.0349, 0.9037],
+    "lensMm": 24.0,
+    "sensorMm": 36.0,
+    "source": "CAM_P7_Ped_SB_W"
+  },
+  "Channel": {
+    "positionM": [-88.6297, 1.524, -22.1285],
+    "direction": [0.888, -0.0349, 0.4585],
+    "lensMm": 24.0,
+    "sensorMm": 36.0,
+    "source": "CAM_P7_Ped_SB_CH"
+  },
+  "NB stop": {
+    "positionM": [72.6186, 1.0668, 19.7693],
+    "direction": [-0.4728, 0.1219, -0.8727],
+    "lensMm": 24.0,
+    "sensorMm": 36.0,
+    "source": "CAM_P7_Drv_NBint_NB"
+  },
+  "NB walk": {
+    "positionM": [69.8083, 1.6764, -21.1348],
+    "direction": [0.3418, -0.0349, 0.9391],
+    "lensMm": 24.0,
+    "sensorMm": 36.0,
+    "source": "CAM_P7_Ped_NB_E"
+  }
+}

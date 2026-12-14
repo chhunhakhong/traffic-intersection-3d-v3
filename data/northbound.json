@@ -1,0 +1,92 @@
+{
+  "sheet": 27,
+  "markingSheet": 41,
+  "signs": [
+    {
+      "pole": "K",
+      "id": "S2",
+      "xyFt": [277.43, -27.22],
+      "legend": "SH 249",
+      "sizeIn": [48, 18]
+    },
+    {
+      "pole": "K",
+      "id": "S3",
+      "xyFt": [269.0, -1.25],
+      "legend": "left",
+      "sizeIn": [36, 12]
+    },
+    {
+      "pole": "L",
+      "id": "S1",
+      "xyFt": [192.01, 80.03],
+      "legend": "Spring Cypress Rd",
+      "sizeIn": [96, 18]
+    },
+    {
+      "pole": "M",
+      "id": "S2",
+      "xyFt": [137.12, 48.09],
+      "legend": "SH 249",
+      "sizeIn": [48, 18]
+    },
+    {
+      "pole": "M",
+      "id": "S4",
+      "xyFt": [139.79, 33.41],
+      "legend": "right",
+      "sizeIn": [36, 12]
+    }
+  ],
+  "radar": [
+    {
+      "id": "PR4",
+      "pole": "M",
+      "assumedAimDeg": -114.0,
+      "symbolFt": [141.16, 21.31]
+    },
+    { "id": "PR5", "pole": "L", "symbolFt": [208.57, 84.36] },
+    { "id": "PR6", "pole": "K", "symbolFt": [283.99, -45.93] },
+    {
+      "id": "ADV3",
+      "pole": "M",
+      "assumedAimDeg": 5.5,
+      "symbolFt": [142.5, 30.4]
+    },
+    {
+      "id": "ADV4",
+      "pole": "L",
+      "assumedAimDeg": -58.9,
+      "symbolFt": [170.5, 71.5]
+    }
+  ],
+  "pedestals": [
+    {
+      "id": "N",
+      "xyFt": [194.0, -56.0],
+      "faces": ["O"],
+      "pushSign": "R10-3eL"
+    },
+    {
+      "id": "O",
+      "xyFt": [272.2, -51.2],
+      "faces": ["N"],
+      "pushSign": "R10-3eR"
+    },
+    {
+      "id": "P",
+      "xyFt": [279.3, -41.4],
+      "faces": ["Q"],
+      "pushSign": "R10-3eL"
+    },
+    {
+      "id": "Q",
+      "xyFt": [259.8, 7.8],
+      "faces": ["P", "R"],
+      "pushSign": "R10-3eD"
+    },
+    { "id": "R", "xyFt": [231.3, 76.5], "faces": ["Q"], "pushSign": "R10-3eR" },
+    { "id": "S", "xyFt": [217.8, 82.7], "faces": ["T"], "pushSign": "R10-3eL" },
+    { "id": "T", "xyFt": [141.9, 63.5], "faces": ["S"], "pushSign": "R10-3eL" }
+  ]
+}
