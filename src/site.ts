@@ -41,7 +41,7 @@ export async function loadSite() {
     existing,
     proposed,
     pins,
-    backdrop,
+    ...backdrop,
     mainlanes,
     hardware,
     pavement,

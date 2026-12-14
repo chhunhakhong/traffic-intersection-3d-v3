@@ -49,6 +49,46 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
+test("NAIP pixels register to the plan origin and both junctions", async ({
+  page,
+}) => {
+  const points = await page.evaluate(() => {
+    const plane = window.frame.scene.getObjectByName(
+      "shared/aerial/NAIP2022",
+    ) as Mesh<import("three").PlaneGeometry, import("three").MeshBasicMaterial>;
+    const { width, height } = plane.material.map!.image;
+    const position = plane.geometry.getAttribute("position");
+    const corner = (i: number) =>
+      plane.localToWorld(
+        plane.position.clone().fromBufferAttribute(position, i),
+      );
+    const origin = corner(0);
+    const right = corner(1).sub(origin);
+    const down = corner(2).sub(origin);
+    // Upper-left pixel coordinates from the UTM transform in SOURCE_DATA.md.
+    return [
+      [990.472, 673.433],
+      [869.013, 646.625],
+      [1130.526, 702.287],
+    ].map(([u, v]) => {
+      const p = origin
+        .clone()
+        .addScaledVector(right, u / width)
+        .addScaledVector(down, v / height);
+      return [p.x / 0.3048, -p.z / 0.3048];
+    });
+  });
+  // Plan feet at the origin, sheet 26 pole A and sheet 27 pole K.
+  for (const [i, [x, y]] of [
+    [0, 0],
+    [-248.3, 41.46],
+    [286.1, -43.65],
+  ].entries()) {
+    expect(points[i][0]).toBeCloseTo(x, 2);
+    expect(points[i][1]).toBeCloseTo(y, 2);
+  }
+});
+
 test("inspect both layouts and reset views", async ({ page }, info) => {
   test.setTimeout(90000);
   const button = (name: string) =>

@@ -11,16 +11,19 @@ export async function context() {
   const map = await new T.TextureLoader().loadAsync(aerialURL);
   map.colorSpace = T.SRGBColorSpace;
   map.anisotropy = 8;
-  const span = 1233.771728515625;
-  const geo = new T.PlaneGeometry(span, span);
+  // NAIP pixels are square. Keep the upper-left UTM tie point fixed.
+  const widthM = 1233.771728515625;
+  const heightM = widthM * map.image.height / map.image.width;
+  const geo = new T.PlaneGeometry(widthM, heightM);
   geo.translate(
-    span / 2 - (250126.703 - 249515.695),
-    3323477.014 - 3323061.583 - span / 2,
+    widthM / 2 - (250126.703 - 249515.695),
+    3323477.014 - 3323061.583 - heightM / 2,
     0,
   );
   geo.rotateZ(T.MathUtils.degToRad(2.9668));
   geo.rotateX(-Math.PI / 2);
   const plane = new T.Mesh(geo, new T.MeshBasicMaterial({ map }));
+  plane.name = "shared/aerial/NAIP2022";
   plane.position.y = -0.07;
   group.add(plane);
 
@@ -88,7 +91,7 @@ export async function context() {
     );
   }
   group.add(trunks, crowns, buildings(), woods);
-  return group;
+  return { backdrop: group, aerial: plane, woods };
 }
 
 // Simplified distant context appears only in the perspective views.

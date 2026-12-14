@@ -156,10 +156,7 @@ export function createViewer(
   bridgeDepth.visible = false;
   const lamps: T.PointLight[] = [];
   const glazing = new T.MeshBasicMaterial({ color: 0xffebbc });
-  const aerial = site.backdrop.children[0] as T.Mesh<
-    T.PlaneGeometry,
-    T.MeshBasicMaterial
-  >;
+  const { aerial } = site;
   site.pins.forEach(({ mode, pole }) => {
     const anchor = site[mode].getObjectByName(mode + "/lamp/" + pole.id)!;
     const light = new T.PointLight(0xffdc9f, 180, 26, 1.75);
@@ -358,6 +355,7 @@ export function createViewer(
     controls.object = camera;
     controls.maxPolarAngle = detail ? Math.PI * 0.68 : Math.PI / 2 - 0.008;
     sky.visible = horizon.visible = detail;
+    site.woods.visible = detail;
     site.backdrop.visible = detail || view === "Overview";
     if (site.mainlanes.visible !== (view !== "Plan")) {
       site.mainlanes.visible = view !== "Plan";

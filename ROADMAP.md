@@ -39,6 +39,8 @@
 
 Repaired the camera projection for both street photos using the bundled crop and fixed lens calibration. Added bridge occlusion and checked visible pole landmarks on desktop and mobile. The plan and field hardware still differ in places.
 
+Corrected the NAIP ground plane to preserve the 2000 × 1340 image proportions. Checked road continuity in desktop and mobile overhead views and added a registration test at the plan origin and poles A and K. The illustrative tree line now appears only in perspective views.
+
 1. Verify remaining inferred curb limits, Type 5 transitions, lane signs and uncertain paint treatments against additional source material.
 2. Obtain a confirmed phase and timing plan, including H/R, before modeling documented operations. Extend the demonstration to turns and continuous journeys between junctions.
 3. Review overlay alignment and visibility against more field photographs. Record the hardware and camera preset for each frame-rate measurement.
