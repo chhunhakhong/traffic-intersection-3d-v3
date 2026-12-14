@@ -142,6 +142,18 @@ export function createViewer(
   const overlay = review(draw);
   const simulation = demonstration(site.proposed);
   const photograph = new T.PerspectiveCamera(50, 16 / 9, 0.05, 1000);
+  const bridgeDepth = new T.Group();
+  const depthOnly = new T.MeshBasicMaterial({
+    colorWrite: false,
+    side: T.DoubleSide,
+  });
+  for (const part of site.mainlanes.children) {
+    if (!(part instanceof T.Mesh)) continue;
+    const mask = new T.Mesh(part.geometry, depthOnly);
+    mask.renderOrder = -1;
+    bridgeDepth.add(mask);
+  }
+  bridgeDepth.visible = false;
   const lamps: T.PointLight[] = [];
   const glazing = new T.MeshBasicMaterial({ color: 0xffebbc });
   const aerial = site.backdrop.children[0] as T.Mesh<
@@ -161,7 +173,7 @@ export function createViewer(
     lamps.push(light);
     site.hardware[mode].add(light);
   });
-  scene.add(overlay.group, simulation.group);
+  scene.add(overlay.group, simulation.group, bridgeDepth);
   let split = 0.5,
     photo: Photo | "" = "",
     animation = 0,
@@ -199,12 +211,11 @@ export function createViewer(
       width = w,
       height = h;
     if (photo) {
-      width = Math.min(w, (h * 16) / 9);
-      height = (width * 9) / 16;
+      width = Math.min(w, h * photograph.aspect);
+      height = width / photograph.aspect;
       x = (w - width) / 2;
       y = (h - height) / 2;
       renderer.setViewport(x, y, width, height);
-      scene.background = overlay.photo(photo, photograph);
       site.base.visible = false;
       site.pavement.existing.visible = site.pavement.proposed.visible = false;
       sky.visible = horizon.visible = site.backdrop.visible = false;
@@ -316,7 +327,7 @@ export function createViewer(
       );
     } else if (view in cameras) {
       const preset = cameras[view as keyof typeof cameras];
-      // Match the benchmark's horizontal lens at 16:9. Prevent extreme
+      // Preserve the horizontal field of view at 16:9. Prevent extreme
       // vertical distortion while preserving the center ray on phones.
       const tangent = preset.sensorMm / (2 * preset.lensMm);
       perspective.fov = T.MathUtils.radToDeg(
@@ -334,6 +345,7 @@ export function createViewer(
     const previous = camera;
     portrait = host.clientWidth / host.clientHeight < 0.88;
     photo = "";
+    bridgeDepth.visible = false;
     controls.enabled = true;
     site.base.visible = true;
     site.pavement.existing.visible = mode !== "changes";
@@ -425,6 +437,8 @@ export function createViewer(
       return;
     }
     photo = id;
+    bridgeDepth.visible = true;
+    scene.background = overlay.photo(id, photograph);
     controls.enabled = false;
     draw();
   }
@@ -507,6 +521,9 @@ export function createViewer(
     overlay.dispose();
     observer.disconnect();
     controls.dispose();
+    // The mask borrows the bridge meshes' geometries.
+    bridgeDepth.removeFromParent();
+    depthOnly.dispose();
     scene.traverse((obj) => {
       if (obj instanceof T.Mesh || obj instanceof T.Line) {
         obj.geometry.dispose();

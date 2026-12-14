@@ -4,7 +4,12 @@ import type { Scene, Camera, Mesh, WebGLRenderer } from "three";
 declare global {
   interface Window {
     __THREE_DEVTOOLS__: EventTarget;
-    frame: { scene: Scene; camera: Camera; renderer: WebGLRenderer };
+    frame: {
+      scene: Scene;
+      camera: Camera;
+      renderer: WebGLRenderer;
+      viewport: number[];
+    };
   }
 }
 
@@ -30,7 +35,11 @@ test.beforeEach(async ({ page }) => {
           scene: Scene,
           camera: Camera,
         ) => {
-          window.frame = { renderer, scene, camera };
+          const gl = renderer.getContext();
+          const viewport = Array.from(
+            gl.getParameter(gl.VIEWPORT) as Int32Array,
+          );
+          window.frame = { renderer, scene, camera, viewport };
         };
     });
   });
@@ -339,6 +348,80 @@ test("public tour, comparison, offline-friendly photos and share links", async (
   await page.goto(shared.href);
   await expect(page.getByLabel("Comparison divider")).toHaveValue("68");
   await expect(button("Tools")).toBeEnabled({ timeout: 30000 });
+});
+
+test("street photos preserve the crop and register to visible pole landmarks", async ({
+  page,
+}, info) => {
+  test.setTimeout(90000);
+  // Picks from the lens-corrected photos, expressed in the bundled image pixels.
+  const photos = [
+    {
+      id: "28581715364843976",
+      name: "northbound",
+      xyFt: [252.45, 7.15],
+      landmarks: [
+        { heightFt: 30, pixel: [125, 247.5] },
+        { heightFt: 0.5, pixel: [120, 767.5] },
+      ],
+    },
+    {
+      id: "1503912631573961",
+      name: "southbound",
+      xyFt: [-210.95, -10.3],
+      landmarks: [
+        { heightFt: 30, pixel: [650, 475] },
+        { heightFt: 19.5, pixel: [655, 557.5] },
+      ],
+    },
+  ];
+  for (const { width, height } of [
+    { width: 1480, height: 860 },
+    { width: 390, height: 844 },
+  ]) {
+    await page.setViewportSize({ width, height });
+    for (const { id, name, xyFt, landmarks } of photos) {
+      await page.goto("/?layout=changes&photo=" + id);
+      await expect(page.getByRole("button", { name: "Tools" })).toBeEnabled();
+      await expect
+        .poll(() =>
+          page.evaluate(() => {
+            const background = window.frame?.scene.background;
+            return background && "isTexture" in background
+              ? [background.image?.width, background.image?.height]
+              : [];
+          }),
+        )
+        .toEqual([1920, 960]);
+      const frame = await page.evaluate(
+        ({ xyFt, landmarks }) => {
+          const { camera, viewport } = window.frame;
+          return {
+            viewport,
+            pixels: landmarks.map(({ heightFt }) => {
+              const projected = camera.position
+                .clone()
+                .set(xyFt[0], heightFt, -xyFt[1])
+                .multiplyScalar(0.3048)
+                .project(camera);
+              return [(projected.x + 1) * 960, (1 - projected.y) * 480];
+            }),
+          };
+        },
+        { xyFt, landmarks },
+      );
+      expect(
+        Math.abs(frame.viewport[2] - 2 * frame.viewport[3]),
+      ).toBeLessThanOrEqual(1);
+      for (const [i, [x, y]] of frame.pixels.entries()) {
+        const [u, v] = landmarks[i].pixel;
+        expect(Math.hypot(x - u, y - v)).toBeLessThan(14);
+      }
+      await page.screenshot({
+        path: info.outputPath(name + "-" + width + ".png"),
+      });
+    }
+  }
 });
 
 test("sheet, measurements, equipment, visibility and demo isolation", async ({

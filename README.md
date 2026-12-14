@@ -45,19 +45,19 @@ For a closer review, **Site plan** hides the bridge. Tap a pole label for its pl
 |---|---|
 | [Offline HTML viewer](https://github.com/fraxinus1098/traffic-intersection-3d/releases/latest/download/SH249.html) · about 5.5 MB | Save the file, then double-click it on a computer with a WebGL 2 browser. The model, tour, photos and plan layers are included. |
 | [Google Earth KMZ](https://fraxinus1098.github.io/traffic-intersection-3d/SH249.kmz) | Open in Google Earth Pro. Turn on one layout at a time to explore pavement markings and simplified signal locations. |
-| [Existing GLB](https://fraxinus1098.github.io/traffic-intersection-3d/existing.glb) · [Proposed GLB](https://fraxinus1098.github.io/traffic-intersection-3d/proposed.glb) | Open either static model in a 3D viewer or import it into Blender. |
+| [Existing GLB](https://fraxinus1098.github.io/traffic-intersection-3d/existing.glb) · [Proposed GLB](https://fraxinus1098.github.io/traffic-intersection-3d/proposed.glb) | Open either static model in a 3D viewer that supports GLB. |
 
 You can also download the latest web build directly from **Tools → Download offline viewer**. [Credits and licenses](https://fraxinus1098.github.io/traffic-intersection-3d/credits.txt) accompany the downloads.
 
 ## Background and sources
 
-This Three.js and React viewer builds on the [original Blender study](https://github.com/fraxinus1098/blender-traffic-intersection). The model uses TxDOT project **0720-03-153**, [selected plan sheets](data/reference/SH249_Select_Sheets.pdf), USGS elevation summaries, USDA aerial imagery, [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) and two Mapillary photos by graharg.
+This Three.js and React viewer uses [selected plan sheets](data/reference/SH249_Select_Sheets.pdf) from TxDOT project **0720-03-153**, USGS elevation summaries, USDA aerial imagery, [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) and two Mapillary photos by graharg.
 
 Read the [source notes and credits](SOURCE_DATA.md), [modeling assumptions](ASSUMPTIONS.md) and [roadmap](ROADMAP.md).
 
 ## For developers
 
-Use Node 22.17+ and Python 3.10+. Run `npm ci`, then `npm run dev`. Local development needs no Blender installation, publishing credentials or external data services.
+Use Node 22.17+ and Python 3.10+. Run `npm ci`, then `npm run dev`. Local development requires no publishing credentials or external data services.
 
 - `npm run check` validates the saved data. `npm run build` type-checks and builds the static viewer in `dist/`. Use `npm run preview` to serve it.
 - Run `npx playwright install chromium` once, then `npm test`. Screenshots go to `test-results/`. Run `python3 scripts/check.py --pdf` afterward with PyMuPDF 2.2 for plan overlays and residuals.

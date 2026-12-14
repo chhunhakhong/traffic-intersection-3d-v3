@@ -52,8 +52,9 @@ export function review(redraw: () => void) {
   const cache = new Map<Photo, T.Texture>();
   function photo(id: Photo, camera: T.PerspectiveCamera) {
     const {
-      size: [w, h],
+      sizePx: [w, h],
       focalPx,
+      principalPx: [cx, cy],
       basis,
       locationFt,
     } = photos[id];
@@ -70,9 +71,10 @@ export function review(redraw: () => void) {
     camera.position.copy(point(locationFt, locationFt[2]));
     camera.up.copy(axis(1)).negate();
     camera.lookAt(camera.position.clone().add(axis(2)));
-    camera.aspect = w / h;
     camera.fov = T.MathUtils.radToDeg(2 * Math.atan(h / (2 * focalPx)));
-    camera.updateProjectionMatrix();
+    // Pixel coordinates start at the upper-left image edge. Cropping the
+    // bottom of the original frame leaves the optical center below mid-frame.
+    camera.setViewOffset(w, h, w / 2 - cx, h / 2 - cy, w, h);
     return cache.get(id)!;
   }
   const path = new T.Line(

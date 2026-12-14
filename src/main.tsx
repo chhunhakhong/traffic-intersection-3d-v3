@@ -764,7 +764,7 @@ function App() {
                 {photo === "1503912631573961" ? "Southbound" : "Northbound"}{" "}
                 junction
               </strong>
-              <span>Approximate signal overlay</span>
+              <span>Signal locations from the plans</span>
               <button
                 className="dismiss"
                 aria-label="Exit photo"

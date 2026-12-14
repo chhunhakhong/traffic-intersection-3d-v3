@@ -9,7 +9,7 @@ import pymupdf as pdf
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / 'data'
 # Drawing indices in the supplied bid extract (PyMuPDF 2.2). Each points
-# to a reviewed arm outline or housing, independent of the V2 coordinates.
+# to a reviewed arm outline or housing, independent of the modeled coordinates.
 FEATURES = {
     24: (1, 'existing', (0, 0), {'C': [445, 423], 'E': [467]},
          dict(P=469, N=470, M=471, L=472, K=473, J=474, H=475)),

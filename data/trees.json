@@ -1,5 +1,5 @@
 {
-  "source": "USGS 3DEP TX_Houston_B24 via V1 p9_lidar.json",
+  "source": "USGS 3DEP TX_Houston_B24 via p9_lidar.json",
   "units": "ft",
   "trees": [
     { "x": 716.31, "y": 391.27, "r": 18.9, "h": 68.9 },
