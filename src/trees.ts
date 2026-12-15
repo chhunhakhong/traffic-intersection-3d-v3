@@ -1,4 +1,5 @@
 import * as T from "three";
+import { clearOfRoads, corridors } from "./corridors";
 import survey from "../data/trees.json";
 import { randomSequence } from "./finishes";
 
@@ -9,15 +10,15 @@ function leaves() {
   canvas.width = canvas.height = 256;
   const ctx = canvas.getContext("2d")!;
   const random = randomSequence(318);
-  for (let i = 0; i < 85; i++) {
+  for (let i = 0; i < 69; i++) {
     const a = i * 2.4,
-      r = 92 * Math.sqrt(1 - i / 85);
+      r = (74 + random() * 23) * Math.sqrt(1 - i / 69);
     const x = 128 + r * Math.cos(a),
       y = 128 + r * Math.sin(a);
     const shade = 158 + random() * 52 - y * 0.24;
-    for (let j = 0; j < 110; j++) {
+    for (let j = 0; j < 86; j++) {
       const angle = random() * 2 * Math.PI,
-        offset = 32 * random();
+        offset = 29 * Math.sqrt(random());
       const dy = offset * Math.sin(angle);
       const c = shade + random() * 65 - dy;
       ctx.fillStyle = `rgb(${c} ${c} ${c})`;
@@ -46,7 +47,7 @@ function crown(form: number) {
   const vertices: number[] = [],
     colors: number[] = [],
     uv: number[] = [];
-  const count = 36;
+  const count = 39;
   const plane = new T.PlaneGeometry(1, 1, 3, 3).toNonIndexed();
   const pos = plane.getAttribute("position");
   const p = new T.Vector3();
@@ -59,9 +60,9 @@ function crown(form: number) {
       t + random() * 0.24,
       r * Math.sin(angle),
     );
-    const size = 0.68 + random() * 0.35;
+    const size = 0.42 + random() * 0.44;
     const tilt = new T.Euler(-random() * 1.35, Math.PI / 2 - angle, 0, "YXZ");
-    const green = 0.78 + random() * 0.35;
+    const green = 0.81 + random() * 0.37;
     for (let i = 0; i < pos.count; i++) {
       p.fromBufferAttribute(pos, i);
       uv.push(p.x + 0.5, p.y + 0.5);
@@ -137,8 +138,12 @@ export function vegetation() {
       const bark = new T.Color("#746454").multiplyScalar(0.6 + random() * 0.55);
       for (let j = 0; j < 4; j++) {
         const index = (3 * i + form) * 4 + j;
-        const a = angle + j * 2.1;
-        const root = new T.Vector3(x, j ? base * 0.74 : 0, z);
+        const a = angle + j * 2.1 + 0.45 * random();
+        const root = new T.Vector3(
+          x,
+          j ? base * (0.54 + random() * 0.36) : -0.07,
+          z,
+        );
         const tip = new T.Vector3(x, trunk, z);
         if (j)
           tip.add(
@@ -161,32 +166,107 @@ export function vegetation() {
       }
     }
   }
-  // Distant vegetation is illustrative and only visible from street presets.
+  const woods = groves(map);
+
+  return { group, woods };
+}
+
+// Overlap small stands at different depths. The entire projected width of
+// each cutout must clear the road, including the two mainlane approaches.
+function groves(map: T.CanvasTexture) {
+  const random = randomSequence(141);
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 256;
+  const ctx = canvas.getContext("2d")!;
+  ctx.fillStyle = "#615c50";
+  ctx.beginPath();
+  ctx.moveTo(121, 256);
+  ctx.lineTo(127, 94);
+  ctx.lineTo(135, 256);
+  ctx.fill();
+  for (let i = 0; i < 17; i++) {
+    const a = i * 2.4;
+    const r = 69 * Math.sqrt(1 - i / 17);
+    const size = 45 + random() * 82;
+    const x = 128 + r * Math.cos(a),
+      y = 109 + r * 0.9 * Math.sin(a);
+    ctx.globalAlpha = 0.88;
+    ctx.drawImage(map.image, x - size / 2, y - size / 2, size, size);
+  }
+  // Understory breaks up the line of trunks at the foot of each stand.
+  for(let j=0;j<6;j++)
+    ctx.drawImage(map.image,42+j*21,216+(j%3)*7,58,51);
+  const silhouette = new T.CanvasTexture(canvas);
+  silhouette.colorSpace = T.SRGBColorSpace;
   const woods = new T.InstancedMesh(
     new T.PlaneGeometry(1, 1),
-    new T.MeshLambertMaterial({ map, alphaTest: 0.4 }),
-    560,
+    new T.MeshLambertMaterial({
+      map: silhouette,
+      alphaTest: 0.38,
+      side: T.DoubleSide,
+    }),
+    112 * 8 + corridors.length * 2 * 36,
   );
   woods.name = "illustrative/trees/horizon";
-  for (let i = 0; i < woods.count; i++) {
-    const a = i * 2.4,
-      radius = 255 + random() * 44;
-    const height =
-      8 + 9 * random() + Math.sin(13 * a) * 2 + Math.sin(24 * a) * 1.5;
-    obj.position.set(Math.cos(a) * radius, height * 0.2, Math.sin(a) * radius);
-    obj.rotation.set(0, -a - Math.PI / 2, 0);
-    obj.scale.set(11 + random() * 15, height, 1);
+  const obj = new T.Object3D();
+  let count = 0;
+  for (let i = 0; i < 112; i++) {
+    const a = i * 2.4;
+    const radius = 225 + random() * 211;
+    const size = 6 + random() * 9;
+    const hue = 0.21 + random() * 0.09;
+    for (let j = 0; j < 8; j++) {
+      const x = radius * Math.cos(a) + (random() - 0.5) * 68;
+      const z = radius * Math.sin(a) + (random() - 0.5) * 68;
+      const h = size * (0.47 + random() * 0.69);
+      const width = h * (0.7 + random() * 0.74);
+      place(x, z, h, width, a, hue, false);
+    }
+  }
+  // Stagger low scrub and taller clumps beside the receding pavement.
+  for (const road of corridors) {
+    for (const side of [-1, 1]) {
+      for (let j = 0; j < 36; j++) {
+        const d = (0.28 + 0.71 * random()) * road.length;
+        const { x, y, radius } = road.section(d);
+        const shrub = j % 3 !== 0;
+        const h = shrub ? 2 + random() * 5 : 8 + random() * 7;
+        const width = h * (0.8 + random() * 0.85);
+        const q = side * (radius + width * 2 + 5 + random() * 58);
+        const east = (x + (road.horizontal ? 0 : q)) * 0.3048;
+        const z = -(y + (road.horizontal ? q : 0)) * 0.3048;
+        place(
+          east,
+          z,
+          h,
+          width,
+          Math.atan2(z, east),
+          0.21 + random() * 0.085,
+          shrub,
+        );
+      }
+    }
+  }
+  function place(
+    x: number,
+    z: number,
+    h: number,
+    width: number,
+    a: number,
+    hue: number,
+    shrub: boolean,
+  ) {
+    if (!clearOfRoads(x / 0.3048, -z / 0.3048, width / 0.6096 + 3)) return;
+    obj.position.set(x, h * (shrub ? 0.24 : 0.5) - 0.1, z);
+    obj.rotation.set(0, -a - Math.PI / 2 + (random() - 0.5) * 0.85, 0);
+    obj.scale.set(width, h, 1);
     obj.updateMatrix();
-    woods.setMatrixAt(i, obj.matrix);
+    woods.setMatrixAt(count, obj.matrix);
     woods.setColorAt(
-      i,
-      new T.Color().setHSL(
-        0.21 + random() * 0.105,
-        0.24,
-        0.16 + random() * 0.1,
-      ),
+      count++,
+      new T.Color().setHSL(hue, 0.24 + random() * 0.15, 0.14 + random() * 0.13),
     );
   }
-  group.add(woods);
-  return { group, woods };
+  woods.count = count;
+  return woods;
 }

@@ -1,5 +1,6 @@
 import * as T from "three";
 import { roadFt } from "./finishes";
+import survey from "../data/trees.json";
 import profile from "../data/bridge.json";
 import south from "../data/southbound.json";
 import { point, type Condition, type loadSite } from "./site";
@@ -28,9 +29,9 @@ const presets = {
   night: {
     direction: [120, 140, 62],
     color: 0xbbccff,
-    sun: 0.14,
-    fill: 0.32,
-    sky: 0x8aa6ff,
+    sun: 0.17,
+    fill: 0.39,
+    sky: 0x93b0ed,
     ground: 0xd7c9b9,
     exposure: 1,
   },
@@ -44,6 +45,7 @@ export function lighting(
   site: Site,
   draw: () => void,
 ) {
+  const haze = new T.Fog(0xc4ceda, 135, 600);
   const sun = new T.DirectionalLight();
   const fill = new T.HemisphereLight();
   const sky = new T.Mesh(
@@ -77,8 +79,8 @@ export function lighting(
       sky=mix(sky,white,.87*smoothstep(.46,.77,cloud)*smoothstep(.02,.15,d.y));
       sky+=light*(.42*pow(facing,13.)+2.*pow(facing,140.)+10.*smoothstep(.99991,.99998,facing));
       vec3 ground=mix(vec3(.26,.235,.21),vec3(.055,.07,.066),smoothstep(-.55,-.08,d.y));
-      sky=mix(ground,sky,smoothstep(-.02,.05,d.y));
-      gl_FragColor=vec4(mix(sky,sky*vec3(.012,.021,.052),night),1.);
+      sky=mix(ground,sky,smoothstep(-.08,.025,d.y));
+      gl_FragColor=vec4(mix(sky,sky*vec3(.009,.015,.038)+vec3(.009,.005,.002)*(1.-smoothstep(0.,.17,d.y)),night),1.);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
     }`,
@@ -86,17 +88,27 @@ export function lighting(
   );
   scene.add(sky, fill, sun, sun.target);
   const shine = new Set<T.MeshStandardMaterial>();
-  scene.traverse((object) => {
-    if (!(object instanceof T.Mesh)) return;
-    const mat = object.material;
-    if (mat instanceof T.MeshBasicMaterial) mat.toneMapped = false;
-    if (
-      mat instanceof T.MeshStandardMaterial &&
-      mat.metalness > 0 &&
-      mat.roughness < 0.5
-    )
-      shine.add(mat);
-  });
+  let map: T.WebGLCubeRenderTarget | undefined;
+  // The demo is built on demand, often after the reflection probe is ready.
+  function reflect(root: T.Object3D) {
+    root.traverse((object) => {
+      if (!(object instanceof T.Mesh)) return;
+      const mat = object.material;
+      if (mat instanceof T.MeshBasicMaterial) mat.toneMapped = false;
+      if (
+        mat instanceof T.MeshStandardMaterial &&
+        mat.metalness > 0 &&
+        mat.roughness < 0.5 &&
+        !shine.has(mat)
+      ) {
+        shine.add(mat);
+        mat.envMapIntensity =
+          mat === site.steel ? 0.84 : mat.envMapIntensity * 0.4;
+        if (map) mat.envMap = map.texture;
+      }
+    });
+  }
+  reflect(scene);
   // Reduce only the indirect fill below the deck. Derive distance to the
   // opening from the same site UVs on pavement and markings.
   const cover = { value: 0 };
@@ -138,14 +150,16 @@ export function lighting(
         );
     };
   }
-  let map: T.WebGLCubeRenderTarget | undefined;
   let frame = 0;
   const illuminate = streetlights(site);
+  const { paint } = site;
+  const dry = { paint: paint.roughness, steel: site.steel.roughness };
   function set(preset: Lighting) {
     const night = preset === "night";
     const p = presets[preset];
     renderer.toneMapping = night ? T.NoToneMapping : T.ACESFilmicToneMapping;
     renderer.toneMappingExposure = p.exposure;
+    haze.color.set(night ? 0x172541 : preset === "low" ? 0xe4c5ad : 0xc4ceda);
     fill.color.set(p.sky);
     fill.groundColor.set(p.ground);
     fill.intensity = p.fill;
@@ -157,6 +171,8 @@ export function lighting(
     uniforms.low.value = Number(preset === "low");
     site.aerial.material.color.setScalar(night ? 0.055 : 0.42);
     illuminate(night);
+    paint.roughness = night ? 0.42 : dry.paint;
+    site.steel.roughness = night ? 0.29 : dry.steel;
     cancelAnimationFrame(frame);
     for (const mat of shine) {
       mat.envMap = null;
@@ -175,7 +191,7 @@ export function lighting(
         generator.dispose();
         for (const mat of shine) {
           mat.envMap = map.texture;
-          mat.envMapIntensity = mat === site.steel ? 0.84 : 0.4;
+
           mat.needsUpdate = true;
         }
         draw();
@@ -226,6 +242,7 @@ export function lighting(
     shadow.radius = street ? 0.82 : 1;
   }
   function focus(x: number | undefined) {
+    scene.fog = x === undefined ? null : haze;
     cover.value =
       site.mainlanes.visible && !sky.material.uniforms.night.value ? 0.48 : 0;
     sun.target.position.set(x === undefined ? 0 : x > 0 ? 31 : -31, 0, 0);
@@ -235,6 +252,7 @@ export function lighting(
   }
   return {
     sky,
+    reflect,
     set,
     focus,
     shadows,
@@ -287,6 +305,24 @@ export function contacts(site: Awaited<ReturnType<typeof loadSite>>) {
     }
     return mesh;
   }
+  const treeShade = new T.InstancedMesh(plane, material, survey.trees.length);
+  treeShade.name = "illustrative/trees/shade";
+  treeShade.renderOrder = 1;
+  for (const [i, { x, y, r }] of survey.trees.entries()) {
+    const pos = point([x, y], 1);
+    down.ray.origin.copy(pos);
+    const surface = down.intersectObject(grass)[0];
+    const { west, south, width, height } = roadFt;
+    const inside =
+      x >= west && x <= west + width && y >= south && y <= south + height;
+    pos.y = (surface?.point.y ?? (inside ? 0 : site.aerial.position.y)) + 0.004;
+    const size = r * 0.3048 * 2.45;
+    treeShade.setMatrixAt(
+      i,
+      new T.Matrix4().makeScale(size, 1, size).setPosition(pos),
+    );
+  }
+  site.backdrop.add(treeShade);
   const foundations = [];
   for (const mode of ["existing", "proposed"] as const) {
     const bases = site.pins
@@ -323,11 +359,37 @@ export function contacts(site: Awaited<ReturnType<typeof loadSite>>) {
 export function streetlights(site: Awaited<ReturnType<typeof loadSite>>) {
   const glazing = new T.MeshBasicMaterial({ color: 0xffedbf });
   const lens = new T.SphereGeometry(0.14, 16, 8).scale(1, 0.34, 1.6);
+  // A depth-tested halo keeps the bright core visible without blurring the
+  // signal faces or needing another full-screen pass.
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 64;
+  const ctx = canvas.getContext("2d")!;
+  const falloff = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+  falloff.addColorStop(0, "#fff9");
+  falloff.addColorStop(0.21, "#fff3");
+  falloff.addColorStop(0.58, "#ffffff0a");
+  falloff.addColorStop(1, "#fff0");
+  ctx.fillStyle = falloff;
+  ctx.fillRect(0, 0, 64, 64);
+  const glow = new T.SpriteMaterial({
+    map: new T.CanvasTexture(canvas),
+    color: 0xffdaa2,
+    blending: T.AdditiveBlending,
+    depthWrite: false,
+    toneMapped: false,
+  });
   const lamps = site.pins.map(({ mode, pole }) => {
     const origin = site[mode]
       .getObjectByName(mode + "/lamp/" + pole.id)!
       .getWorldPosition(new T.Vector3());
-    const light = new T.SpotLight(0xffdeac, 48, 25, Math.PI * 0.35, 0.77, 1.35);
+    const light = new T.SpotLight(
+      0xffdfb4,
+      141,
+      32,
+      Math.PI * 0.34,
+      0.69,
+      1.72,
+    );
     light.position.copy(origin);
     light.position.y -= 0.1;
     const center = new T.Vector3();
@@ -335,12 +397,15 @@ export function streetlights(site: Awaited<ReturnType<typeof loadSite>>) {
     for (const p of peers) center.add(point(p.pole.xy, 0));
     center.divideScalar(peers.length);
     const base = point(pole.xy, 0);
-    const aim = center.sub(origin).setY(0).setLength(4.5);
+    const aim = center.sub(origin).setY(0).setLength(5.8);
     light.target.position.copy(origin).add(aim).setY(0);
     const bulb = new T.Mesh(lens, glazing);
     bulb.rotation.y = Math.atan2(origin.x - base.x, origin.z - base.z);
     bulb.position.y = 0.084;
-    light.add(bulb);
+    const halo = new T.Sprite(glow);
+    halo.scale.setScalar(2.2);
+    halo.raycast = () => {};
+    light.add(bulb, halo);
     light.visible = false;
     site.hardware[mode].add(light, light.target);
     return light;

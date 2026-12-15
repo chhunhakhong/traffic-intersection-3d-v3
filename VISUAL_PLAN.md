@@ -1,6 +1,6 @@
 # Making SH 249 at Spring Cypress Road look real
 
-**Phases 0–3 complete · Next up is Phase 4.** Continue the distant approaches from Pole A and NB stop. See the [daylight and structure review](#daylight-and-structure-review). Physical GPU timings remain open.
+**Phases 0–5 complete · Phase 6 is optional.** See the [approach and movement review](#approach-and-movement-review) for the four driver views, island walk, lighting and traffic cycle. Physical GPU timings remain open.
 
 **Desktop only for this and future sessions.** Use 1480 × 860 at device scale 1 for the reference frames. Focus visual design, performance work and screenshot review on desktop. Skip mobile tuning and manual phone or portrait review. Existing automated coverage can stay in place.
 
@@ -186,19 +186,49 @@ Idle rendering stopped. The repeat cold median was about 12% above Phase 1. The 
 
 ### 4 · Make the road continue beyond the intersection
 
-- [ ] Start with the vanishing points at Pole A and NB stop. [The six approaches](src/approaches.ts) fade into the 2022 aerial and [the distant trees](src/trees.ts) form a ring of 560 planes. Break up the skyline along road corridors and layer the verge, distant pavement and tree groups so roads recede naturally. Use gentle distance haze only beyond the review area.
-- [ ] Keep all 80 measured tree envelopes and 18 building footprints. Vary branch openings, leaf clusters, grass edges and near-tree contact shade. Add window recesses, roof shadows and muted reflections to the most visible generic buildings. Try sparse background silhouettes of utilities only where supported by the photos, clearly illustrative and outside review geometry.
-- [ ] Test street and overhead separately. Avoid sharp steps into blurry aerial pixels, trees across travel paths and sudden changes during the island walk. Keep inferred context out of Site plan, photo masks and review exports. Stop painted markings at the source limits.
+- [x] Start with the vanishing points at Pole A and NB stop. [The six approaches](src/approaches.ts) originally faded into the 2022 aerial and [the distant trees](src/trees.ts) formed a ring of 560 planes. Break up the skyline along road corridors and layer the verge, distant pavement and tree groups so roads recede naturally. Use gentle distance haze only beyond the review area.
+- [x] Keep all 80 measured tree envelopes and 18 building footprints. Vary branch openings, leaf clusters, grass edges and near-tree contact shade. Add window recesses, roof shadows and muted reflections to the most visible generic buildings. Try sparse background silhouettes of utilities only where supported by the photos, clearly illustrative and outside review geometry.
+- [x] Test street and overhead separately. Avoid sharp steps into blurry aerial pixels, trees across travel paths and sudden changes during the island walk. Keep inferred context out of Site plan, photo masks and review exports. Stop painted markings at the source limits.
 
 **Exit** when the road reads as continuous from all four driver presets and the background stays secondary to the signals. Confirm aerial registration and tree dimensions still pass.
 
 ### 5 · Night and movement
 
-- [ ] Revisit night exposure after daylight materials settle. Shape lamp falloff, keep illuminated and unlit lenses distinct, and test a narrow reflection on paint and steel. Keep lamp pools illustrative. Try restrained glow only if the light source remains readable.
-- [ ] Improve the existing three vehicle forms with curved panels, wheel wells, glass reflections and grounding. Improve the close pedestrian's proportions, foot placement and contact shadow. Inspect starts, stops and the nearest pass on the island walk and in the demo. Keep the camera stable and reduced-motion behavior intact.
-- [ ] For a presentation shot, test low sun or damp pavement separately. Limit reflections to appropriate surfaces. Try roughness variation before a second reflected camera. Reserve volumetric shafts for a shot where the bridge actually interrupts the light. Puddles would imply unverified drainage, so keep them out of normal review.
+- [x] Revisit night exposure after daylight materials settle. Shape lamp falloff, keep illuminated and unlit lenses distinct, and test a narrow reflection on paint and steel. Keep lamp pools illustrative. Try restrained glow only if the light source remains readable.
+- [x] Improve the existing three vehicle forms with curved panels, wheel wells, glass reflections and grounding. Improve the close pedestrian's proportions, foot placement and contact shadow. Inspect starts, stops and the nearest pass on the island walk and in the demo. Keep the camera stable and reduced-motion behavior intact.
+- [x] For a presentation shot, test low sun or damp pavement separately. Limit reflections to appropriate surfaces. Try roughness variation before a second reflected camera. Reserve volumetric shafts for a shot where the bridge actually interrupts the light. Puddles would imply unverified drainage, so keep them out of normal review.
 
 **Exit** when static day and night still work without the demo, the optional 52 s example restores the original signals on exit, and the route stays smooth. Keep the illustrative timing notice, traffic off by default and H/R left arrows red.
+
+### Approach and movement review
+
+The working tree started at `d71e2b1`. Open `visual-review/phase5/index.html` locally for the desktop frames, Phase 3 comparison slider and scrubbers for the 16 s island walk and 52 s demonstration. These review files stay outside Git and the viewer. The [repeat procedure](#repeat-locally) now includes SB stop. Run `node scripts/visual-review.mjs LABEL cycle` for the traffic sequence and `node scripts/visual-review.mjs LABEL presentation` for credited PNGs at matching cameras.
+
+- **Approaches.** At Pole A and WB stop, follow the verges past the last painted segments. The road now recedes between groups of trees. At NB and SB stop, the nearest crowns frame a gap along the frontage road. At EB stop, the road is visible through the span. Simply continuing the straight axes would have placed surveyed trunks on the eastern and southern extensions. The [new sections](data/approaches.json) follow the general bend seen in the aerial and narrow beyond the review area. All six strips clear the measured trunk centers. No paint, curb, signal, bridge or camera records changed.
+- **Surroundings.** The first trial in `approach-trial/` left a dark seam at the horizon and a background pole touching a signal in projection. The final street views blend the distant sky earlier, add lower plants and start the utility silhouettes farther back. Overview retains the registered aerial, all 80 measured crowns and 18 building footprints. Haze, the extra tree groups and utilities are confined to perspective views. Site plan, photo masks and GLBs omit the backdrop. The two fixed photo poses still show the known discrepancy at the southbound deck edge. The windows and vegetation are generic, and areas between buildings still show soft aerial pixels.
+- **Night.** Compare the highlight along the arm and the edge of the lamp at Pole A with the Phase 3 frame. A small halo and a warmer cone leave the emitting surface visible. White paint and steel have narrower highlights. Switching back restores daylight roughness. The separate presentation study uses Low sun on dry pavement at WB stop. No rain, standing water, light shafts or extra camera pass were needed.
+- **Movement.** The three vehicle forms share curved panels, recessed wheel wells, rolling spokes and the sky reflection used by the static hardware. The first pass exposed the background above the tires. A dark inner liner now closes those openings. The close pedestrian has separate shoe contacts, a shorter first and last step, and legs that bend to reach each landing. Both crossings keep their original endpoints. The fixed camera, reduced-motion navigation, signal schedule and red H/R arrows are unchanged. The actors are still simplified, with soft contact shading and visible resets at the limits of the example.
+
+#### Phase 4–5 desktop checks and measurements
+
+All 14 tests passed across runs. A test caught the first haze implementation leaving a fog object in Overview. The final viewer removes it outside street views. The suite checked the aerial tie points, crown dimensions, the unchanged WB stop comparison patch at 35% and 65%, and the materials of the 18 circular lens groups and crossing indication after stopping the demo. Both walkers kept a planted foot at 1,001 samples per path. The 59 demo captures include identical first and last frames. The local gallery also loaded all 33 walk samples and ten comparison pairs.
+
+The data checks, production build, PDF audit and offline export passed. The audit checked 12 arm tips and 34 head symbols. The offline viewer opened with networking disabled. Both GLBs validated with zero errors or warnings and contained no backdrop geometry. The KML in the KMZ matched the previous build byte for byte.
+
+The table compares a fresh run of the saved Phase 3 build with two runs of the updated build. All used the Intel Core i7-9700K, Chromium 160.0.8195.19 and ANGLE Vulkan SwiftShader at 1480 × 860 and scale 1. Local reports are in `visual-review/phase3-control/`, `phase5/` and `phase5-repeat/`.
+
+| Measurement | Phase 3 control | Phases 4–5 | Phases 4–5 repeat |
+| --- | ---: | ---: | ---: |
+| Cold controls, median of three | 5.104 s | 6.369 s | 5.349 s |
+| Initial transfer | 642,100 B | 648,417 B | 648,417 B |
+| Optional images | 2,909,569 B | 2,909,569 B | 2,909,569 B |
+| Standalone HTML | 5,556,953 B | 5,577,353 B | 5,577,353 B |
+| Estimated material textures | 51.77 MiB | 52.13 MiB | 52.13 MiB |
+| WB stop pan, median / p95 | 532 / 670 ms | 577 / 638 ms | 584 / 756 ms |
+| WB stop Compare, median / p95 | 649 / 710 ms | 717 / 1,010 ms | 681 / 904 ms |
+| WB stop demo, median / p95 | 548 / 623 ms | 636 / 755 ms | 611 / 813 ms |
+
+Idle rendering stopped. The initial cold median increased by about 25% over the control. The repeat reduced that gap to 5%, with median motion intervals 5–12% longer than the control. Compare and demo p95 intervals remained higher in both runs. Each ten-second run provided only 14–19 frames, so p95 represents the slowest frame. Physical GPU testing remains open, particularly for divider drags and playback.
 
 ### 6 · Optional high-detail rendering and baked light
 
@@ -226,7 +256,7 @@ No custom path tracer is planned. Reconsider one only if a repeatable offline ba
 
 ## Next session
 
-> Continue on desktop only. Start Phase 4 at the vanishing points in Pole A and NB stop. Compare the approach edges and tree line with the Phase 3 frames. Preserve the measured crowns, building footprints and registered aerial. Keep field calibration and hardware timings open.
+> Continue on desktop only. If a higher-detail presentation is needed, begin Phase 6 with one matched Proposed Channel still. Compare it with the Phase 5 browser frame before deciding on baked light. Keep field calibration and physical desktop GPU measurements open.
 
 At the end of each session, mark only accepted items, update the next action above and leave a short entry below. Include the revision, views compared, evidence location, results, rejected alternatives and remaining uncertainty.
 
@@ -237,3 +267,4 @@ At the end of each session, mark only accepted items, update the next action abo
 | Phases 0–1 on `742a8c5` | Saved reset views, photo pairs, motion samples and software timings in `visual-review/`. Selected the procedural normal tile over the original and sampled road. Checked Channel, WB stop, both walks, Pole A and the bridge. | Phase 2 daylight. Revisit bridge framing and obtain a physical GPU run. |
 | Phases 2–3 on `ca2d937` | Compared both junctions, the island walk, H/R, night and matched photo poses. Kept the interactive daylight and bridge shading. See `visual-review/phase3/`. | Phase 4 approaches. The southbound photo discrepancy and physical GPU timings remain open. |
 | Desktop review on `ca2d937` | Verified the 12 credited screenshots, nine comparison pairs and cached low-sun shadows. Repeated the desktop timings. | Keep future visual work desktop-only, beginning with Phase 4. |
+| Phases 4–5 on `d71e2b1` | Reviewed four approaches, Overview, photo pairs, night, Low sun and both motion sequences in `visual-review/phase5/`. Replaced straight extensions that crossed measured trunks. Kept dry lighting and the original 52 s schedule. | Optional Phase 6 Channel still. Check Compare and demo timing on a physical GPU. The southbound photo discrepancy remains open. |

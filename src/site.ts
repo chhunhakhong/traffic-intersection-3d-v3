@@ -45,6 +45,7 @@ export async function loadSite() {
   scenery.backdrop.add(approaches(scenery.aerial, materials));
   return {
     steel: materials.steel,
+    paint: materials.white,
     base,
     existing,
     proposed,

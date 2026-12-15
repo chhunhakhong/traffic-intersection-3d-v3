@@ -116,6 +116,26 @@ for n, i in enumerate(valid):
         center = [(x+y)/2 for x,y in zip(vs[j][:2],vs[3-j][:2])]
         assert math.dist(center, [c*.3048 for c in xy]) < .0002, i
 
+# The unmarked backdrop may narrow or turn beyond the sheet edges. Check
+# the entire paved strip against the recorded trunk centers in plan feet.
+trees = read('trees.json')['trees']
+roads = read('approaches.json')['roads']
+assert len({road['id'] for road in roads}) == len(roads) == 6
+for road in roads:
+    axis = 'xy'.index(road['axis'])
+    sections = road['sectionsFt']
+    start = sections[0][axis]
+    assert start in ((-400, 560) if axis == 0 else (-240, 227))
+    for a, b in zip(sections, sections[1:]):
+        assert (b[axis]-a[axis])*start > 0 and min(a[2],b[2]) > 0
+        for tree in trees:
+            xy = tree['x'], tree['y']
+            t = (xy[axis]-a[axis])/(b[axis]-a[axis])
+            if 0 <= t <= 1:
+                x, y, span = (u+t*(v-u) for u,v in zip(a,b))
+                assert abs(xy[1-axis]-(x,y)[1-axis]) > span/2, (road['id'],tree)
+print('Six unmarked approaches clear all surveyed trunks')
+
 bridge = read('bridge.json')
 assert abs(math.hypot(*bridge['axis'])-1) < .0001
 assert sum(len(b['columns']) for b in bridge['bentsFt'].values()) == 37

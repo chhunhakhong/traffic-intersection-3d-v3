@@ -1,3 +1,4 @@
+import { utilities } from "./corridors";
 import blocks from "../data/buildings.json";
 import * as T from "three";
 import { vegetation } from "./trees";
@@ -29,15 +30,24 @@ export async function context() {
   group.add(plane);
 
   const { group: trees, woods } = vegetation();
-  group.add(trees, buildings());
-  return { backdrop: group, aerial: plane, woods };
+  const street = new T.Group();
+  street.add(woods, utilities());
+  group.add(trees, buildings(), street);
+  return { backdrop: group, aerial: plane, street };
 }
 
-// Batch all shells, trim and windows into a single context mesh in plan feet.
+// Batch all shells, trim and windows into two material batches in plan feet.
 function buildings() {
   const random = randomSequence(413);
   const parts: T.BufferGeometry[] = [];
-  function add(geo: T.BufferGeometry, color: T.Color, top = 1, bottom = 1) {
+  const windows: T.BufferGeometry[] = [];
+  function add(
+    geo: T.BufferGeometry,
+    color: T.Color,
+    top = 1,
+    bottom = 1,
+    batch = parts,
+  ) {
     const surface = geo.index ? geo.toNonIndexed() : geo;
     const pos = surface.getAttribute("position");
     surface.computeBoundingBox();
@@ -49,7 +59,7 @@ function buildings() {
       colors.push(color.r * shade, color.g * shade, color.b * shade);
     }
     surface.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
-    parts.push(surface);
+    batch.push(surface);
   }
   const trim = new T.Color("#6a645e");
   for (const block of blocks.buildings) {
@@ -103,6 +113,8 @@ function buildings() {
         1.26,
         0.52,
       );
+      // Recess the panes between projecting jambs and a continuous lintel.
+      add(panel(length / 2, h - 1.02, length, 0.52, 0.26), stone, 0.26, 0.81);
       if (length < 14) continue;
       const bays = Math.floor((length - 5) / 7);
       const step = (length - 5) / bays;
@@ -112,10 +124,25 @@ function buildings() {
         if ((j + 1) % 5 === 0) continue;
         add(
           panel(center, 2 + band / 2, step - 0.35, band, 0.32),
-          glass,
-          1.28,
-          0.32,
+          glass.clone().multiplyScalar(0.74 + random() * 0.42),
+          1.32,
+          0.28,
+          windows,
         );
+        for (const side of [-1, 1])
+          add(
+            panel(
+              center + side * (step / 2 - 0.12),
+              2 + band / 2,
+              0.24,
+              band,
+              1.05,
+            ),
+            stone,
+            0.74,
+            0.42,
+          );
+        add(panel(center, 1.87, step, 0.26, 0.89), trim, 1, 0.42);
         add(panel(center, 2 + band * 0.74, step - 0.35, 0.19, 0.38), trim);
         add(panel(center, 2.25 + band, step, 0.5, 1.25), stone, 1, 0.35);
       }
@@ -126,6 +153,16 @@ function buildings() {
     new T.MeshLambertMaterial({ vertexColors: true }),
   );
   mesh.name = "shared/buildings/shells";
+  const glazing = new T.Mesh(
+    mergeGeometries(windows),
+    new T.MeshStandardMaterial({
+      vertexColors: true,
+      roughness: 0.29,
+      metalness: 0.26,
+    }),
+  );
+  glazing.name = "shared/buildings/glass";
+  mesh.add(glazing);
   mesh.scale.setScalar(0.3048);
   return mesh;
 }

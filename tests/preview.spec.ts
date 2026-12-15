@@ -307,6 +307,7 @@ test("inspect both layouts and reset views", async ({ page }, info) => {
     });
     const street = ["WB stop", "SB stop", "Crosswalk"].includes(name);
     expect(visible.includes("illustrative/trees/horizon")).toBe(street);
+    expect(visible.includes("illustrative/utilities")).toBe(street);
     expect(visible.includes("illustrative/approaches")).toBe(
       street || name === "Overview",
     );
@@ -671,13 +672,49 @@ test("sheet, measurements, equipment, visibility and demo isolation", async ({
   await page.screenshot({ path: info.outputPath("night-driver.png") });
   await tools.click();
   await button("Night").click();
+  const faces = () =>
+    page.evaluate(() => {
+      const faces: string[] = [];
+      window.frame.scene.traverse((obj) => {
+        if (
+          obj.name.startsWith("proposed/lenses/") ||
+          obj.name === "proposed/pedestrian/demo-crossings"
+        )
+          faces.push(
+            (
+              obj as Mesh<
+                import("three").BufferGeometry,
+                import("three").Material
+              >
+            ).material.uuid,
+          );
+      });
+      return faces;
+    });
+  const before = await faces();
+  expect(before).toHaveLength(19);
+  await page.evaluate(() => {
+    performance.now = () => 0;
+  });
   await button("Traffic demo").click();
   const running = () =>
     page.evaluate(
       () => window.frame.scene.getObjectByName("illustrative/traffic")!.visible,
     );
   expect(await running()).toBe(true);
+  const playing = await faces();
+  expect(playing).not.toEqual(before);
+  const step = async (seconds: number) => {
+    await page.evaluate(async (seconds) => {
+      performance.now = () => seconds * 1000;
+      await new Promise(requestAnimationFrame);
+    }, seconds);
+    return faces();
+  };
+  expect((await step(41)).filter((id, i) => id !== before[i])).toHaveLength(1);
+  expect(await step(52)).toEqual(playing);
   await button("Stop demo").click();
+  expect(await faces()).toEqual(before);
   expect(await running()).toBe(false);
   await button("existing").click();
   expect(await running()).toBe(false);

@@ -1,22 +1,12 @@
 import * as T from "three";
-import { roadFt, type Finishes } from "./finishes";
+import { corridors } from "./corridors";
+import { randomSequence, roadFt, type Finishes } from "./finishes";
 import { bridgeSection, bridgeLimits, deckHalfFt } from "./bridge";
 
 const ft = 0.3048;
 const { west, south, width, height } = roadFt;
 const east = west + width,
   north = south + height;
-// Illustrative unmarked pavement at the six openings. Coordinates, width
-// and length are plan feet. Direction is the change per foot along X or Y.
-const roads = [
-  { x: west, y: -25, dx: -1, dy: -0.055, span: 94 },
-  { x: east, y: 45, dx: 1, dy: 0.055, span: 80 },
-  { x: -311, y: north, dx: -0.58, dy: 1, span: 78 },
-  { x: 91, y: north, dx: -0.58, dy: 1, span: 42 },
-  { x: -10, y: south, dx: 0.58, dy: -1, span: 124 },
-  { x: 325, y: south, dx: 0.58, dy: -1, span: 86 },
-];
-
 // Indexed strips with per-vertex opacity for the transition to the aerial.
 function strips() {
   const vertices: number[] = [],
@@ -69,22 +59,70 @@ export function approaches(
     banks = strips();
   const cos = Math.cos(0.058),
     sin = Math.sin(0.058);
-  for (const { x, y, dx, dy, span } of roads) {
-    const horizontal = Math.abs(dx) === 1;
-    const r = span / 2;
-    pavement.strip([0, 65, 145, 270], [-r, -r + 6, r - 6, r], (d, q) => {
-      const a = (x + dx * d + (horizontal ? 0 : q)) * ft,
-        b = (y + dy * d + (horizontal ? q : 0)) * ft;
+  const random = randomSequence(201);
+  const verge = strips();
+  for (const { section, stations, horizontal, length } of corridors) {
+    const rows = [0];
+    for (const end of stations.slice(1)) {
+      const start = rows.at(-1)!;
+      const count = Math.ceil((end - start) / 12);
+      for (let i = 1; i <= count; i++)
+        rows.push(start + ((end - start) * i) / count);
+    }
+    const sample = (
+      d: number,
+      side: number,
+      offset: number,
+      rise: number,
+      alpha: number,
+      tone: number,
+    ) => {
+      const { x, y, radius } = section(d);
+      const q = side * (radius + offset);
+      const a = (x + (horizontal ? 0 : q)) * ft;
+      const b = (y + (horizontal ? q : 0)) * ft;
+      const fade = 1 - T.MathUtils.smoothstep(d, length * 0.58, length);
       return [
         a,
         b,
-        0,
-        (1 - T.MathUtils.smoothstep(d, 45, 270)) * (Math.abs(q) === r ? 0 : 1),
+        rise * ft,
+        alpha * fade,
         cos * a - sin * b,
         sin * a + cos * b,
-        0.71,
+        tone,
       ];
+    };
+    pavement.strip(rows, [-1, -0.93, 0, 0.93, 1], (d, t) => {
+      const { radius } = section(d);
+      return sample(
+        d,
+        Math.sign(t),
+        (Math.abs(t) - 1) * radius,
+        0,
+        1,
+        Math.abs(t) === 1 ? 0.51 : 0.78,
+      );
     });
+    for (const side of [-1, 1]) {
+      // A shaded shoulder and an uneven strip of grass soften the transition
+      // to the aerial. No markings or raised edges extend into the study.
+      verge.strip(rows, [0, 0.7, 3, 10, 22, 37], (d, q) => {
+        const outer = q > 3;
+        const width = q * (outer ? 0.89 + random() * 0.21 : 1);
+        const rise =
+          Math.min(1, q) * (0.35 + random() * 0.24) * Math.min(1, d / 12);
+        const alpha =
+          (1 - T.MathUtils.smoothstep(q, 5, 37)) * Math.min(1, d / 12);
+        return sample(
+          d,
+          side,
+          width,
+          rise,
+          alpha,
+          q === 0 ? 0.27 : 0.73 + random() * 0.36,
+        );
+      });
+    }
   }
   for (const limit of bridgeLimits) {
     const rows = Array.from({ length: 25 }, (_, i) => i * 12);
@@ -138,6 +176,7 @@ export function approaches(
     materials.road.map!,
     new T.Color("#a6a8ab"),
   );
+  add("verges", verge.geometry(), materials.grass.map!, new T.Color("#82965c"));
   add("banks", banks.geometry(), materials.grass.map!, new T.Color("#819957"));
 
   // Trace the registered aerial back over just the outside margins, fading
@@ -161,7 +200,9 @@ export function approaches(
         : side > 0
           ? east
           : west;
-      const openings = roads.filter((r) => (horizontal ? r.y : r.x) === start);
+      const openings = corridors.filter(
+        (r) => (horizontal ? r.y : r.x) === start,
+      );
       edges.strip(
         [0, 8, 22, 45, 65],
         steps(horizontal ? width : height),
@@ -172,7 +213,7 @@ export function approaches(
             1 - T.MathUtils.smoothstep(d, horizontal && side > 0 ? 23 : 9, 65);
           for (const r of openings) {
             const gap =
-              Math.abs(horizontal ? x - r.x + r.dx * d : y - r.y + r.dy * d) -
+              Math.abs(horizontal ? x - r.section(-d).x : y - r.section(-d).y) -
               r.span / 2;
             opacity *= T.MathUtils.smoothstep(gap, -3, 10);
           }

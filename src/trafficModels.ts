@@ -1,3 +1,5 @@
+import { bodyShell } from "./coachwork";
+import { pedestrian } from "./pedestrian";
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
@@ -41,17 +43,23 @@ export function trafficModels() {
     mesh.position.set(0, 0.018, z);
     mesh.scale.set(w, 1, l);
     parent.add(mesh);
+    return mesh;
   }
 
   const glass = new T.MeshStandardMaterial({
-    color: 0x294255,
+    color: 0x263949,
+    envMapIntensity: 2.4,
     metalness: 0.32,
     roughness: 0.2,
   });
-  const rubber = new T.MeshStandardMaterial({ color: 0x1b2027 });
+  const rubber = new T.MeshStandardMaterial({
+    color: 0x1b2027,
+    side: T.DoubleSide,
+  });
   const alloy = new T.MeshStandardMaterial({
     color: 0xb1bac2,
-    metalness: 0.35,
+    metalness: 0.48,
+    roughness: 0.32,
   });
   const headlight = new T.MeshBasicMaterial({ color: 0xfff7df });
   const tail = new T.MeshBasicMaterial({ color: 0x9b1a13 });
@@ -70,8 +78,9 @@ export function trafficModels() {
     const cabCenter = truck ? -0.31 : sedan ? 0.14 : 0.45;
     const metal = new T.MeshStandardMaterial({
       color,
-      metalness: 0.21,
-      roughness: 0.34,
+      metalness: 0.3,
+      roughness: 0.28,
+      envMapIntensity: 1.85,
     });
     const batches = new Map<T.Material, T.BufferGeometry[]>();
     function add(
@@ -98,7 +107,22 @@ export function trafficModels() {
     ) {
       add(material, new RoundedBoxGeometry(w, h, l, 1, r), x, y, z);
     }
-    part(metal, width, belt - 0.28, length, 0, (belt + 0.28) / 2, 0, 0.14);
+    const r = sedan ? 0.317 : 0.372;
+    const shell = bodyShell(width, length, belt, r);
+    for (const panel of shell.panels) add(metal, panel, 0, 0, 0);
+    add(rubber, shell.wells, 0, 0, 0);
+    // Close the inboard faces of the wells above and behind the tires.
+    part(
+      rubber,
+      width - 0.49,
+      belt - 0.455,
+      length - 0.42,
+      0,
+      (belt + 0.085) / 2,
+      0,
+    );
+    part(metal, width - 0.24, 0.16, 0.21, 0, 0.32, -length / 2 + 0.09);
+    part(metal, width - 0.24, 0.16, 0.21, 0, 0.32, length / 2 - 0.09);
     const cab = new RoundedBoxGeometry(
       width - 0.15,
       top - belt + 0.11,
@@ -112,6 +136,14 @@ export function trafficModels() {
       const z = positions.getZ(i);
       positions.setX(i, positions.getX(i) * (1 - 0.12 * u));
       positions.setZ(i, z + u * (z < 0 ? 0.5 : sedan ? -0.47 : -0.12));
+    }
+    // Smooth the curved glazing after tapering it. A shallow lateral
+    // bow catches a different band of sky along the side windows.
+    for (let i = 0; i < positions.count; i++) {
+      positions.setX(
+        i,
+        positions.getX(i) * (1 - 0.045 * (positions.getZ(i) / cabLength) ** 2),
+      );
     }
     cab.computeVertexNormals();
     add(glass, cab, 0, (top + belt) / 2 - 0.065, cabCenter);
@@ -129,17 +161,44 @@ export function trafficModels() {
       part(rubber, width - 0.2, 0.06, 1.6, 0, belt, 1.76);
       part(metal, width, 0.19, 0.13, 0, belt, 2.63);
     }
-    part(rubber, 0.81, 0.24, 0.06, 0, belt - 0.27, -length / 2);
+    part(rubber, 0.91, truck ? 0.39 : 0.23, 0.06, 0, belt - 0.31, -length / 2);
+    part(rubber, 0.98, 0.1, 0.04, 0, 0.41, -length / 2);
+    part(alloy, 0.34, 0.155, 0.036, 0, 0.53, length / 2 + 0.02);
     part(alloy, 0.75, 0.036, 0.07, 0, belt - 0.24, -length / 2);
     for (const side of [-1, 1]) {
       const edge = (side * width) / 2;
+      // Raked windscreen and rear posts follow the tapered glass.
+      for (const end of [-1, 0, 1]) {
+        const dz = end < 0 ? 0.49 : end === 0 ? 0 : sedan ? -0.45 : -0.12;
+        const from = new T.Vector3(
+          edge - side * 0.077,
+          belt - 0.028,
+          cabCenter + end * (cabLength / 2 - 0.086),
+        );
+        const to = new T.Vector3(edge * 0.81, top - 0.05, from.z + dz);
+        const center = from.clone().lerp(to, 0.5);
+        const post = new RoundedBoxGeometry(
+          0.081,
+          from.distanceTo(to) + 0.065,
+          end === 1 ? 0.165 : 0.089,
+          1,
+          0.025,
+        );
+        post.applyQuaternion(
+          new T.Quaternion().setFromUnitVectors(
+            T.Object3D.DEFAULT_UP,
+            to.sub(from).normalize(),
+          ),
+        );
+        add(end === 0 ? rubber : metal, post, center.x, center.y, center.z);
+      }
       part(
-        metal,
-        0.1,
-        top - belt,
-        0.1,
-        edge * 0.865,
-        (top + belt) / 2,
+        rubber,
+        0.038,
+        0.032,
+        cabLength - 0.06,
+        edge - side * 0.075,
+        belt + 0.009,
         cabCenter,
       );
       part(
@@ -151,7 +210,7 @@ export function trafficModels() {
         belt + 0.08,
         cabCenter - cabLength * 0.34,
       );
-      part(rubber, 0.026, 0.053, length * 0.56, edge, 0.395, 0);
+      part(rubber, 0.026, 0.053, length * 0.56, edge, 0.307, 0);
       for (const offset of [-0.05, 0.73]) {
         if (!truck || offset < 0)
           part(
@@ -165,35 +224,53 @@ export function trafficModels() {
           );
       }
       if (truck) part(metal, 0.13, 0.2, 1.78, edge * 0.92, belt, 1.75);
-      part(headlight, 0.39, 0.13, 0.085, edge * 0.71, belt - 0.2, -length / 2);
-      part(tail, 0.34, 0.16, 0.085, edge * 0.74, belt - 0.2, length / 2);
+      part(
+        headlight,
+        0.33,
+        0.107,
+        0.085,
+        edge * 0.682,
+        belt - 0.237,
+        -length / 2,
+      );
+      part(tail, 0.34, 0.14, 0.085, edge * 0.682, belt - 0.2, length / 2);
       for (const end of [-1, 1]) {
-        const r = sedan ? 0.317 : 0.372;
         const z = length * 0.315 * end;
-        for (let i = 0; i < 6; i++) {
-          const a = (i * Math.PI) / 3;
-          add(
-            rubber,
-            new T.CylinderGeometry(0.034, 0.034, 0.009, 8).rotateZ(Math.PI / 2),
-            edge * 0.92 + side * 0.123,
-            r + 0.128 * Math.cos(a),
-            z + 0.128 * Math.sin(a),
-          );
-        }
+        const axle = edge - side * 0.11;
+        const tire = new T.LatheGeometry(
+          [
+            new T.Vector2(r * 0.52, -0.109),
+            new T.Vector2(r * 0.88, -0.11),
+            new T.Vector2(r, -0.08),
+            new T.Vector2(r, 0.08),
+            new T.Vector2(r * 0.88, 0.11),
+            new T.Vector2(r * 0.52, 0.109),
+          ],
+          32,
+        ).rotateZ(Math.PI / 2);
+        add(rubber, tire, axle, r, z);
         add(
           rubber,
-          new T.CylinderGeometry(r, r, 0.235, 20).rotateZ(Math.PI / 2),
-          edge * 0.919,
+          new T.CylinderGeometry(0.206, 0.206, 0.208, 24).rotateZ(Math.PI / 2),
+          axle,
           r,
           z,
         );
         add(
           alloy,
-          new T.CylinderGeometry(0.195, 0.195, 0.242, 14).rotateZ(Math.PI / 2),
-          edge * 0.92,
+          new T.TorusGeometry(r * 0.58, 0.018, 6, 24).rotateY(Math.PI / 2),
+          edge,
           r,
           z,
         );
+        add(
+          alloy,
+          new T.CylinderGeometry(0.065, 0.065, 0.25, 12).rotateZ(Math.PI / 2),
+          axle,
+          r,
+          z,
+        );
+        patch(model, 0.54, 0.72, z).position.x = axle;
       }
     }
     for (const [material, parts] of batches) {
@@ -203,7 +280,25 @@ export function trafficModels() {
       model.add(mesh);
       for (const part of parts) part.dispose();
     }
-    patch(model, width * 1.92, length * 1.55);
+    // Both wheels on an axle share one rotating spoke mesh.
+    const spokes = [];
+    for (const side of [-1, 1])
+      for (let i = 0; i < 4; i++) {
+        spokes.push(
+          new T.BoxGeometry(0.021, 0.044, r * 1.16)
+            .rotateX((i * Math.PI) / 4)
+            .translate((side * width) / 2, 0, 0),
+        );
+      }
+    const hub = new T.Mesh(mergeGeometries(spokes), alloy);
+    hub.name = "illustrative/wheel/front";
+    hub.position.set(0, r, -length * 0.315);
+    const back = hub.clone();
+    back.name = "illustrative/wheel/rear";
+    back.position.z *= -1;
+    model.add(hub, back);
+    patch(model, width * 1.7, length * 1.46);
+    patch(model, width * 1.12, length * 1.12);
     patch(model, 4.6, 9, -length / 2 - 3.3, beam);
     return model;
   }
@@ -217,97 +312,20 @@ export function trafficModels() {
     const model = fleet[index % fleet.length].clone();
     body.add(model);
     const rear = model.getObjectByName("illustrative/taillights") as T.Mesh;
+    const front = model.getObjectByName("illustrative/wheel/front")!;
+    const back = model.getObjectByName("illustrative/wheel/rear")!;
     return {
       body,
-      braking(on: boolean) {
+      roll(distanceM: number, on: boolean) {
+        front.rotation.x = back.rotation.x = -distanceM / front.position.y;
         rear.material = on ? brake : tail;
       },
     };
   }
 
-  function walker(index: number) {
-    const body = new T.Group();
-    patch(body, 0.95, 0.7);
-    const figure = new T.Group();
-    body.add(figure);
-    const skin = new T.MeshStandardMaterial({
-      color: index ? 0x985d39 : 0xc38761,
-    });
-    const coat = new T.MeshStandardMaterial({
-      color: index ? 0x359797 : 0xee962f,
-    });
-    const pants = new T.MeshStandardMaterial({ color: 0x273548 });
-    function segment(
-      parent: T.Object3D,
-      material: T.Material,
-      radius: number,
-      length: number,
-      x: number,
-      y: number,
-    ) {
-      const part = new T.Mesh(
-        new T.CapsuleGeometry(radius, length - 2 * radius, 4, 10).translate(
-          0,
-          -length / 2,
-          0,
-        ),
-        material,
-      );
-      part.position.set(x, y, 0);
-      parent.add(part);
-      return part;
-    }
-    segment(figure, skin, 0.117, 0.292, 0, 1.746);
-    const hair = segment(figure, rubber, 0.122, 0.254, 0, 1.768);
-    hair.position.z = -0.023;
-    hair.scale.y = 0.87;
-    const pack = new T.Mesh(
-      new RoundedBoxGeometry(0.294, 0.414, 0.152, 2, 0.065),
-      pants,
-    );
-    pack.position.set(0, 1.197, -0.148);
-    figure.add(pack);
-    const pocket = new T.Mesh(
-      new RoundedBoxGeometry(0.224, 0.149, 0.05, 1, 0.019),
-      rubber,
-    );
-    pocket.position.set(0, -0.089, -0.081);
-    pack.add(pocket);
-    segment(figure, coat, 0.197, 0.65, 0, 1.5).scale.z = 0.72;
-    const sides = [-1, 1].map((side) => {
-      const thigh = segment(figure, pants, 0.091, 0.497, side * 0.096, 0.899);
-      const shin = segment(thigh, pants, 0.073, 0.456, 0, -0.411);
-      const shoe = new T.Mesh(
-        new RoundedBoxGeometry(0.143, 0.113, 0.267, 1, 0.04),
-        rubber,
-      );
-      shoe.position.set(0, -0.407, 0.047);
-      shin.add(shoe);
-      const arm = segment(figure, coat, 0.069, 0.381, side * 0.204, 1.403);
-      const forearm = segment(arm, skin, 0.055, 0.329, 0, -0.32);
-      return (phase: number, weight: number) => {
-        const swing = Math.sin(phase) * side;
-        const bend = Math.max(0, Math.cos(phase) * side);
-        thigh.rotation.x = -weight * (0.38 * swing + 0.28 * bend);
-        shin.rotation.x = weight * (0.08 + 0.76 * bend);
-        shoe.rotation.x = -thigh.rotation.x - shin.rotation.x * 0.72;
-        arm.rotation.x = weight * 0.37 * swing;
-        forearm.rotation.x = -0.17 - weight * 0.29;
-      };
-    });
-    return {
-      body,
-      stride(distance: number, weight: number) {
-        const phase = (2 * Math.PI * distance) / 1.22;
-        figure.position.y = weight * (0.019 * Math.cos(2 * phase) - 0.012);
-        figure.rotation.y = 0.059 * weight * Math.sin(phase);
-        sides.forEach((move) => move(phase, weight));
-      },
-    };
-  }
   return {
     vehicle,
-    walker,
+    walker: (index: number) => pedestrian(index, shade),
     night(on: boolean) {
       beam.opacity = on ? 0.16 : 0;
     },

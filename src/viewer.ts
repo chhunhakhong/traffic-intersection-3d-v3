@@ -124,6 +124,7 @@ export function createViewer(
     cancelAnimationFrame(animation);
     if (!simulation) {
       simulation = demonstration(site.proposed);
+      lights.reflect(simulation.group);
       scene.add(simulation.group);
       simulation.night(!!sky.material.uniforms.night.value);
     }
@@ -330,7 +331,7 @@ export function createViewer(
     controls.object = camera;
     controls.maxPolarAngle = detail ? Math.PI * 0.68 : Math.PI / 2 - 0.008;
     sky.visible = horizon.visible = detail;
-    site.woods.visible = detail;
+    site.street.visible = detail;
     site.backdrop.visible = detail || view === "Overview";
     if (site.mainlanes.visible !== (view !== "Plan")) {
       shading.feet.visible = site.mainlanes.visible = view !== "Plan";
@@ -584,7 +585,11 @@ export function createViewer(
     bridgeDepth.removeFromParent();
     depthOnly.dispose();
     scene.traverse((obj) => {
-      if (obj instanceof T.Mesh || obj instanceof T.Line) {
+      if (
+        obj instanceof T.Mesh ||
+        obj instanceof T.Line ||
+        obj instanceof T.Sprite
+      ) {
         obj.geometry.dispose();
         obj.material.map?.dispose();
         obj.material.roughnessMap?.dispose();

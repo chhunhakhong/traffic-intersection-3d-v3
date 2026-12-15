@@ -9,10 +9,19 @@ const [, , label, task = "all"] = process.argv;
 if (
   !label ||
   !/^[a-z0-9_-]+$/i.test(label) ||
-  !["bench", "frames", "motion", "trial", "details", "all"].includes(task)
+  ![
+    "bench",
+    "frames",
+    "motion",
+    "trial",
+    "details",
+    "presentation",
+    "cycle",
+    "all",
+  ].includes(task)
 )
   throw new Error(
-    "Usage: node scripts/visual-review.mjs LABEL [bench|frames|motion|trial|details]",
+    "Usage: node scripts/visual-review.mjs LABEL [bench|frames|motion|trial|details|presentation|cycle]",
   );
 const dir = "visual-review/" + label;
 await mkdir(dir, { recursive: true });
@@ -189,6 +198,7 @@ async function frames(page) {
     ["crosswalk", "Pedestrian"],
     ["eb", "Eastbound stop", true],
     ["nb", "Northbound stop", true],
+    ["sb", "Southbound stop", true],
     ["nb-walk", "East crossing", true],
     ["overview", "Overview"],
     ["pole", "Pole A"],
@@ -274,6 +284,45 @@ async function motion(page) {
   }
 }
 
+// Step the same clock used by the live demo. Capture every second of the
+// loop and extra frames near the eye, independent of playback frame rate.
+async function cycle(page) {
+  await mkdir(dir + "/cycle", { recursive: true });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await click(page, "Pedestrian");
+  await page.evaluate(() => {
+    performance.now = () => 0;
+  });
+  await tool(page, "Traffic demo");
+  const times = Array.from({ length: 53 }, (_, i) => i);
+  times.splice(35, 0, 34.25, 34.5, 34.75);
+  times.splice(39, 0, 35.25, 35.5, 35.75);
+  // Capture in the same frame as the tick, before the WebGL drawing
+  // buffer is discarded. Queue writes outside the animation callback.
+  await page.exposeFunction("saveFrame", (time, src) =>
+    writeFile(
+      dir + "/cycle/" + time + ".jpg",
+      Buffer.from(src.split(",")[1], "base64"),
+    ),
+  );
+  await page.evaluate(async (times) => {
+    const captures = [];
+    for (const t of times) {
+      performance.now = () => t * 1000;
+      await new Promise(requestAnimationFrame);
+      captures.push(
+        window.saveFrame(
+          t,
+          window.frame.renderer.domElement.toDataURL("image/jpeg", 0.95),
+        ),
+      );
+    }
+    await Promise.all(captures);
+  }, times);
+  await click(page, "Stop demo");
+  await capture(page, "restored");
+}
+
 // Capture credited PNGs through the viewer. Extra inspection poses use
 // metres in the same eye, target, zoom order as a shared camera URL.
 async function details(page) {
@@ -306,6 +355,39 @@ async function details(page) {
         ),
     );
   };
+  if (task === "presentation") {
+    await click(page, "Pole A");
+    await save("pole");
+    await light("Night");
+    await save("night");
+    await click(page, "existing");
+    await save("night-existing");
+    await click(page, "proposed");
+    await click(page, "Driver");
+    await save("wb-night");
+    await light("Low sun");
+    await save("wb-low");
+    await light("Low sun");
+    await click(page, "Pedestrian");
+    await page.evaluate(() => {
+      performance.now = () => 0;
+    });
+    await tool(page, "Traffic demo");
+    for (const [t, frame] of [
+      [3, "queue"],
+      [36, "pass"],
+      [41, "crossing"],
+    ]) {
+      await page.evaluate(async (t) => {
+        performance.now = () => t * 1000;
+        await new Promise(requestAnimationFrame);
+      }, t);
+      await save(frame);
+    }
+    await light("Night");
+    await save("crossing-night");
+    return;
+  }
   await save("channel");
   await light("Low sun");
   await save("channel-low");
@@ -353,10 +435,11 @@ try {
         renderer.render(scene, camera);
       }, src);
     }
-    if (task === "details") await details(page);
+    if (task === "cycle") await cycle(page);
+    else if (task === "details" || task === "presentation") await details(page);
     else if (task !== "motion") await frames(page);
     if (task === "all") await click(page, "proposed");
-    if (task !== "frames" && task !== "details") await motion(page);
+    if (["all", "trial", "motion"].includes(task)) await motion(page);
     await page.close();
   }
   if (errors.length) throw Error(errors.join("\n"));

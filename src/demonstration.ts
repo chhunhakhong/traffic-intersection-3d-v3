@@ -1,4 +1,5 @@
 import * as T from "three";
+import { crossingOffset } from "./pedestrian";
 import { trafficModels } from "./trafficModels";
 import routes from "../data/demo.json";
 import { point } from "./site";
@@ -14,7 +15,12 @@ export function demonstration(proposed: T.Group) {
   const group = new T.Group();
   group.name = "illustrative/traffic";
   group.visible = false;
-  const off = new T.MeshStandardMaterial({ color: 0x23292a });
+  // Reuse the actual curved dark lens when a circular indication goes out.
+  const off = (
+    proposed.getObjectByName(
+      "proposed/lenses/" + routes.roads[0].poles[0] + "/1",
+    ) as T.Mesh
+  ).material;
   const lit = [
     null,
     new T.MeshBasicMaterial({ toneMapped: false, color: 0xffbf0a }),
@@ -42,7 +48,7 @@ export function demonstration(proposed: T.Group) {
               dir,
               (x * 0.3048 - start.x) / dir.x - (4 + i * 6.2),
             );
-          const { body: vehicle, braking } = models.vehicle(road + j + i);
+          const { body: vehicle, roll } = models.vehicle(road + j + i);
           vehicle.name = "illustrative/car/" + id + "/" + j + "/" + i;
           vehicle.rotation.y = Math.atan2(-dir.x, -dir.z);
           group.add(vehicle);
@@ -52,7 +58,7 @@ export function demonstration(proposed: T.Group) {
           return (elapsed: number) => {
             const t = elapsed - i * 1.35;
             const delta = t < 15 ? travel(t) : -travel(34 - t);
-            braking(t <= 0 || t >= 30);
+            roll(delta, t <= 0 || t >= 30);
             vehicle.visible = delta < maxOutbound && delta > -maxInbound;
             vehicle.position.copy(stop).addScaledVector(dir, delta);
           };
@@ -115,12 +121,8 @@ export function demonstration(proposed: T.Group) {
         (length / 16) *
         (t < 1 ? (t * t) / 2 : t > 16 ? 16 - (17 - t) ** 2 / 2 : t - 0.5);
       body.position.lerpVectors(start, end, distance / length);
-      if (i === 0)
-        body.position.addScaledVector(
-          right,
-          0.78 * (1 - T.MathUtils.smoothstep(distance, 3, 9)),
-        );
-      stride(distance, Math.min(t, 17 - t, 1));
+      body.position.addScaledVector(right, crossingOffset(i, distance));
+      stride(distance, length, Math.min(t, 17 - t, 1));
     };
   });
   return {
@@ -133,7 +135,7 @@ export function demonstration(proposed: T.Group) {
     dispose() {
       walk.map?.dispose();
       walk.dispose();
-      off.dispose();
+
       for (const lamp of lit) lamp?.dispose();
     },
     update(seconds: number) {
