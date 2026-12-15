@@ -34,6 +34,7 @@ export function review(redraw: () => void) {
       layer = new T.Mesh(
         new T.PlaneGeometry(w * 0.3048, h * 0.3048).rotateX(-Math.PI / 2),
         new T.MeshBasicMaterial({
+          toneMapped: false,
           map,
           transparent: true,
           depthWrite: false,
@@ -80,6 +81,7 @@ export function review(redraw: () => void) {
   const path = new T.Line(
     new T.BufferGeometry(),
     new T.LineBasicMaterial({
+      toneMapped: false,
       color: 0xff4d36,
       depthTest: false,
       transparent: true,
@@ -91,6 +93,7 @@ export function review(redraw: () => void) {
     const dot = new T.Mesh(
       new T.SphereGeometry(0.32),
       new T.MeshBasicMaterial({
+        toneMapped: false,
         color: 0xffca69,
         depthTest: false,
         transparent: true,

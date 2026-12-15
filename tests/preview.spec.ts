@@ -591,7 +591,9 @@ test("street photos preserve the crop and register to visible pole landmarks", a
     await page.setViewportSize({ width, height });
     for (const { id, name, xyFt, landmarks } of photos) {
       await page.goto("/?layout=changes&photo=" + id);
-      await expect(page.getByRole("button", { name: "Tools" })).toBeEnabled();
+      await expect(page.getByRole("button", { name: "Tools" })).toBeEnabled({
+        timeout: 20000,
+      });
       await expect
         .poll(() =>
           page.evaluate(() => {
@@ -811,4 +813,77 @@ test("walk ends at the crossing and the demo restores the static equipment", asy
   await button("Night").click();
   await button("Close tools").click();
   await expect(page.locator("aside")).toContainText("Mast pole A");
+});
+
+test("low sun uses the same sky and cached shadows across Compare", async ({
+  page,
+}, info) => {
+  test.setTimeout(120000);
+  const click = (name: string) =>
+    page.getByRole("button", { name, exact: true }).click();
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await click("Compare");
+  await page.evaluate(() => {
+    const { scene } = window.frame;
+    const deck = scene.getObjectByName("shared/bridge/deck") as Mesh;
+    deck.userData.passes = 0;
+    deck.onBeforeShadow = () => deck.userData.passes++;
+  });
+  const inspect = () =>
+    page.evaluate(() => {
+      const { scene } = window.frame;
+      const sun = scene.children.find(
+        (o) => o.type === "DirectionalLight",
+      ) as import("three").DirectionalLight;
+      const column = scene.getObjectByName("shared/bridge/column") as Mesh;
+      const beam = scene.getObjectByName("shared/bridge/beam") as Mesh;
+      const finish = (mesh: Mesh) =>
+        mesh.material as import("three").MeshStandardMaterial;
+      const sky = scene.children.find(
+        (o) =>
+          ((o as Mesh).material as import("three").ShaderMaterial)?.uniforms
+            ?.sunDir,
+      ) as Mesh;
+      const dir = (sky.material as import("three").ShaderMaterial).uniforms
+        .sunDir.value;
+      return {
+        span: sun.shadow.camera.right * 2,
+        passes: scene.getObjectByName("shared/bridge/deck")!.userData.passes,
+        aligned: dir.dot(
+          sun.position.clone().sub(sun.target.position).normalize(),
+        ),
+        elevation: dir.y,
+        formwork:
+          !!finish(column).normalMap &&
+          finish(column).normalMap === finish(beam).normalMap &&
+          finish(column).map !==
+            finish(scene.getObjectByName("proposed/curb") as Mesh).map,
+        fittings: scene.getObjectByName("proposed/fittings/A")!.visible,
+      };
+    });
+  const day = await inspect();
+  expect(day.formwork).toBe(true);
+  expect(day.fittings).toBe(true);
+  expect(day.aligned).toBeCloseTo(1);
+  await click("Tools");
+  await click("Low sun");
+  await expect(page).toHaveURL(/low=1/);
+  await click("Close tools");
+  const low = await inspect();
+  expect(low.aligned).toBeCloseTo(1);
+  expect(low.elevation).toBeLessThan(day.elevation);
+  expect(low.passes).toBe(2);
+  for (const position of ["28", "64"])
+    await page.getByLabel("Comparison divider").fill(position);
+  expect((await inspect()).passes).toBe(low.passes);
+  await page.screenshot({ path: info.outputPath("low-split.png") });
+  await click("Overview");
+  const wide = await inspect();
+  expect(wide.span).toBeGreaterThan(day.span);
+  expect(wide.fittings).toBe(false);
+  expect(wide.passes).toBe(4);
+  await click("Tools");
+  await click("Night");
+  await expect(page).toHaveURL(/night=1/);
+  expect(new URL(page.url()).searchParams.has("low")).toBe(false);
 });

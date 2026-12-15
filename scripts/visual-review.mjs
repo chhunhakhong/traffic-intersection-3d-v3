@@ -9,10 +9,10 @@ const [, , label, task = "all"] = process.argv;
 if (
   !label ||
   !/^[a-z0-9_-]+$/i.test(label) ||
-  !["bench", "frames", "motion", "trial", "all"].includes(task)
+  !["bench", "frames", "motion", "trial", "details", "all"].includes(task)
 )
   throw new Error(
-    "Usage: node scripts/visual-review.mjs LABEL [bench|frames|motion|trial]",
+    "Usage: node scripts/visual-review.mjs LABEL [bench|frames|motion|trial|details]",
   );
 const dir = "visual-review/" + label;
 await mkdir(dir, { recursive: true });
@@ -74,7 +74,8 @@ async function bench() {
       const textures = new Set();
       scene.traverse((obj) => {
         for (const value of Object.values(obj.material ?? {}))
-          if (value?.isTexture) textures.add(value);
+          if (value?.isTexture && !value.isRenderTargetTexture)
+            textures.add(value);
       });
       let bytes = 0;
       for (const t of textures) {
@@ -273,6 +274,61 @@ async function motion(page) {
   }
 }
 
+// Capture credited PNGs through the viewer. Extra inspection poses use
+// metres in the same eye, target, zoom order as a shared camera URL.
+async function details(page) {
+  await mkdir(dir + "/shots", { recursive: true });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const save = async (id, pose) => {
+    if (pose)
+      await page.evaluate((pose) => {
+        const { camera, scene } = window.frame;
+        camera.position.fromArray(pose);
+        camera.lookAt(...pose.slice(3, 6));
+        camera.zoom = pose[6];
+        camera.updateProjectionMatrix();
+        scene.children
+          .find((o) => o.material?.uniforms?.night)
+          .position.copy(camera.position);
+      }, pose);
+    const result = page.waitForEvent("download");
+    await tool(page, "Save PNG");
+    await (await result).saveAs(dir + "/shots/" + id + ".png");
+    console.log(id);
+  };
+  const light = async (name) => {
+    await tool(page, name);
+    await click(page, "Close tools");
+    await page.evaluate(
+      () =>
+        new Promise((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(resolve)),
+        ),
+    );
+  };
+  await save("channel");
+  await light("Low sun");
+  await save("channel-low");
+  await click(page, "More ▴");
+  await click(page, "Eastbound stop");
+  await save("east-low");
+  await save("bridge-low", [-33, 1.7, 7, -11, 3, 3, 1]);
+  await light("Low sun");
+  await save("bridge", [-20, 1.7, 7, 3, 3, 2, 1]);
+  await save("opening", [-6, 1.6, -6, -37, 4, -9, 1]);
+  await click(page, "Pole A");
+  await save("pole");
+  await save("signal-r", [-66.78, 4.86, 1.23, -69.71, 5.78, 1.97, 1.45]);
+  await save("collar", [-73.4, 5.05, -9.85, -75.56, 5.98, -12, 1.55]);
+  await save("back", [-78, 5.25, -8, -72.4, 5.72, -6.75, 1]);
+  await click(page, "More ▴");
+  await click(page, "Northbound stop");
+  await save("signal-h", [78.7, 5, -0.9, 81.72, 5.76, -1.42, 1.48]);
+  await click(page, "Driver");
+  await click(page, "Compare");
+  await save("compare");
+}
+
 try {
   if (task === "bench" || task === "all") await bench();
   if (task !== "bench") {
@@ -297,9 +353,10 @@ try {
         renderer.render(scene, camera);
       }, src);
     }
-    if (task !== "motion") await frames(page);
+    if (task === "details") await details(page);
+    else if (task !== "motion") await frames(page);
     if (task === "all") await click(page, "proposed");
-    if (task !== "frames") await motion(page);
+    if (task !== "frames" && task !== "details") await motion(page);
     await page.close();
   }
   if (errors.length) throw Error(errors.join("\n"));

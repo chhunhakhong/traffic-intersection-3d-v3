@@ -15,6 +15,7 @@ import {
   type View,
   type Display,
 } from "./viewer";
+import type { Lighting } from "./lighting";
 import { LocationInset } from "./location";
 import "./style.css";
 
@@ -181,7 +182,19 @@ function App() {
   const [status, setStatus] = useState("Loading plans…");
   const [labels, setLabels] = useState(query.get("labels") !== "off");
   const [tools, openTools] = useState(false);
-  const [night, setNight] = useState(query.has("night") && !initialPhoto);
+  const [light, setLight] = useState<Lighting>(
+    initialPhoto
+      ? "day"
+      : query.has("night")
+        ? "night"
+        : query.has("low")
+          ? "low"
+          : "day",
+  );
+  function changeLighting(next: Lighting) {
+    setLight(next);
+    viewer.current?.setLighting(next);
+  }
   const [walking, setWalking] = useState(false);
   const [demo, setDemo] = useState(false);
   const [photo, setPhoto] = useState<Photo | "">(initialPhoto ?? "");
@@ -283,7 +296,7 @@ function App() {
         scene.goto(initial);
         if (!labels) scene.toggleLabels(false);
         if (phase === "split" && split !== 0.5) scene.divide(split);
-        if (night) scene.night(true);
+        if (light !== "day") scene.setLighting(light);
         if (sheet) {
           if (!query.has("pose"))
             scene.locate(
@@ -308,7 +321,7 @@ function App() {
   useEffect(() => {
     if (location.protocol === "file:") return;
     history.replaceState(null, "", shareUrl(false));
-  }, [mode, view, night, photo, sheet, labels, opacity, split]);
+  }, [mode, view, light, photo, sheet, labels, opacity, split]);
   function shareUrl(exact: boolean) {
     const url = new URL(location.protocol === "file:" ? live : location.href);
     url.search = "";
@@ -322,7 +335,7 @@ function App() {
     }
     if (mode === "split") params.set("divider", String(split));
     if (!labels) params.set("labels", "off");
-    if (night) params.set("night", "1");
+    if (light !== "day") params.set(light, "1");
     if (exact && viewer.current && !photo)
       params.set("pose", viewer.current.pose());
     return url.href;
@@ -664,16 +677,18 @@ function App() {
             </button>
             <small>Explore</small>
             <div className="row">
-              <button
-                disabled={!!photo}
-                aria-pressed={night}
-                onClick={() => {
-                  setNight(!night);
-                  viewer.current?.night(!night);
-                }}
-              >
-                Night
-              </button>
+              {(["low", "night"] as const).map((preset) => (
+                <button
+                  key={preset}
+                  disabled={!!photo}
+                  aria-pressed={light === preset}
+                  onClick={() =>
+                    changeLighting(light === preset ? "day" : preset)
+                  }
+                >
+                  {preset === "low" ? "Low sun" : "Night"}
+                </button>
+              ))}
               <button
                 aria-pressed={demo}
                 onClick={() => {
@@ -722,7 +737,8 @@ function App() {
                       photo ? "Street photo" : view,
                       label,
                       sheet && "Sheet " + sheet,
-                      night && "Illustrative night",
+                      light === "night" && "Illustrative night",
+                      light === "low" && "Illustrative low sun",
                       walking && "Illustrative walk",
                       demo && "Example timing · H/R held red",
                     ]
@@ -761,8 +777,7 @@ function App() {
                   go(view);
                   setPhoto(id);
                   if (id) {
-                    setNight(false);
-                    viewer.current?.night(false);
+                    if (light !== "day") changeLighting("day");
                     viewer.current?.setPhoto(id);
                   }
                   openTools(false);
@@ -1096,7 +1111,11 @@ function App() {
             </>
           )}
         </aside>
-        {night && <div className="night-note">Illustrative night lighting</div>}
+        {light !== "day" && (
+          <div className="night-note">
+            Illustrative {light === "night" ? "night lighting" : "low sun"}
+          </div>
+        )}
         {photo ? (
           <div className="credits">
             <a href={"https://www.mapillary.com/app/?pKey=" + photo}>

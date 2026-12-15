@@ -1,31 +1,249 @@
 import * as T from "three";
+import { roadFt } from "./finishes";
 import profile from "../data/bridge.json";
 import south from "../data/southbound.json";
 import { point, type Condition, type loadSite } from "./site";
 
-// A blurred horizon profile for galvanized parts only. Evaluating it from
-// reflection elevation avoids filtering a whole environment cube at startup.
-export function reflections(steel: T.MeshStandardMaterial) {
-  const strength = { value: 1 };
-  steel.onBeforeCompile = (shader) => {
-    shader.uniforms.horizonStrength = strength;
-    shader.fragmentShader =
-      "uniform float horizonStrength;\n" +
-      shader.fragmentShader.replace(
-        "#include <opaque_fragment>",
-        `
-        vec3 ray = reflect(-geometryViewDir, normal);
-        float elevation = transformDirectionByInverseViewMatrix(ray, viewMatrix).y;
-        vec3 ground = mix(vec3(.24,.215,.19),vec3(.09,.11,.10),smoothstep(-.6,-.12,elevation));
-        vec3 sky = mix(vec3(.95,.98,1.),vec3(.32,.55,.88),smoothstep(.15,1.,elevation));
-        vec3 horizon = mix(ground,sky,smoothstep(-.16,.24,elevation));
-        outgoingLight += horizonStrength * horizon * material.specularColorBlended;
-        if (horizonStrength < .5) outgoingLight /= 1.0 + outgoingLight * 1.18;
-        #include <opaque_fragment>
-      `,
-      );
+export type Lighting = "day" | "low" | "night";
+type Site = Awaited<ReturnType<typeof loadSite>>;
+const presets = {
+  day: {
+    direction: [120, 140, 62],
+    color: 0xfff2da,
+    sun: 3.6,
+    fill: 1.1,
+    sky: 0xc6deff,
+    ground: 0xdbc9b6,
+    exposure: 0.98,
+  },
+  low: {
+    direction: [-128, 54, 67],
+    color: 0xffc48a,
+    sun: 4.5,
+    fill: 1.06,
+    sky: 0xbdd8ff,
+    ground: 0xf8c5a0,
+    exposure: 1.1,
+  },
+  night: {
+    direction: [120, 140, 62],
+    color: 0xbbccff,
+    sun: 0.14,
+    fill: 0.32,
+    sky: 0x8aa6ff,
+    ground: 0xd7c9b9,
+    exposure: 1,
+  },
+};
+
+// Capture the same sky in linear light for polished surfaces. Below the
+// horizon the probe sees a dark verge and a broad pavement reflector.
+export function lighting(
+  renderer: T.WebGLRenderer,
+  scene: T.Scene,
+  site: Site,
+  draw: () => void,
+) {
+  const sun = new T.DirectionalLight();
+  const fill = new T.HemisphereLight();
+  const sky = new T.Mesh(
+    new T.SphereGeometry(650, 32, 24),
+    new T.ShaderMaterial({
+      uniforms: {
+        night: { value: 0 },
+        low: { value: 0 },
+        sunDir: { value: new T.Vector3() },
+      },
+      side: T.BackSide,
+      depthWrite: false,
+      vertexShader: `varying vec3 dir;void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,
+      fragmentShader: `
+    uniform float night, low;
+    uniform vec3 sunDir;
+    varying vec3 dir;
+    float hash(vec2 p){vec3 p3=fract(vec3(p.xyx)*.1031);p3+=dot(p3,p3.yzx+33.33);return fract((p3.x+p3.y)*p3.z);}
+    float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+      return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+1.),f.x),f.y);}
+    void main(){
+      vec3 d=normalize(dir);
+      float facing=max(0.,dot(d,sunDir));
+      vec3 haze=mix(vec3(.77,.99,1.42),vec3(1.27,.82,.53),low);
+      vec3 sky=mix(haze,vec3(.046,.209,.52),smoothstep(-.065,.367,d.y));
+      vec2 p=d.xz*1.55/max(.02,d.y);
+      float cloud=0.,wt=.5;
+      for(int i=0;i<6;i++){cloud+=wt*noise(p);p=p*2.08+7.2;wt*=.53;}
+      vec3 light=mix(vec3(1.,.94,.84),vec3(1.,.59,.31),low);
+      vec3 white=mix(vec3(.67,.78,.94),1.8*light,smoothstep(.5,.88,cloud));
+      sky=mix(sky,white,.87*smoothstep(.46,.77,cloud)*smoothstep(.02,.15,d.y));
+      sky+=light*(.42*pow(facing,13.)+2.*pow(facing,140.)+10.*smoothstep(.99991,.99998,facing));
+      vec3 ground=mix(vec3(.26,.235,.21),vec3(.055,.07,.066),smoothstep(-.55,-.08,d.y));
+      sky=mix(ground,sky,smoothstep(-.02,.05,d.y));
+      gl_FragColor=vec4(mix(sky,sky*vec3(.012,.021,.052),night),1.);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }`,
+    }),
+  );
+  scene.add(sky, fill, sun, sun.target);
+  const shine = new Set<T.MeshStandardMaterial>();
+  scene.traverse((object) => {
+    if (!(object instanceof T.Mesh)) return;
+    const mat = object.material;
+    if (mat instanceof T.MeshBasicMaterial) mat.toneMapped = false;
+    if (
+      mat instanceof T.MeshStandardMaterial &&
+      mat.metalness > 0 &&
+      mat.roughness < 0.5
+    )
+      shine.add(mat);
+  });
+  // Reduce only the indirect fill below the deck. Derive distance to the
+  // opening from the same site UVs on pavement and markings.
+  const cover = { value: 0 };
+  const ground = new Set<T.MeshStandardMaterial>();
+  scene.traverse((obj) => {
+    if (obj instanceof T.Mesh && obj.material.roughnessMap?.channel === 1)
+      ground.add(obj.material);
+  });
+  const { west, south, width, height } = roadFt;
+  const [nx, ny] = profile.normal;
+  const [cx, cy] = profile.originFt;
+  const transverse = new T.Vector3(
+    width * nx,
+    height * ny,
+    (west - cx) * nx + (south - cy) * ny,
+  );
+  const skew = new T.Vector3(-0.045 * width, height, south - 0.045 * west);
+  const [start, end] = profile.abutments.map(([v]) => v);
+  for (const mat of ground) {
+    const previous = mat.onBeforeCompile;
+    const key = mat.customProgramCacheKey();
+    mat.customProgramCacheKey = () => key + "/deck";
+    mat.onBeforeCompile = (shader, gl) => {
+      previous.call(mat, shader, gl);
+      shader.uniforms.cover = cover;
+      shader.uniforms.transverse = { value: transverse };
+      shader.uniforms.skew = { value: skew };
+      shader.fragmentShader =
+        "uniform float cover; uniform vec3 transverse, skew;\n" +
+        shader.fragmentShader.replace(
+          "#include <lights_fragment_end>",
+          `float q = dot(vec3(vRoughnessMapUv, 1.), transverse);
+         float v = dot(vec3(vRoughnessMapUv, 1.), skew);
+         float deckEdge = ${profile.widthFt / 2} - abs(q);
+         float gap = min(deckEdge, min(v - (${start}), ${end} - v));
+         float covered = smoothstep(-10., 47., gap);
+         irradiance *= 1. - cover * covered;
+         #include <lights_fragment_end>`,
+        );
+    };
+  }
+  let map: T.WebGLCubeRenderTarget | undefined;
+  let frame = 0;
+  const illuminate = streetlights(site);
+  function set(preset: Lighting) {
+    const night = preset === "night";
+    const p = presets[preset];
+    renderer.toneMapping = night ? T.NoToneMapping : T.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = p.exposure;
+    fill.color.set(p.sky);
+    fill.groundColor.set(p.ground);
+    fill.intensity = p.fill;
+    sun.color.set(p.color);
+    sun.intensity = p.sun;
+    const uniforms = sky.material.uniforms;
+    uniforms.sunDir.value.fromArray(p.direction).normalize();
+    uniforms.night.value = Number(night);
+    uniforms.low.value = Number(preset === "low");
+    site.aerial.material.color.setScalar(night ? 0.055 : 0.42);
+    illuminate(night);
+    cancelAnimationFrame(frame);
+    for (const mat of shine) {
+      mat.envMap = null;
+      mat.needsUpdate = true;
+    }
+    map?.dispose();
+    map = undefined;
+    if (night || !renderer.extensions.has("EXT_color_buffer_float")) return;
+    // Let the controls and the first frame through before filtering.
+    frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => {
+        const probe = new T.Scene();
+        probe.add(new T.Mesh(sky.geometry, sky.material));
+        const generator = new T.PMREMGenerator(renderer);
+        map = generator.fromScene(probe, 0, 0.1, 1000);
+        generator.dispose();
+        for (const mat of shine) {
+          mat.envMap = map.texture;
+          mat.envMapIntensity = mat === site.steel ? 0.84 : 0.4;
+          mat.needsUpdate = true;
+        }
+        draw();
+      });
+    });
+  }
+  // Keep one static map per side of Compare. Viewpoint rotations and the
+  // island walk stay inside the same light-space footprint.
+  sun.castShadow = true;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = T.PCFShadowMap;
+  renderer.shadowMap.autoUpdate = false;
+  const maps = [sun.shadow, sun.shadow.clone()];
+  const keys: string[] = [];
+  function shadows(
+    condition: Condition | "changes",
+    street: boolean,
+    photo: boolean,
+  ) {
+    const side = street ? (sun.target.position.x > 0 ? 1 : -1) : 0;
+    const index = condition === "existing" ? 1 : 0;
+    const shadow = (sun.shadow = maps[index]);
+    const key = [
+      condition,
+      side,
+      sky.material.uniforms.low.value,
+      site.mainlanes.visible,
+      photo,
+    ].join("/");
+    renderer.shadowMap.needsUpdate = keys[index] !== key;
+    if (!renderer.shadowMap.needsUpdate) return;
+    keys[index] = key;
+    const span = street ? 67 : 102;
+    Object.assign(shadow.camera, {
+      left: -span,
+      right: span,
+      top: span,
+      bottom: -span,
+      near: 1,
+      far: 360,
+    });
+    shadow.camera.updateProjectionMatrix();
+    shadow.mapSize.set(2048, 2048);
+    shadow.normalBias = street ? 0.011 : 0.014;
+    // At grazing light the PCF taps span several centimetres of depth
+    // on the fascia and signal backs. Offset by about one shadow texel.
+    shadow.bias = street ? -0.000165 : -0.00025;
+    shadow.radius = street ? 0.82 : 1;
+  }
+  function focus(x: number | undefined) {
+    cover.value =
+      site.mainlanes.visible && !sky.material.uniforms.night.value ? 0.48 : 0;
+    sun.target.position.set(x === undefined ? 0 : x > 0 ? 31 : -31, 0, 0);
+    sun.position
+      .copy(sun.target.position)
+      .addScaledVector(sky.material.uniforms.sunDir.value, 190);
+  }
+  return {
+    sky,
+    set,
+    focus,
+    shadows,
+    dispose() {
+      cancelAnimationFrame(frame);
+      map?.dispose();
+      for (const shadow of maps) shadow.dispose();
+    },
   };
-  return strength;
 }
 
 // Small soft footprints sit on the actual pavement or raised island at each

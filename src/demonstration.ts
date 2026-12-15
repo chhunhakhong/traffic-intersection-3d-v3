@@ -17,8 +17,8 @@ export function demonstration(proposed: T.Group) {
   const off = new T.MeshStandardMaterial({ color: 0x23292a });
   const lit = [
     null,
-    new T.MeshBasicMaterial({ color: 0xffbf0a }),
-    new T.MeshBasicMaterial({ color: 0x22ff9a }),
+    new T.MeshBasicMaterial({ toneMapped: false, color: 0xffbf0a }),
+    new T.MeshBasicMaterial({ toneMapped: false, color: 0x22ff9a }),
   ];
   const models = trafficModels();
   const motions = routes.roads.map(
@@ -93,7 +93,10 @@ export function demonstration(proposed: T.Group) {
   pen.moveTo(88, 105);
   pen.lineTo(133, 163);
   pen.stroke();
-  const walk = new T.MeshBasicMaterial({ map: new T.CanvasTexture(canvas) });
+  const walk = new T.MeshBasicMaterial({
+    toneMapped: false,
+    map: new T.CanvasTexture(canvas),
+  });
   const people = routes.walksFt.map(([a, b], i) => {
     const { body, stride } = models.walker(i);
     body.name = "illustrative/person/" + i;

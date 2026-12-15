@@ -72,7 +72,7 @@ function signFace(legend: string, w: number, h: number) {
 }
 
 // Dark bezel, individual emitters and a brighter center remain visible when zoomed.
-function lens(lit: boolean) {
+function lensTexture(lit: boolean) {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 128;
   const ctx = canvas.getContext("2d")!;
@@ -91,15 +91,52 @@ function lens(lit: boolean) {
     }
   const map = new T.CanvasTexture(canvas);
   map.colorSpace = T.SRGBColorSpace;
-  return lit
-    ? new T.MeshBasicMaterial({ map })
-    : new T.MeshStandardMaterial({ map, metalness: 0.18, roughness: 0.31 });
+  return map;
+}
+
+// The dark emitter array sits behind a shallow curved glazing surface.
+// Project the emitter pattern straight onto the cap so rows stay straight.
+export function equipmentParts() {
+  const radius = 1.53;
+  const arc = Math.asin(0.457 / radius);
+  const cover = new T.SphereGeometry(radius, 32, 4, 0, Math.PI * 2, 0, arc)
+    .rotateX(Math.PI / 2)
+    .translate(0, 0, -radius * Math.cos(arc));
+  const { position, uv } = cover.attributes;
+  for (let i = 0; i < position.count; i++)
+    uv.setXY(i, 0.5 + position.getX(i) / 0.914, 0.5 + position.getY(i) / 0.914);
+  return {
+    cover,
+    red: new T.MeshBasicMaterial({ map: lensTexture(true) }),
+    glass: new T.MeshStandardMaterial({
+      map: lensTexture(false),
+      metalness: 0.12,
+      roughness: 0.22,
+    }),
+    hardware: new T.MeshStandardMaterial({
+      color: "#67747e",
+      metalness: 0.49,
+      roughness: 0.4,
+    }),
+    fittings: new T.MeshStandardMaterial({
+      color: "#ccd2d2",
+      metalness: 0.7,
+      roughness: 0.31,
+      vertexColors: true,
+    }),
+    nut: new T.CylinderGeometry(0.065, 0.065, 0.092, 6).rotateX(Math.PI / 2),
+    ring: new T.TorusGeometry(0.484, 0.042, 6, 32),
+    lip: new T.TorusGeometry(0.51, 0.017, 5, 32, 1.42 * Math.PI).rotateZ(
+      -0.21 * Math.PI,
+    ),
+  };
 }
 
 export function equipment(
   pole: Pole,
   mode: Condition,
   steel: T.MeshStandardMaterial,
+  parts: ReturnType<typeof equipmentParts>,
 ) {
   const group = new T.Group();
   group.name = mode + "/pole/" + pole.id;
@@ -108,24 +145,22 @@ export function equipment(
     layout = pole.sheet === north.sheet ? north : plan;
   const material = (color: string, metalness = 0, roughness = 0.74) =>
     new T.MeshStandardMaterial({ color, metalness, roughness });
-  const hardware = material("#73818a", 0.38, 0.42);
-  const black = material("#292d32"),
-    face = material("#0d1015"),
+  const { hardware, glass, red, fittings } = parts;
+  const black = material("#41464b"),
+    face = material("#24282f"),
     concrete = material("#aaa79e");
   const trim = material("#ffc814"),
     porcelain = material("#eceae0");
-  const red = lens(true);
   const lenses = [
     red,
     new T.MeshBasicMaterial({ color: 0xffbe18 }),
     new T.MeshBasicMaterial({ color: 0x27ffac }),
   ];
-  const arrowRed = new T.MeshBasicMaterial({ color: 0xff3322 });
+  const arrowRed = new T.MeshBasicMaterial({ map: red.map });
   black.side = T.DoubleSide;
-  const glass = lens(false);
   // Bake static paint into vertex colors. Keep specular metal, textured
   // faces and lenses separate from the matte finish.
-  const lip = material("#444a52");
+  const lip = material("#656e74");
   const matte = new T.MeshStandardMaterial({
     roughness: 0.56,
     vertexColors: true,
@@ -193,6 +228,18 @@ export function equipment(
       rot,
     );
   }
+  // Small fasteners and rails share one near-field batch per pole. They
+  // do not cast shadows, so changing detail never changes the cached map.
+  function fitting(geo: T.BufferGeometry, pos: T.Vector3, rot = 0, tone = 1) {
+    geo.setAttribute(
+      "color",
+      new T.BufferAttribute(
+        new Float32Array(geo.attributes.position.count * 3).fill(tone),
+        3,
+      ),
+    );
+    add(geo, fittings, pos, rot);
+  }
   const base = (h: number) => at(pole.xy, h);
   tube(
     base(0),
@@ -203,7 +250,10 @@ export function equipment(
     36,
   );
   tube(base(0.84), base(1.03), 1.18, 1.18, hardware, 12);
-  tube(base(1), base(plan.poleHeightFt), 7 / 12, 5 / 12, steel, 24);
+  tube(base(1), base(plan.poleHeightFt), 7 / 12, 5 / 12, steel, 32);
+  fitting(new T.CylinderGeometry(0.59, 0.67, 0.15, 32), base(1.1));
+  for (const y of [27.4, 28.8])
+    fitting(new T.CylinderGeometry(0.48, 0.48, 0.18, 24), base(y), 0, 0.52);
   tube(
     base(plan.poleHeightFt - 0.02),
     base(plan.poleHeightFt + 0.12),
@@ -255,12 +305,31 @@ export function equipment(
     const dir = b.clone().sub(a).normalize();
     const step = (s: number) => a.clone().addScaledVector(dir, s);
     tube(step(0.51), b, 0.48, 0.135, steel, 24);
-    tube(step(0.46), step(0.74), 0.76, 0.76, hardware, 12);
+    tube(step(0.32), step(0.74), 0.76, 0.76, hardware, 12);
+    const axis = new T.Quaternion().setFromUnitVectors(v(0, 0, 1), dir);
+    const flange = (radius: number, length: number, s: number, tone: number) =>
+      fitting(
+        new T.CylinderGeometry(radius, radius, length, 24)
+          .rotateX(Math.PI / 2)
+          .applyQuaternion(axis),
+        step(s),
+        0,
+        tone,
+      );
+    flange(0.79, 0.072, 0.52, 0.29);
+    flange(0.78, 0.09, 0.68, 1);
+    flange(0.56, 0.07, 1.16, 0.75);
+    for (let k = 0; k < 8; k++) {
+      const offset = v(0.645, 0, 0)
+        .applyAxisAngle(v(0, 0, 1), ((k + 0.5) * Math.PI) / 4)
+        .applyQuaternion(axis);
+      fitting(parts.nut.clone().applyQuaternion(axis), step(0.78).add(offset));
+    }
     tube(step(0.75), step(1.18), 0.54, 0.51);
     tube(b, step(a.distanceTo(b) + 0.08), 0.16, 0.16, black);
     anchor("arm/" + pole.id + "/" + i, b);
     // Station in the plan, then evaluate the arm rise at that fraction.
-    return (p: T.Vector3) => {
+    const station = (p: T.Vector3) => {
       const ab = b.clone().sub(a).setY(0);
       const t = T.MathUtils.clamp(
         p.clone().sub(a).dot(ab) / ab.lengthSq(),
@@ -269,6 +338,19 @@ export function equipment(
       );
       return a.clone().lerp(b, t);
     };
+    const clamp = (p: T.Vector3) => {
+      const pos = station(p);
+      const distance = a.distanceTo(pos);
+      const r = T.MathUtils.lerp(
+        0.48,
+        0.135,
+        (distance - 0.51) / (a.distanceTo(b) - 0.51),
+      );
+      flange(r + 0.048, 0.24, distance, 0.36);
+      for (const d of [-0.105, 0.105])
+        flange(r + 0.058, 0.045, distance + d, 1);
+    };
+    return { station, clamp };
   });
   function panel(
     id: string,
@@ -280,6 +362,28 @@ export function equipment(
   ) {
     anchor("sign/" + pole.id + "/" + id, pos, rot);
     box(pos, w, h, 0.09, steel, rot, 0.04);
+    const back = (x: number, y: number, z: number) =>
+      v(x, y, z).applyAxisAngle(up, rot).add(pos);
+    for (const side of [-1, 1]) {
+      fitting(
+        new T.BoxGeometry(w - 0.14, 0.075, 0.057),
+        back(0, h * 0.32 * side, -0.07),
+        rot,
+        0.46,
+      );
+      fitting(
+        new T.BoxGeometry(0.092, h - 0.1, 0.08),
+        back(w * 0.3 * side, 0, -0.111),
+        rot,
+      );
+      for (const y of [-0.32, 0.32])
+        fitting(
+          parts.nut.clone().scale(0.61, 0.61, 0.6),
+          back(w * 0.3 * side, h * y, -0.165),
+          rot,
+          0.61,
+        );
+    }
     add(
       new T.PlaneGeometry(w, h),
       signFace(legend, w, h),
@@ -299,18 +403,43 @@ export function equipment(
       v(x, y, z).applyAxisAngle(up, rot).add(center);
     anchor("head/" + h.id, center, rot);
     if (h.arm !== null) {
-      const mount = arms[h.arm](center);
+      const mount = arms[h.arm].station(center);
+      arms[h.arm].clamp(center);
       anchor("mount/" + h.id, mount);
       const knee = local(0, 0.8, -0.55);
       tube(mount, knee, 0.077, 0.077, hardware);
       tube(knee, local(0, 0, -0.36), 0.075);
-      tube(
-        mount.clone().add(v(0, -0.2)),
-        mount.clone().add(v(0, 0.19)),
-        0.255,
-        0.255,
-        hardware,
+      fitting(
+        new T.CylinderGeometry(0.154, 0.154, 0.24, 12).rotateZ(Math.PI / 2),
+        knee,
+        rot,
+        0.5,
       );
+      fitting(
+        new T.BoxGeometry(0.42, 0.54, 0.11),
+        local(0, 0, -0.42),
+        rot,
+        0.42,
+      );
+      fitting(
+        new T.BoxGeometry(count * 0.9, 0.122, 0.075),
+        local(0, 0, -0.4),
+        rot,
+        0.32,
+      );
+      for (const side of [-1, 1]) {
+        fitting(
+          parts.nut.clone(),
+          local(side * (count * 0.45 - 0.1), 0, -0.46),
+          rot,
+        );
+        fitting(
+          parts.nut.clone().rotateY(Math.PI / 2),
+          local(side * 0.14, 0.8, -0.55),
+          rot,
+        );
+      }
+      tube(mount, mount.clone().lerp(knee, 0.23), 0.147, 0.105, hardware);
     } else
       for (const y of [-1.3, 1.3])
         tube(base(center.y + y), local(0, y, -0.29), 0.08);
@@ -354,7 +483,7 @@ export function equipment(
         rot,
         0.065,
       );
-      const ring = new T.TorusGeometry(0.484, 0.042, 6, 32);
+      const ring = parts.ring.clone();
       add(ring, face, local(x, y, 0.39), rot);
       const visor = new T.CylinderGeometry(
         0.49,
@@ -374,12 +503,11 @@ export function equipment(
         colors.push(...(vertices.getZ(j) < 0 ? face : black).color.toArray());
       visor.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
       add(visor, matte, local(x, y, 0.74), rot);
-      const rim = new T.TorusGeometry(0.51, 0.014, 4, 32, 1.42 * Math.PI);
-      rim.rotateZ(-0.21 * Math.PI);
+      const rim = parts.lip.clone();
       add(rim, lip, local(x, y, 1.09), rot);
       const turn = h.kind === "h4";
       add(
-        new T.CircleGeometry(0.457, 32),
+        parts.cover.clone(),
         !turn && proposed && i < 3 ? lenses[i] : i === 0 && !turn ? red : glass,
         local(x, y, 0.41),
         rot,
@@ -396,7 +524,15 @@ export function equipment(
           [-0.06, -0.33],
         ])
           arrow.lineTo(sx, sy);
-        add(new T.ShapeGeometry(arrow), arrowRed, local(x, y, 0.42), rot);
+        const litArrow = new T.ShapeGeometry(arrow);
+        const { position, uv } = litArrow.attributes;
+        for (let j = 0; j < position.count; j++)
+          uv.setXY(
+            j,
+            0.5 + position.getX(j) / 0.914,
+            0.5 + position.getY(j) / 0.914,
+          );
+        add(litArrow, arrowRed, local(x, y, 0.485), rot);
       }
     }
   }
@@ -407,19 +543,21 @@ export function equipment(
     const [w, h] = s.sizeIn.map((n) => n / 12);
     const rot = yaw(pole.heads.find((h) => h.arm === arm)!.facing);
     const pos = at(s.xyFt, 0);
-    pos.y = arms[arm](pos).y - h / 2 - 0.68;
+    pos.y = arms[arm].station(pos).y - h / 2 - 0.68;
     for (const side of [-1, 1]) {
-      const back = v(side * w * 0.3, 0, -0.084)
+      const back = v(side * w * 0.3, 0, -0.146)
         .applyAxisAngle(up, rot)
         .add(pos);
-      tube(arms[arm](back), back, 0.05, 0.05, hardware);
+      arms[arm].clamp(back);
+      tube(arms[arm].station(back), back, 0.065, 0.065, hardware);
     }
     panel(s.id, s.legend, w, h, pos, rot);
   }
   if (proposed) {
     for (const r of layout.radar.filter((r) => r.pole === pole.id)) {
       const symbol = at(r.symbolFt, 22);
-      const mount = r.assumedAimDeg === undefined ? base(22) : arms[0](symbol);
+      const mount =
+        r.assumedAimDeg === undefined ? base(22) : arms[0].station(symbol);
       const rot =
         r.assumedAimDeg === undefined
           ? Math.atan2(symbol.x - mount.x, symbol.z - mount.z)
@@ -455,7 +593,16 @@ export function equipment(
     mesh.receiveShadow =
       !(mat instanceof T.MeshBasicMaterial) &&
       !(mat instanceof T.MeshStandardMaterial && mat.emissiveMap);
-    group.add(mesh);
+    if (mat === fittings) {
+      mesh.name = mode + "/fittings/" + pole.id;
+      mesh.raycast = () => {};
+      const detail = new T.LOD();
+      detail.position.copy(base(18));
+      mesh.position.copy(detail.position).negate();
+      detail.addLevel(mesh, 0);
+      detail.addLevel(new T.Object3D(), 48, 0.1);
+      group.add(detail);
+    } else group.add(mesh);
     for (const g of parts) g.dispose();
   }
   return group;

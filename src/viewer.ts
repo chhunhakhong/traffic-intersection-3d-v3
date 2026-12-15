@@ -1,6 +1,6 @@
 import * as T from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { contacts, reflections, streetlights } from "./lighting";
+import { contacts, lighting, type Lighting } from "./lighting";
 import { saveScreenshot } from "./screenshot";
 import { demonstration } from "./demonstration";
 import { review, sightlines, type Sheet, type Photo } from "./review";
@@ -36,75 +36,18 @@ export function createViewer(
 ) {
   const renderer = new T.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = T.PCFShadowMap;
-  renderer.shadowMap.autoUpdate = false;
   host.append(renderer.domElement);
   const scene = new T.Scene();
   const shading = contacts(site);
-  const reflection = reflections(site.steel);
-  // A steady, on-demand camera is sufficient for this static study.
-  const sky = new T.Mesh(
-    new T.SphereGeometry(650, 32, 24),
-    new T.ShaderMaterial({
-      uniforms: { night: { value: 0 } },
-      side: T.BackSide,
-      depthWrite: false,
-      vertexShader: `varying vec3 dir;void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,
-      fragmentShader: `uniform float night; varying vec3 dir; float hash(vec2 p){vec3 p3=fract(vec3(p.xyx)*.1031);p3+=dot(p3,p3.yzx+33.33);return fract((p3.x+p3.y)*p3.z);}
-    float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
-      return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+1.),f.x),f.y);}
-    void main(){
-      vec3 d=normalize(dir);
-      vec3 sky=mix(vec3(.78,.873,.945),vec3(.063,.264,.56),smoothstep(-.045,.44,d.y));
-      vec2 p=d.xz*1.55/max(.02,d.y);
-      float cloud=0.,wt=.5;
-      for(int i=0;i<6;i++){cloud+=wt*noise(p);p=p*2.08+7.2;wt*=.53;}
-      sky=mix(sky,vec3(.99,.97,.965),.75*smoothstep(.49,.81,cloud)*smoothstep(.02,.13,d.y));
-      sky+=vec3(1.,.82,.6)*.4*pow(max(0.,dot(d,normalize(vec3(.86,1.,.44)))),10.);
-      gl_FragColor=vec4(mix(sky,sky*vec3(.014,.025,.065),night),1.);
-      #include <colorspace_fragment>
-    }`,
-    }),
-  );
   const horizon = new T.Mesh(
     new T.PlaneGeometry(1000, 1000).rotateX(-Math.PI / 2),
     new T.MeshStandardMaterial({ color: "#82925f" }),
   );
   horizon.position.y = -0.12;
-  // Balance exposure through the lights, keeping unlit review layers in sRGB.
-  const daylight = { sky: 0xd6e8ff, bounce: 1.46, sun: 2.85 };
-  const ambient = new T.HemisphereLight(
-    daylight.sky,
-    0xd7c9b9,
-    daylight.bounce,
-  );
-  scene.add(
-    site.backdrop,
-    site.base,
-    site.existing,
-    site.proposed,
-    sky,
-    horizon,
-    ambient,
-  );
-  const sun = new T.DirectionalLight(0xfff3df, daylight.sun);
-  sun.target.position.set(0, 0, 0);
-  sun.position.set(120, 140, 62);
-  sun.castShadow = true;
-  Object.assign(sun.shadow.camera, {
-    left: -102,
-    right: 102,
-    top: 102,
-    bottom: -102,
-    near: 1,
-    far: 340,
-  });
-  sun.shadow.camera.updateProjectionMatrix();
-  sun.shadow.mapSize.set(2048, 2048);
-  sun.shadow.normalBias = 0.014;
-  sun.shadow.bias = -0.00008;
-  scene.add(sun, sun.target);
+  scene.add(site.backdrop, site.base, site.existing, site.proposed, horizon);
+  const lights = lighting(renderer, scene, site, draw);
+  const { sky } = lights;
+  lights.set("day");
   const ortho = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 1300);
   const perspective = new T.PerspectiveCamera(45, 1, 0.05, 1000);
   let camera: T.OrthographicCamera | T.PerspectiveCamera = perspective;
@@ -132,10 +75,12 @@ export function createViewer(
     existing: new T.MeshStandardMaterial({
       color: "#ef594c",
       side: T.DoubleSide,
+      toneMapped: false,
     }),
     proposed: new T.MeshStandardMaterial({
       color: "#15dfbf",
       side: T.DoubleSide,
+      toneMapped: false,
     }),
   };
   const components: { mesh: T.Mesh; material: T.Material; phase: Condition }[] =
@@ -147,7 +92,6 @@ export function createViewer(
     });
   }
   site.existing.visible = false;
-  renderer.shadowMap.needsUpdate = true;
   let view: View = "Pole A",
     mode: Display = "proposed",
     labels = true;
@@ -166,23 +110,14 @@ export function createViewer(
     bridgeDepth.add(mask);
   }
   bridgeDepth.visible = false;
-  const { aerial } = site;
-  const illuminate = streetlights(site);
   scene.add(overlay.group, bridgeDepth);
   let split = 0.5,
     photo: Photo | "" = "",
     animation = 0,
     transition = 0;
-  aerial.material.color.setScalar(0.42);
-  function night(on: boolean) {
-    ambient.intensity = on ? 0.32 : daylight.bounce;
-    sun.intensity = on ? 0.14 : daylight.sun;
-    ambient.color.set(on ? 0x8aa6ff : daylight.sky);
-    reflection.value = on ? 0.1 : 1;
-    sky.material.uniforms.night.value = Number(on);
-    aerial.material.color.setScalar(on ? 0.055 : 0.42);
-    illuminate(on);
-    simulation?.night(on);
+  function setLighting(preset: Lighting) {
+    lights.set(preset);
+    simulation?.night(preset === "night");
     draw();
   }
   function traffic(on: boolean) {
@@ -223,6 +158,8 @@ export function createViewer(
       sky.visible = horizon.visible = site.backdrop.visible = false;
     }
     for (const mesh of shading.foundations) mesh.visible = !photo;
+    const street = camera === perspective && !photo;
+    lights.focus(street ? camera.position.x : undefined);
     if (mode === "split") {
       renderer.setScissorTest(true);
       for (const before of [true, false]) {
@@ -235,11 +172,14 @@ export function createViewer(
           before ? divider : width - divider,
           height,
         );
-        renderer.shadowMap.needsUpdate = true;
+        lights.shadows(before ? "existing" : "proposed", street, !!photo);
         renderer.render(scene, photo ? photograph : camera);
       }
       renderer.setScissorTest(false);
-    } else renderer.render(scene, photo ? photograph : camera);
+    } else {
+      lights.shadows(mode, street, !!photo);
+      renderer.render(scene, photo ? photograph : camera);
+    }
     if (photo) renderer.setViewport(0, 0, w, h);
   }
   function draw() {
@@ -394,7 +334,6 @@ export function createViewer(
     site.backdrop.visible = detail || view === "Overview";
     if (site.mainlanes.visible !== (view !== "Plan")) {
       shading.feet.visible = site.mainlanes.visible = view !== "Plan";
-      renderer.shadowMap.needsUpdate = true;
     }
     scene.background = new T.Color("#192a34");
 
@@ -508,7 +447,6 @@ export function createViewer(
     site.pavement.existing.visible = mode !== "changes";
     for (const { mesh, material, phase } of components)
       mesh.material = mode === "changes" ? highlights[phase] : material;
-    renderer.shadowMap.needsUpdate = true;
     if (refresh) draw();
   }
   function toggleLabels(on: boolean) {
@@ -665,7 +603,7 @@ export function createViewer(
     }
     highlights.existing.dispose();
     highlights.proposed.dispose();
-    sun.shadow.dispose();
+    lights.dispose();
     renderer.dispose();
     host.replaceChildren();
   }
@@ -683,7 +621,7 @@ export function createViewer(
     dispose,
     measure,
     pose,
-    night,
+    setLighting,
     traffic,
     visibility,
     locate,

@@ -7,7 +7,7 @@ import { bridge } from "./bridge";
 
 import { finishes } from "./finishes";
 import { ground, markings } from "./surfaces";
-import { equipment } from "./equipment";
+import { equipment, equipmentParts } from "./equipment";
 
 export type Condition = keyof typeof signals;
 export type Pole = (typeof signals)[Condition][number];
@@ -27,13 +27,14 @@ export async function loadSite() {
   const mainlanes = bridge(materials);
   base.add(mainlanes);
   const pins = [];
+  const parts = equipmentParts();
   for (const mode of ["existing", "proposed"] as const) {
     const group = mode === "existing" ? existing : proposed;
     group.add(pavement[mode], hardware[mode]);
     hardware[mode].add(roadside(mode, materials.steel));
     pavement[mode].add(markings(mode, materials));
     for (const pole of signals[mode]) {
-      const model = equipment(pole, mode, materials.steel);
+      const model = equipment(pole, mode, materials.steel, parts);
       hardware[mode].add(model);
       pins.push({ mode, pole });
     }

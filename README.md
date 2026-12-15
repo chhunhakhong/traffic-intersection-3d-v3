@@ -36,11 +36,11 @@ Try **Compare** and drag the divider across the road. Hold **V** for a quick loo
 2. Choose **Driver** for the westbound stop or **Pedestrian** for the west crossing. **More** groups all four driving directions and three crossings. The **Location** map shows your position and facing direction. Select it to collapse or expand it.
 3. Drag to look around. Pinch, scroll or use **+** and **−** to zoom. The arrow keys turn your gaze at street level and pan overhead. You can also pan with two fingers or the right mouse button. Select the same view again to reset it.
 4. Choose **Tools → Walk to island** for a 16-second walk across the turn lane. Drag to stop along the way. For the moving example above, choose **Pedestrian**, then **Tools → Traffic demo**. Traffic starts only on request. Select **×** to restore static signals.
-5. Use **Tools → Night** to see illustrative street lighting. **Share** copies a link to your camera position. **Tools → Save PNG** downloads the scene with credits. In fullscreen, move the pointer or press **Tab** to bring back the controls.
+5. Choose **Tools → Low sun** for longer shadows or **Night** for illustrative street lighting. Select the active option again for neutral daylight. **Share** copies a link to your camera position. **Tools → Save PNG** downloads the scene with credits. In fullscreen, move the pointer or press **Tab** to bring back the controls.
 
 For a closer review, **Site plan** hides the bridge. Tap a pole label for its plan details. **Tools** also lets you inspect individual signals, adjust a plan overlay, measure a horizontal distance between two points, or check the view toward the signals from four driver positions.
 
-> **Independent illustration for learning and review.** The demo uses a 52-second example cycle with through traffic only. The H and R left arrows stay red. Night lighting, walking paths, measurements, visibility results and street-photo alignment are approximate. This model cannot establish construction dimensions, traffic performance or compliance.
+> **Independent illustration for learning and review.** The demo uses a 52-second example cycle with through traffic only. The H and R left arrows stay red. Sun angles, night lighting, walking paths, measurements, visibility results and street-photo alignment are approximate. This model cannot establish construction dimensions, traffic performance or compliance.
 
 ## Downloads
 

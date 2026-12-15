@@ -1,5 +1,5 @@
 import * as T from "three";
-import type { Finishes } from "./finishes";
+import { formwork, type Finishes } from "./finishes";
 import profile from "../data/bridge.json";
 import { surface, type Surface } from "./surfaces";
 
@@ -53,9 +53,9 @@ export function bridge(materials: Finishes) {
   const colors = {
     deck: "#a6a8ab",
     fascia: "#ede9de",
-    column: "#e1ddcf",
+    column: "#f9f4e6",
     beam: "#bdb9ae",
-    shadow: "#77787a",
+    shadow: "#98999a",
     stripe: "#99342c",
     white: "#fdfbf6",
     yellow: "#efb633",
@@ -212,11 +212,17 @@ export function bridge(materials: Finishes) {
         return point(s, q, height(s) - structure + z);
       });
     let a = band(-half - 1);
+    // Close the cap ends and bearing surface at the exposed edge.
+    quad("beam", a[3], a[2], a[1], a[0]);
     for (let q = -half + 3; q <= half + 5; q += 4) {
       const b = band(Math.min(q, half + 1));
-      for (let i = 0; i < 3; i++) quad("beam", a[i], a[i + 1], b[i + 1], b[i]);
+      for (let i = 0; i < 4; i++) {
+        const j = (i + 1) % 4;
+        quad("beam", a[i], a[j], b[j], b[i]);
+      }
       a = b;
     }
+    quad("beam", a[0], a[1], a[2], a[3]);
     for (const [x, y] of columns) {
       const bottom = [
         [1, 1],
@@ -262,7 +268,7 @@ export function bridge(materials: Finishes) {
         ];
         let a = bottom[i],
           b = bottom[j];
-        for (const t of [0.14, 0.76, 1]) {
+        for (const t of [0.05, 0.18, 0.55, 0.83, 0.96, 1]) {
           const c = atHeight(j, t),
             d = atHeight(i, t);
           quad("column", a, b, c, d);
@@ -300,6 +306,7 @@ export function bridge(materials: Finishes) {
       quad("bank", ab[2], point(far, q, height(far)), foot, foot);
     }
   }
+  const cast = formwork();
   for (const [key, geo] of batches) {
     const paint = key === "white" || key === "yellow" || key === "stripe";
     const map = paint
@@ -308,12 +315,13 @@ export function bridge(materials: Finishes) {
         ? materials.grass.map
         : key === "deck"
           ? materials.road.map
-          : materials.curb.map;
+          : cast.map;
     const mesh = surface(
       geo,
       new T.MeshStandardMaterial({
         color: colors[key],
         map,
+        normalMap: map === cast.map ? cast.normalMap : null,
         vertexColors: !paint,
         roughness: key === "deck" ? 0.88 : 1,
         side: T.DoubleSide,
@@ -325,32 +333,71 @@ export function bridge(materials: Finishes) {
         tones = [];
       const normal = mesh.geometry.getAttribute("normal");
       for (const [i, [x, y, z]] of geo.v.entries()) {
-        const s = x * ax + y * ay,
-          q = x * nx + y * ny;
+        const s = (x - cx * 0.3048) * ax + (y - cy * 0.3048) * ay,
+          q = (x - cx * 0.3048) * nx + (y - cy * 0.3048) * ny;
         // Project formwork onto the dominant plane in bridge coordinates.
         const along = normal.getX(i) * ax - normal.getZ(i) * ay;
-        if (Math.abs(normal.getY(i)) > 0.7) uv.push(s, q);
-        else uv.push(Math.abs(along) > 0.7 ? q : s, z);
         const v = (y - 0.045 * x) / 0.3048;
         const depth = height(s / 0.3048) - z / 0.3048;
-        let shade = 1;
+        if (Math.abs(normal.getY(i)) > 0.7) uv.push(s, q);
+        else if (key === "column") {
+          // Columns are aligned to plan axes, unlike the skewed girders.
+          uv.push(
+            Math.abs(normal.getX(i)) > 0.7 ? y : x,
+            (structure + 2.8 - depth) * 0.3048,
+          );
+        } else {
+          const top = key === "fascia" ? -3.4 : profile.slabFt;
+          uv.push(Math.abs(along) > 0.7 ? q : s, (top - depth) * 0.3048);
+        }
+        // Open faces see more sky. Recessed faces pick up warm pavement
+        // light low on the shaft, fading toward the seat and slab.
+        const edge = half - Math.abs(q) / 0.3048;
+        const open = 1 - T.MathUtils.smoothstep(edge, -4, 52);
+        const across = normal.getX(i) * nx - normal.getZ(i) * ny;
+        let shade = 1,
+          bounce = 0;
         if (key === "column") {
           const top = depth - structure - 2.8;
+          const facing = Math.sign(q) * across;
+          const foot = T.MathUtils.smoothstep(z, 0, 0.42);
+          const seat = T.MathUtils.smoothstep(top, 0, 2.5);
+          bounce = (1 - T.MathUtils.smoothstep(z, 0.45, 3.8)) * foot;
           shade =
-            0.96 -
-            0.48 * Math.max(0, 1 - top / 3) -
-            0.35 * Math.max(0, 1 - z / 0.6);
+            0.79 *
+            (0.43 +
+              0.55 * open +
+              (0.14 + 0.32 * open) * facing +
+              0.19 * bounce) *
+            (0.55 + 0.45 * foot) *
+            (0.29 + 0.71 * seat);
+        } else if (key === "shadow") {
+          shade = 0.37 + 0.4 * open;
         } else if (key === "beam" || key === "fascia") {
           const gap = Math.min(
             ...capStations.map((station) => Math.abs(v - station)),
           );
-          const cap = 1 - T.MathUtils.smoothstep(gap, 1.8, 7);
+          const seat = 1 - T.MathUtils.smoothstep(gap, 1.8, 6);
           const slab =
             1 - T.MathUtils.smoothstep(depth, profile.slabFt, structure);
-          if (depth >= profile.slabFt - 0.02)
-            shade -= (key === "beam" ? 0.5 : 0.24) * slab + 0.24 * cap;
+          if (depth >= profile.slabFt - 0.02) {
+            const outside = key === "fascia" && edge < 2;
+            const underside = Math.abs(normal.getY(i));
+            shade = outside ? 1 : 0.46 + 0.53 * open - 0.11 * underside;
+            shade *= 1 - (outside ? 0.16 : 0.48) * slab;
+            shade *=
+              1 -
+              0.42 *
+                seat *
+                (1 - T.MathUtils.smoothstep(Math.abs(depth - structure), 0, 2));
+          }
         }
-        tones.push(shade, shade, shade);
+        // GLB vertex colours are bounded reflectance, even at the opening.
+        tones.push(
+          Math.min(1, shade * (1 + 0.09 * bounce)),
+          Math.min(1, shade),
+          Math.min(1, shade * (1 - 0.13 * bounce)),
+        );
       }
       mesh.geometry.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
       mesh.geometry.setAttribute(

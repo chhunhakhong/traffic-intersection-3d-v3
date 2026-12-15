@@ -288,3 +288,77 @@ export function finishes() {
     contrast: stripe("#25262a"),
   };
 }
+// One 4.8 m square of cast concrete. Use the same relief for the seams,
+// fine board grain and small voids as for the colour. Canvas Y runs down
+// from the top of each pour, so streaks soften toward the foot.
+export function formwork() {
+  const size = 512;
+  const random = randomSequence(72003);
+  const broad = noise(random, 9, 12);
+  const grain = noise(random, 144, 42);
+  const streaks = noise(random, 128, 3);
+  const surface = canvas(size),
+    relief = canvas(size);
+  const color = surface.createImageData(size, size);
+  const normal = relief.createImageData(size, size);
+  const heights = new Float32Array(size * size);
+  for (let y = 0, i = 0; y < size; y++) {
+    for (let x = 0; x < size; x++, i++) {
+      const u = x / size,
+        v = y / size;
+      const patch = broad(u, v),
+        line = grain(u, v);
+      const seam = x % 128;
+      const lip = seam === 0 ? -1 : seam === 1 ? 0.3 : 0;
+      const pore = random() < 0.019 ? random() : 0;
+      const runoff =
+        Math.max(0, streaks(u, v) + 0.22 * patch) ** 2 * Math.exp(-v * 6);
+      const batch = [0, -6, 4, -2][Math.floor(x / 128)];
+      const tone =
+        224 +
+        batch +
+        11 * patch +
+        9 * line +
+        26 * (random() - 0.5) +
+        lip * 41 -
+        pore * 134 -
+        runoff * 47;
+      color.data.set(
+        [tone, tone - runoff * 3, tone - 2 - runoff * 6, 255],
+        i * 4,
+      );
+      heights[i] = lip * 2.2 - pore * 4 + line * 0.9 + random() * 0.82;
+    }
+  }
+  for (let y = 0, i = 0; y < size; y++) {
+    for (let x = 0; x < size; x++, i++) {
+      const dx =
+        heights[y * size + ((x + size - 1) % size)] -
+        heights[y * size + ((x + 1) % size)];
+      const dy =
+        heights[(i + size) % heights.length] -
+        heights[(i + heights.length - size) % heights.length];
+      const scale = 127.5 / Math.hypot(1, dx * 0.14, dy * 0.14);
+      normal.data.set(
+        [
+          127.5 + dx * 0.14 * scale,
+          127.5 + dy * 0.14 * scale,
+          127.5 + scale,
+          255,
+        ],
+        i * 4,
+      );
+    }
+  }
+  surface.putImageData(color, 0, 0);
+  relief.putImageData(normal, 0, 0);
+  const map = new T.CanvasTexture(surface.canvas);
+  const normalMap = new T.CanvasTexture(relief.canvas);
+  map.colorSpace = T.SRGBColorSpace;
+  for (const texture of [map, normalMap]) {
+    texture.wrapS = texture.wrapT = T.RepeatWrapping;
+    texture.anisotropy = 4;
+    texture.repeat.setScalar(1 / 4.8);
+  }
+  return { map, normalMap };
+}
