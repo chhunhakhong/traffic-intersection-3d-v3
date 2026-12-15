@@ -924,3 +924,60 @@ test("low sun uses the same sky and cached shadows across Compare", async ({
   await expect(page).toHaveURL(/night=1/);
   expect(new URL(page.url()).searchParams.has("low")).toBe(false);
 });
+
+test("column lightmap covers each face only in matching daylight", async ({
+  page,
+}) => {
+  test.setTimeout(90000);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const click = (name: string) =>
+    page.getByRole("button", { name, exact: true }).click();
+  const baked = () =>
+    page.evaluate(() => {
+      const { scene } = window.frame;
+      const column = scene.getObjectByName("shared/bridge/column") as Mesh<
+        import("three").BufferGeometry,
+        import("three").MeshStandardMaterial
+      >;
+      return [!!column.material.lightMap, column.material.vertexColors];
+    });
+  await click("Compare");
+  await expect.poll(baked).toEqual([true, false]);
+  const layout = await page.evaluate(() => {
+    const { scene } = window.frame;
+    const column = scene.getObjectByName("shared/bridge/column") as Mesh<
+      import("three").BufferGeometry,
+      import("three").MeshStandardMaterial
+    >;
+    const map = column.material.lightMap!;
+    const { uv2, position } = column.geometry.attributes;
+    const patches = new Set<number>();
+    // Check horizontal winding, padding and height at every quad seam.
+    for (let i = 0; i < position.count; i++) {
+      const patch = Math.floor(i / 24);
+      const u = uv2.getX(i) * 160 - 8 * (patch % 20);
+      const v = uv2.getY(i) * 160 - 20 * Math.floor(patch / 20);
+      if (
+        Math.abs(u - (i % 4 === 0 || i % 4 === 3 ? 2 : 6)) > 0.001 ||
+        Math.abs(
+          v - 2 - (16 * position.getY(i)) / position.getY(patch * 24 + 23),
+        ) > 0.001
+      )
+        throw Error("Column UV " + i);
+      patches.add(patch);
+    }
+    return [patches.size, map.channel, map.image.width, map.image.height];
+  });
+  expect(layout).toEqual([37 * 4, 2, 160, 160]);
+  await click("Site plan");
+  expect(await baked()).toEqual([false, true]);
+  await click("Driver");
+  expect(await baked()).toEqual([true, false]);
+  await click("Tools");
+  await click("Night");
+  expect(await baked()).toEqual([false, true]);
+  await click("Low sun");
+  expect(await baked()).toEqual([false, true]);
+  await click("Low sun");
+  expect(await baked()).toEqual([true, false]);
+});

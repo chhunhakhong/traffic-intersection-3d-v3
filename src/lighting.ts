@@ -1,3 +1,4 @@
+import { columnLighting } from "./bounce";
 import * as T from "three";
 import { roadFt } from "./finishes";
 import survey from "../data/trees.json";
@@ -12,9 +13,9 @@ const presets = {
     direction: [120, 140, 62],
     color: 0xfff2da,
     sun: 3.6,
-    fill: 1.1,
+    fill: 1.32,
     sky: 0xc6deff,
-    ground: 0xdbc9b6,
+    ground: 0xd5e0ec,
     exposure: 0.98,
   },
   low: {
@@ -112,6 +113,7 @@ export function lighting(
   // Reduce only the indirect fill below the deck. Derive distance to the
   // opening from the same site UVs on pavement and markings.
   const cover = { value: 0 };
+  const daylight = { value: 0 };
   const ground = new Set<T.MeshStandardMaterial>();
   scene.traverse((obj) => {
     if (obj instanceof T.Mesh && obj.material.roughnessMap?.channel === 1)
@@ -134,10 +136,11 @@ export function lighting(
     mat.onBeforeCompile = (shader, gl) => {
       previous.call(mat, shader, gl);
       shader.uniforms.cover = cover;
+      shader.uniforms.daylight = daylight;
       shader.uniforms.transverse = { value: transverse };
       shader.uniforms.skew = { value: skew };
       shader.fragmentShader =
-        "uniform float cover; uniform vec3 transverse, skew;\n" +
+        "uniform float cover, daylight; uniform vec3 transverse, skew;\n" +
         shader.fragmentShader.replace(
           "#include <lights_fragment_end>",
           `float q = dot(vec3(vRoughnessMapUv, 1.), transverse);
@@ -146,17 +149,25 @@ export function lighting(
          float gap = min(deckEdge, min(v - (${start}), ${end} - v));
          float covered = smoothstep(-10., 47., gap);
          irradiance *= 1. - cover * covered;
+         // Open curb faces pick up light from the sky and bright pavement.
+         // Keep the contact gradient at their feet and taper under the deck.
+         #ifdef USE_COLOR
+           float vertical = 1. - abs(transformNormalByInverseViewMatrix(geometryNormal, viewMatrix).y);
+           irradiance *= 1. + daylight * (1. - covered) * .8 * vertical;
+         #endif
          #include <lights_fragment_end>`,
         );
     };
   }
   let frame = 0;
   const illuminate = streetlights(site);
+  const columns = columnLighting(site.mainlanes, draw);
   const { paint } = site;
   const dry = { paint: paint.roughness, steel: site.steel.roughness };
   function set(preset: Lighting) {
     const night = preset === "night";
     const p = presets[preset];
+    daylight.value = Number(preset === "day");
     renderer.toneMapping = night ? T.NoToneMapping : T.ACESFilmicToneMapping;
     renderer.toneMappingExposure = p.exposure;
     haze.color.set(night ? 0x172541 : preset === "low" ? 0xe4c5ad : 0xc4ceda);
@@ -243,6 +254,13 @@ export function lighting(
   }
   function focus(x: number | undefined) {
     scene.fog = x === undefined ? null : haze;
+    const uniforms = sky.material.uniforms;
+    columns?.use(
+      site.mainlanes.visible &&
+        site.base.visible &&
+        !uniforms.night.value &&
+        !uniforms.low.value,
+    );
     cover.value =
       site.mainlanes.visible && !sky.material.uniforms.night.value ? 0.48 : 0;
     sun.target.position.set(x === undefined ? 0 : x > 0 ? 31 : -31, 0, 0);
@@ -257,6 +275,7 @@ export function lighting(
     focus,
     shadows,
     dispose() {
+      columns?.dispose();
       cancelAnimationFrame(frame);
       map?.dispose();
       for (const shadow of maps) shadow.dispose();

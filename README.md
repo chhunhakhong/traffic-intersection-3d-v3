@@ -46,7 +46,7 @@ For a closer review, **Site plan** hides the bridge. Tap a pole label for its pl
 
 | File | How to use it |
 |---|---|
-| [Offline HTML viewer](https://fraxinus1098.github.io/traffic-intersection-3d/SH249.html) · about 5.55 MB | Right-click the link and choose **Save link as**. Double-click the saved file to open it in a WebGL 2 browser. The model, tour, photos and plan layers are included. |
+| [Offline HTML viewer](https://fraxinus1098.github.io/traffic-intersection-3d/SH249.html) · about 5.61 MB | Right-click the link and choose **Save link as**. Double-click the saved file to open it in a WebGL 2 browser. The model, tour, photos and plan layers are included. |
 | [Google Earth KMZ](https://fraxinus1098.github.io/traffic-intersection-3d/SH249.kmz) | Open in Google Earth Pro. Turn on one layout at a time to explore pavement markings and simplified signal locations. |
 | [Existing GLB](https://fraxinus1098.github.io/traffic-intersection-3d/existing.glb) · [Proposed GLB](https://fraxinus1098.github.io/traffic-intersection-3d/proposed.glb) | Open either static model in a 3D viewer that supports GLB. |
 
@@ -65,6 +65,7 @@ Use Node 22.17+ and Python 3.10+. Run `npm ci`, then `npm run dev`. Local develo
 - `npm run check` validates the saved data. `npm run build` type-checks and builds the static viewer in `dist/`. Use `npm run preview` to serve it.
 - Run `npx playwright install chromium` once, then `npm test`. Screenshots go to `test-results/`. Run `python3 scripts/check.py --pdf` afterward with PyMuPDF 2.2 for plan overlays and residuals.
 - After building, install pyproj and run `npm run export` to add offline HTML, GLB, KMZ and credits to `dist/`. The export checks the offline file with networking disabled. Run `npm run gallery` to refresh the README images.
+- Daylight on the bridge columns uses a local lightmap shared by both layouts. The [Channel render instructions](VISUAL_PLAN.md#repeat-the-channel-render) cover offline Cycles stills and rebuilding the texture after bridge or lighting changes. The viewer, tests and exports work without Blender.
 - For intentional data revisions, use `python3 scripts/curbs.py` with Shapely 2.2 or `python3 scripts/paint.py` with Shapely 2.2 and PyMuPDF 2.2. Review the PDF drawing indices and test changes before publishing.
 
 [GitHub Actions](.github/workflows/pages.yml) builds and deploys the site from main. See the [project brief](PROJECT_BRIEF.md) and [working conventions](AGENTS.md).

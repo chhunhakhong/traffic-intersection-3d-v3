@@ -1,6 +1,6 @@
 # Making SH 249 at Spring Cypress Road look real
 
-**Phases 0–5 complete · Phase 6 is optional.** See the [approach and movement review](#approach-and-movement-review) for the four driver views, island walk, lighting and traffic cycle. Physical GPU timings remain open.
+**Phases 0–6 complete.** The [Phase 6 review](#phase-6-review) covers the matched Channel render and bridge lighting. The [approach and movement review](#approach-and-movement-review) covers the four driver views, island walk and traffic cycle. Physical GPU timings remain open.
 
 **Desktop only for this and future sessions.** Use 1480 × 860 at device scale 1 for the reference frames. Focus visual design, performance work and screenshot review on desktop. Skip mobile tuning and manual phone or portrait review. Existing automated coverage can stay in place.
 
@@ -232,16 +232,49 @@ The table compares a fresh run of the saved Phase 3 build with two runs of the u
 
 Idle rendering stopped. The initial cold median increased by about 25% over the control. The repeat reduced that gap to 5%, with median motion intervals 5–12% longer than the control. Compare and demo p95 intervals remained higher in both runs. Each ten-second run provided only 14–19 frames, so p95 represents the slowest frame. Physical GPU testing remains open, particularly for divider drags and playback.
 
-### 6 · Optional high-detail rendering and baked light
+### 6 · High-detail rendering and baked light
 
 The useful idea in the supplied lighting breakdown is the division of work. Compute light bouncing between fixed surfaces once, store it in a texture called a lightmap, then draw direct sunlight, shadows and reflections as the viewer runs. This is most promising under the bridge, where the sky is blocked and bounced light matters. A single daylight bake loses its value when the sun moves or the deck disappears in Site plan.
 
-1. **One matched render.** Start from the generated Proposed GLB and the Channel camera. [The export](scripts/model.ts) contains the base and one condition. It omits the backdrop, camera, viewer lighting, custom reflections and demo. Transfer the missing context from the same site builder and save camera position, forward/up, projection, viewport crop, sun, material settings, asset versions and revision alongside the render. Check metre scale, axes and screen positions of the pole, ramp and fascia before judging light. Remove duplicated painted-in shade where the renderer computes it.
-2. **Decide where the result belongs.** Compare one Cycles frame at browser resolution against the best web frame. If the improvement is primarily in the background or surfaces, fix those upstream. If the shade is visibly richer, test a small bake. If only a presentation needs the extra quality, produce paired Existing and Proposed 4K stills from the same camera. Test a short sequence for flicker before rendering the full walk. Include condition, illustrative status and credits.
-3. **Bake one bay only if justified.** Follow the [Cycles baking workflow](https://docs.blender.org/manual/en/latest/render/cycles/baking.html?highlight=bake) to compute indirect diffuse light offline. Use shared static bridge geometry and neutral pavement. Exclude direct sunlight, surface color, changing equipment, markings and actors. Keep sun shadows and reflections live. Use a padded, non-overlapping lightmap layout matched to the runtime mesh. [Ground UVs](src/surfaces.ts) already use `uv1` for site variation. Preserve it. Check orientation, seams, brightness and whether the old fill or vertex shade needs to be reduced.
-4. **Keep or discard.** Disable mismatched bakes at night, at other sun angles and when the bridge is hidden. Invalidate on changes to geometry, lighting or material inputs. Reject the bake if it leaves ghost shadows, adds inconspicuous detail or costs too much to distribute. Consider light probes for moving vehicles only if they visibly fail to enter shade. Screen-space ambient occlusion can help small contacts but can produce halos and divider artifacts. Test it separately.
+- [x] **One matched render.** Start from the generated Proposed GLB and the Channel camera. [The export](scripts/model.ts) contains the base and one condition. It omits the backdrop, camera, viewer lighting, custom reflections and demo. Transfer the missing context from the same site builder and save camera position, forward/up, projection, viewport crop, sun, material settings, asset versions and revision alongside the render. Check metre scale, axes and screen positions of the pole, ramp and fascia before judging light. Remove duplicated painted-in shade where the renderer computes it.
+- [x] **Decide where the result belongs.** Compare one Cycles frame at browser resolution against the best web frame. If the improvement is primarily in the background or surfaces, fix those upstream. If the shade is visibly richer, test a small bake. If only a presentation needs the extra quality, produce paired Existing and Proposed 4K stills from the same camera. Test a short sequence for flicker before rendering the full walk. Include condition, illustrative status and credits.
+- [x] **Bake one bay only if justified.** Follow the [Cycles baking workflow](https://docs.blender.org/manual/en/latest/render/cycles/baking.html?highlight=bake) to compute indirect diffuse light offline. Use shared static bridge geometry and neutral pavement. Exclude direct sunlight, surface color, changing equipment, markings and actors. Keep sun shadows and reflections live. Use a padded, non-overlapping lightmap layout matched to the runtime mesh. [Ground UVs](src/surfaces.ts) already use `uv1` for site variation. Preserve it. Check orientation, seams, brightness and whether the old fill or vertex shade needs to be reduced.
+- [x] **Keep or discard.** Disable mismatched bakes at night, at other sun angles and when the bridge is hidden. Invalidate on changes to geometry, lighting or material inputs. Reject the bake if it leaves ghost shadows, adds inconspicuous detail or costs too much to distribute. Consider light probes for moving vehicles only if they visibly fail to enter shade. Screen-space ambient occlusion can help small contacts but can produce halos and divider artifacts. Test it separately.
 
 No custom path tracer is planned. Reconsider one only if a repeatable offline bake proves valuable and an existing baker cannot handle a demonstrated requirement.
+
+### Phase 6 review
+
+**Kept the daylight bake on the columns.** The working tree started at `97887ab`. At Channel, the 1480 × 860 desktop viewport contains a 1480 × 744 drawing area starting at y = 77. [The capture](scripts/channel.mjs) records the camera, projection, crop, lights, texture inputs and source revision. After importing the Proposed GLB, [the renderer](scripts/render_channel.py) checked the camera against a fitting on pole A, ramp 3 and the fascia. The largest screen error was 0.00026 px. This measures agreement between renderers, independent of field registration.
+
+Open `visual-review/phase6/index.html` in this working copy to compare the two browser frames, inspect the bridge detail and slide between the 4K stills. Compare `phase5/web.png` with `proposed.png` in that folder for the original lighting study. The Cycles frame shows cooler, brighter outer faces beside a much darker opening. The leading curb also receives more light from the pavement. Thin shadows under the painted bars revealed their WebGL depth offset. The presentation renderer now excludes the flat paint from shadow casting. The browser retains its sharper markings and distance haze. It uses more daylight fill and a stronger contribution on exposed curb faces.
+
+The first bake isolated the opening between bents C and N. Compare the supports on the right of that opening in `pilot-channel.png` and `full-channel.png`. The black patches outside the pilot were unassigned faces. The accepted map covers all 37 shafts so walking through an adjacent bay keeps the same lighting model. See `full-eb.png`, `full-bay.png` and `full-inside.png`. The strongest change is the separation between the outermost shaft and the receding row. The small texture softens fine detail near the cap. Beams and pavement still use approximate fill. No plan coordinates, grades or equipment changed.
+
+The [baker](scripts/bake_columns.py) separates diffuse bounce from a sky-only pass with the sun switched off. Both exclude receiver colour, markings, vehicles and layout-specific equipment. The viewer uses [a separate UV channel](src/bounce.ts) and a single shared material for the two sides of Compare. Changing lighting or hiding the deck restores the original material. Vite checks the [input hashes](data/column-light.json) on start and build. Missing or stale inputs leave both conditions on procedural shading. The 15,733-byte PNG is embedded locally in both editions. Direct sunlight, shadows and reflections remain live. See the [lighting assumptions](ASSUMPTIONS.md#daylight-under-the-bridge).
+
+The static study answered the lighting question. No film, screen-space occlusion or second interactive renderer was needed. The 16 s walk stays interactive. The locally rendered 4K pair keeps the centre ray and vertical field of view, trimming the sides equally for 16:9. Labels and source credits travel with both presentation frames. The backdrop, sky capture and intermediate files stay outside the public viewer and model downloads.
+
+Full-frame denoising stopped on this machine after Cycles had written both 3840 × 2160 buffers. The saved stills use those buffers with Open Image Denoise on the CPU in a separate step, then AgX and the Blender credit stamp. Existing used 8 samples and Proposed used 12. The repeat script renders four overlapping regions with a 64 px margin on interior edges. It denoises each region before compositing and applying the display transform. A 960 × 540 trial checked the assembly and framing. Small differences in grain are expected.
+
+The data check and production build passed. All 20 Playwright tests passed across runs, including the WB stop pixel comparison, the layout of all 148 column faces and the lighting switches. Two navigation tests and the timed walk needed separate runs during offline rendering. The PDF audit covered all 12 arm tips and 34 heads. A fresh capture reproduced the sky and the full column bake byte for byte. The 5,609,548-byte offline HTML opened with the network disabled. Both GLBs passed validation with zero errors and warnings. Image packing order changed, but the mesh buffers, individual images and other glTF records matched the previous export. The KMZ contained identical KML.
+
+#### Repeat the Channel render
+
+Use the normal project setup, including Playwright Chromium and pyproj. Only offline rendering and rebuilding the accepted lightmap need the Blender Python package. The commands below use a separate Python 3.11 environment. Keep the viewer’s regular Python environment active for the export.
+
+```sh
+npm run build
+npm run export
+node scripts/channel.mjs
+python3.11 -m venv visual-review/cycles
+visual-review/cycles/bin/python -m pip install bpy==4.5.3 Pillow
+visual-review/cycles/bin/python scripts/render_channel.py proposed --samples 8
+visual-review/cycles/bin/python scripts/render_channel.py existing --uhd --samples 8
+visual-review/cycles/bin/python scripts/render_channel.py proposed --uhd --samples 12
+```
+
+The captures and settings are written under `visual-review/phase6/`. A fresh capture replaces the current web reference. Save a copy first for a before-and-after comparison. Use `visual-review/cycles/bin/python scripts/bake_columns.py --trial` for the one-bay texture or omit the flag to inspect the full texture. Use `--accept` to regenerate the viewer PNG and manifest from the current export and capture. Restart Vite after changing bake inputs. Check the application again in Channel, EB stop and Compare, including switches to Low sun, Night and Site plan.
 
 ## How to judge and ship each phase
 
@@ -258,7 +291,7 @@ No custom path tracer is planned. Reconsider one only if a repeatable offline ba
 
 ## Next session
 
-> Continue on desktop only. If a higher-detail presentation is needed, begin Phase 6 with one matched Proposed Channel still. Compare it with the Phase 5 browser frame before deciding on baked light. Keep field calibration and physical desktop GPU measurements open.
+> The visual update is complete. Rebuild the daylight map if the bridge or lighting inputs change. Field calibration and physical GPU measurements remain separate open questions.
 
 At the end of each session, mark only accepted items, update the next action above and leave a short entry below. Include the revision, views compared, evidence location, results, rejected alternatives and remaining uncertainty.
 
@@ -270,3 +303,4 @@ At the end of each session, mark only accepted items, update the next action abo
 | Phases 2–3 on `ca2d937` | Compared both junctions, the island walk, H/R, night and matched photo poses. Kept the interactive daylight and bridge shading. See `visual-review/phase3/`. | Phase 4 approaches. The southbound photo discrepancy and physical GPU timings remain open. |
 | Desktop review on `ca2d937` | Verified the 12 credited screenshots, nine comparison pairs and cached low-sun shadows. Repeated the desktop timings. | Keep future visual work desktop-only, beginning with Phase 4. |
 | Phases 4–5 on `d71e2b1` | Reviewed four approaches, Overview, photo pairs, night, Low sun and both motion sequences in `visual-review/phase5/`. Replaced straight extensions that crossed measured trunks. Kept dry lighting and the original 52 s schedule. | Optional Phase 6 Channel still. Check Compare and demo timing on a physical GPU. The southbound photo discrepancy remains open. |
+| Phase 6 on `97887ab` | Matched Channel in Cycles, tested one bay, then kept a shared daylight map for 37 columns. Compared Channel, EB stop and under-deck views in `visual-review/phase6/`. | Visual work complete. The southbound photo discrepancy and physical GPU timings remain open. |
