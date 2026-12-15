@@ -73,7 +73,7 @@ Read the [source notes and credits](SOURCE_DATA.md), [modeling assumptions](ASSU
 Use Node 22.17+ and Python 3.10+. Run `npm ci`, then `npm run dev`. Local development requires no publishing credentials or external data services.
 
 - `npm run check` validates the saved data. `npm run build` type-checks and builds the static viewer in `dist/`. Use `npm run preview` to serve it.
-- Run `npx playwright install chromium` once, then `npm test`. Screenshots go to `test-results/`. Run `python3 scripts/check.py --pdf` afterward with PyMuPDF 2.2 for plan overlays and residuals.
+- Run `npx playwright install chromium` once, then `npm test`. Publishing skips the timing-sensitive `tests/movement.spec.ts`, so run the full suite locally after changing movement or the bridge. Screenshots go to `test-results/`. Run `python3 scripts/check.py --pdf` afterward with PyMuPDF 2.2 for plan overlays and residuals.
 - After building, install pyproj and run `npm run export` to add offline HTML, GLB, KMZ and credits to `dist/`. The export checks the offline file with networking disabled. Run `npm run gallery` to refresh the README images.
 - Daylight on the bridge columns uses a local lightmap shared by both layouts. The [Channel render instructions](VISUAL_PLAN.md#repeat-the-channel-render) cover offline Cycles stills and rebuilding the texture after bridge or lighting changes. The viewer, tests and exports work without Blender.
 - For intentional data revisions, use `python3 scripts/curbs.py` with Shapely 2.2 or `python3 scripts/paint.py` with Shapely 2.2 and PyMuPDF 2.2. Review the PDF drawing indices and test changes before publishing.
