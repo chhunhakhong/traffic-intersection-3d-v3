@@ -733,11 +733,15 @@ output {
   right: auto;
   left: 2.3vw;
 }
-.inset button {
+.inset {
   background: #101e2bee;
   border: 1px solid #ffffff42;
-  padding: 7px;
   border-radius: 9px;
+}
+.inset button {
+  display: block;
+  width: 100%;
+  padding: 7px;
   font-size: 11px;
 }
 .inset span {
@@ -752,7 +756,8 @@ output {
 .inset svg {
   width: min(208px, 37vw);
   height: min(101px, 18vw);
-  margin-top: 6px;
+  margin: 0 7px 7px;
+  cursor: crosshair;
   background: #677d8e;
   border-radius: 4px;
 }
@@ -845,5 +850,76 @@ output {
 @media (prefers-reduced-motion: reduce) {
   .fullscreen :is(header, section nav, aside, .labels, .inset) {
     transition: none;
+  }
+}
+
+/* Movement */
+main:focus {
+  outline: none;
+}
+.street canvas {
+  cursor: grab;
+}
+.street canvas:active {
+  cursor: grabbing;
+}
+.legend {
+  position: absolute;
+  bottom: 88px;
+  left: 3vw;
+  width: 244px;
+  padding: 12px 15px;
+  pointer-events: none;
+  background: #101e2bee;
+  border: 1px solid #ffffff33;
+  border-radius: 10px;
+  box-shadow: 0 3px 14px #07121e25;
+}
+.legend small {
+  font-size: 10px;
+  text-transform: uppercase;
+}
+.legend dl {
+  display: grid;
+  gap: 5px;
+  margin: 8px 0 0;
+  font-size: 12px;
+}
+.legend dl div {
+  display: grid;
+  grid-template-columns: 92px 1fr;
+  gap: 8px;
+}
+.legend dt {
+  color: var(--accent);
+  font-weight: 600;
+}
+.legend dd {
+  margin: 0;
+}
+section:has(.legend) .inset.left {
+  left: calc(3vw + 256px);
+}
+@media (max-height: 760px) {
+  .legend {
+    padding: 8px 12px;
+  }
+  .legend dl {
+    gap: 1px;
+    margin-top: 4px;
+    font-size: 11px;
+  }
+}
+@media (max-width: 850px), (max-height: 520px), (hover: none) {
+  .legend {
+    display: none;
+  }
+  section:has(.legend) .inset.left {
+    left: 2.3vw;
+  }
+}
+@media (max-width: 850px) {
+  .actions .help-toggle {
+    display: none;
   }
 }

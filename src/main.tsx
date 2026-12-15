@@ -16,6 +16,7 @@ import {
   type Display,
 } from "./viewer";
 import type { Lighting } from "./lighting";
+import { moveKeys, type Travel } from "./movement";
 import { LocationInset } from "./location";
 import "./style.css";
 
@@ -171,6 +172,17 @@ const summaries = [24, 25].map((sheet) => {
   );
 });
 const more = views.filter((v) => !primary.includes(v));
+const shortcuts = [
+  ["W A S D", "Move"],
+  ["Drag / arrows", "Look around"],
+  ["Shift", "Go faster"],
+  ["F", "Walk or fly"],
+  ["Space / C", "Fly up / down"],
+  ["R", "Back to start"],
+  ["Scroll", "Zoom"],
+  ["V", "Hold for Existing"],
+  ["H", "Hide this list"],
+];
 type Selected = { condition: Condition; id: string };
 
 function App() {
@@ -196,6 +208,8 @@ function App() {
     viewer.current?.setLighting(next);
   }
   const [walking, setWalking] = useState(false);
+  const [travel, setTravel] = useState<Travel>("");
+  const [help, openHelp] = useState(true);
   const [demo, setDemo] = useState(false);
   const [photo, setPhoto] = useState<Photo | "">(initialPhoto ?? "");
   const [sheet, setSheet] = useState<Sheet | "">(
@@ -290,6 +304,10 @@ function App() {
           site,
           marker.current!,
           (condition, id) => select({ condition, id }),
+          (next) => {
+            setTravel(next);
+            if (next) setResult([]);
+          },
         );
         viewer.current = scene;
         if (phase !== "proposed") scene.show(phase, false);
@@ -306,7 +324,13 @@ function App() {
           scene.sheet(sheet, opacity);
         }
         if (photo) scene.setPhoto(photo);
-        else scene.pose(query.get("pose") ?? undefined);
+        else {
+          const shared = query.get("travel");
+          scene.pose(
+            query.get("pose") ?? undefined,
+            shared === "walk" || shared === "fly" ? shared : "",
+          );
+        }
         setStatus("");
       })
       .catch((error) => {
@@ -336,8 +360,10 @@ function App() {
     if (mode === "split") params.set("divider", String(split));
     if (!labels) params.set("labels", "off");
     if (light !== "day") params.set(light, "1");
-    if (exact && viewer.current && !photo)
+    if (exact && viewer.current && !photo) {
       params.set("pose", viewer.current.pose());
+      if (travel) params.set("travel", travel);
+    }
     return url.href;
   }
   async function share() {
@@ -395,6 +421,7 @@ function App() {
   useEffect(() => {
     function release() {
       setPreview(false);
+      viewer.current?.release();
     }
     function keys(e: KeyboardEvent) {
       if (
@@ -407,6 +434,47 @@ function App() {
       )
         return;
       if (e.key.toLowerCase() === "v" && previewAllowed) setPreview(true);
+      if (e.code === "KeyH" && !e.repeat) openHelp((on) => !on);
+      // Return focus to the scene so Space flies instead of pressing the
+      // last button used.
+      if (moveKeys.includes(e.code) || e.code === "KeyF")
+        document.querySelector("main")!.focus({ preventScroll: true });
+      if (!photo && moveKeys.includes(e.code)) {
+        if (!close && (measuring || sheet || picked)) {
+          // Keep the overhead review in place and pan across it.
+          viewer.current?.navigate(
+            ["ArrowUp", "ArrowLeft", "ArrowDown", "ArrowRight"][
+              moveKeys.indexOf(e.code)
+            ],
+          );
+          return;
+        }
+        if (e.repeat) return;
+        stopTour();
+        if (!close) {
+          // Step down to the nearest sidewalk. The traffic demo keeps running.
+          const start = view === "Northbound" ? "NB walk" : "Crosswalk";
+          select(null);
+          expand(false);
+          setView(start);
+          viewer.current?.goto(start);
+        }
+        viewer.current?.press(e.code);
+      }
+      if (!photo && close && !e.repeat) {
+        const control =
+          e.target instanceof Element && e.target.closest("button, a, summary");
+        if (
+          /^(Shift(Left|Right)|KeyC)$/.test(e.code) ||
+          (e.code === "Space" && !control)
+        )
+          viewer.current?.press(e.code);
+        if (e.code === "KeyF" || e.code === "KeyR") {
+          stopTour();
+          if (e.code === "KeyF") viewer.current?.fly();
+          else viewer.current?.returnHome();
+        }
+      }
       if (
         !(e.target instanceof HTMLInputElement) &&
         !photo &&
@@ -421,11 +489,15 @@ function App() {
         ].includes(e.key)
       ) {
         e.preventDefault();
-        viewer.current?.navigate(e.key);
+        const turning = close && e.key.startsWith("Arrow");
+        // Respond to a tap at once, then turn smoothly while held.
+        if (!turning || !e.repeat) viewer.current?.navigate(e.key);
+        if (turning && !e.repeat) viewer.current?.press(e.code);
       }
     }
     function up(e: KeyboardEvent) {
-      if (e.key.toLowerCase() === "v") release();
+      if (e.key.toLowerCase() === "v") setPreview(false);
+      viewer.current?.release(e.code);
     }
     window.addEventListener("keydown", keys);
     window.addEventListener("keyup", up);
@@ -437,7 +509,7 @@ function App() {
       window.removeEventListener("blur", release);
       document.removeEventListener("visibilitychange", release);
     };
-  }, [status, photo, previewAllowed]);
+  }, [status, photo, previewAllowed, close, view, measuring, sheet, picked]);
   function reset() {
     setPreview(false);
     select(null);
@@ -485,7 +557,7 @@ function App() {
       <button
         key={v}
         disabled={!!status}
-        aria-pressed={view === v && !photo}
+        aria-pressed={view === v && !photo && !travel}
         title={captions[v][0]}
         onClick={() => {
           stopTour();
@@ -513,6 +585,11 @@ function App() {
         (preview ? " preview" : "")
       }
       onPointerDownCapture={() => setPreview(false)}
+      onClick={(e) => {
+        // After a mouse click, hand the keyboard back to the scene.
+        if (e.detail && (e.target as Element).closest("button"))
+          e.currentTarget.focus({ preventScroll: true });
+      }}
       onKeyDown={(e) => {
         if (e.key === "Escape") {
           setPreview(false);
@@ -595,6 +672,16 @@ function App() {
             Share
           </button>
           <button
+            className="help-toggle"
+            disabled={!!status}
+            aria-label="Controls"
+            aria-pressed={help}
+            title="Show or hide the controls list (H)"
+            onClick={() => openHelp(!help)}
+          >
+            Controls
+          </button>
+          <button
             onClick={fullscreen}
             aria-label={full ? "Exit fullscreen" : "Fullscreen"}
           >
@@ -605,7 +692,11 @@ function App() {
       <section>
         <div
           ref={host}
-          className={"stage" + (measuring ? " measure" : "")}
+          className={
+            "stage" +
+            (measuring ? " measure" : "") +
+            (close && !photo ? " street" : "")
+          }
           onPointerDown={(e) => (down.current = [e.clientX, e.clientY])}
           onPointerUp={(e) => {
             if (
@@ -625,7 +716,24 @@ function App() {
           marker={marker}
           visible={close && !photo && !tools}
           left={mode === "split" && split > 0.7}
+          jump={(x, y) => {
+            stopTour();
+            viewer.current?.jump(x, y);
+          }}
         />
+        {help && !photo && (
+          <div className="legend" role="region" aria-label="Controls list">
+            <small>Getting around</small>
+            <dl>
+              {shortcuts.map(([keys, action]) => (
+                <div key={keys}>
+                  <dt>{keys}</dt>
+                  <dd>{action}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        )}
         {preview && (
           <div className="preview-note">Existing · Release to return</div>
         )}
@@ -734,7 +842,7 @@ function App() {
                   viewer.current?.screenshot(
                     [
                       "SH 249",
-                      photo ? "Street photo" : view,
+                      photo ? "Street photo" : travel ? "Explore" : view,
                       label,
                       sheet && "Sheet " + sheet,
                       light === "night" && "Illustrative night",
@@ -1086,6 +1194,17 @@ function App() {
               <span>Heads {inspected.heads.map((h) => h.id).join(", ")}</span>
               <span>Plan XY ({inspected.xy.join(", ")}) ft</span>
             </>
+          ) : travel ? (
+            <>
+              <small>Exploring</small>
+              <strong>{travel === "fly" ? "Flying" : "Walking"}</strong>
+              <span>
+                {travel === "fly"
+                  ? "Space up · C down · F to walk"
+                  : "5 ft 6 in eye height · F to fly"}
+              </span>
+              <span>R to return to the start</span>
+            </>
           ) : (
             <>
               <small>{sheet ? "Sheet " + sheet + " · TxDOT" : area}</small>
@@ -1155,7 +1274,7 @@ function App() {
           <button
             aria-expanded={expanded}
             aria-controls="extra"
-            aria-pressed={more.includes(view)}
+            aria-pressed={more.includes(view) && !travel}
             onClick={() => expand(!expanded)}
           >
             More ▴
@@ -1174,10 +1293,14 @@ function App() {
         <span>
           {photo
             ? "Photo registration is approximate · Select a camera to leave"
-            : (close ? "" : "Select a pole · ") +
-              "Drag to orbit · Right-drag to pan · Arrows to " +
-              (close ? "look" : "pan") +
+            : (close
+                ? "WASD to move · Drag or arrows to look"
+                : "Select a pole · Drag to orbit · Right-drag or arrows to pan · " +
+                  (measuring || sheet || picked
+                    ? "WASD to pan"
+                    : "WASD to walk")) +
               " · Scroll or ± to zoom" +
+              (help ? "" : " · H for controls") +
               (previewAllowed ? " · Hold V for Existing" : "")}
         </span>
         <span className="disclaimer">

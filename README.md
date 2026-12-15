@@ -33,8 +33,8 @@ Try **Compare** and drag the divider across the road. Hold **V** for a quick loo
 ## How to explore
 
 1. Choose **Tour** and press **Play** for a seven-stop walkthrough. Use **Next** to go at your own pace.
-2. Choose **Driver** for the westbound stop or **Pedestrian** for the west crossing. **More** groups all four driving directions and three crossings. The **Location** map shows your position and facing direction. Select it to collapse or expand it.
-3. Drag to look around. Pinch, scroll or use **+** and **−** to zoom. The arrow keys turn your gaze at street level and pan overhead. You can also pan with two fingers or the right mouse button. Select the same view again to reset it.
+2. Choose **Driver** for the westbound stop or **Pedestrian** for the west crossing. **More** groups all four driving directions and three crossings. The **Location** map shows your position and facing direction. Click the map to jump to a spot, or select its title to collapse or expand it.
+3. Move with **W A S D** and drag to look around. Hold **Shift** to go faster. Press **F** to fly, with **Space** for up and **C** for down, and **F** again to walk. **R** returns you to the starting point. From an overhead view, W A S D takes you down to a sidewalk. The controls list stays on screen. Press **H** to hide or show it. Pinch, scroll or use **+** and **−** to zoom. Arrow keys turn your gaze at street level and pan overhead. Overhead, you can also pan with two fingers or the right mouse button. Select the same view again to reset it.
 4. Choose **Tools → Walk to island** for a 16-second walk across the turn lane. Drag to stop along the way. For the moving example above, choose **Pedestrian**, then **Tools → Traffic demo**. Traffic starts only on request. Select **×** to restore static signals.
 5. Choose **Tools → Low sun** for longer shadows or **Night** for illustrative street lighting. Select the active option again for neutral daylight. **Share** copies a link to your camera position. **Tools → Save PNG** downloads the scene with credits. In fullscreen, move the pointer or press **Tab** to bring back the controls.
 

@@ -3,6 +3,7 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { contacts, lighting, type Lighting } from "./lighting";
 import { saveScreenshot } from "./screenshot";
 import { demonstration } from "./demonstration";
+import { movement, type Travel } from "./movement";
 import { review, sightlines, type Sheet, type Photo } from "./review";
 import south from "../data/southbound.json";
 import cameras from "../data/cameras.json";
@@ -33,6 +34,7 @@ export function createViewer(
   site: Awaited<ReturnType<typeof loadSite>>,
   marker: SVGGElement,
   inspect: (phase: Condition, id: string) => void,
+  travelled: (travel: Travel) => void,
 ) {
   const renderer = new T.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -304,6 +306,92 @@ export function createViewer(
     renderer.setSize(w, h);
     if (refresh) draw();
   }
+  // Street views turn in place. Overhead views keep the orbit controls.
+  function look(yaw: number, pitch: number) {
+    const offset = camera.position.clone().sub(controls.target);
+    const polar = new T.Spherical().setFromVector3(offset);
+    polar.theta -= yaw;
+    polar.phi = T.MathUtils.clamp(
+      polar.phi + pitch,
+      0.05,
+      controls.maxPolarAngle,
+    );
+    controls.target.copy(camera.position).sub(offset.setFromSpherical(polar));
+    camera.lookAt(controls.target);
+  }
+  function magnify(factor: number) {
+    camera.zoom = T.MathUtils.clamp(
+      camera.zoom * factor,
+      controls.minZoom,
+      controls.maxZoom,
+    );
+    camera.updateProjectionMatrix();
+    draw();
+  }
+  const mover = movement({
+    site,
+    camera: perspective,
+    target: controls.target,
+    phases: () =>
+      mode === "existing" || mode === "proposed"
+        ? [mode]
+        : mode === "changes"
+          ? ["proposed"]
+          : ["existing", "proposed"],
+    look,
+    // The traffic loop already draws every frame.
+    draw: () => {
+      if (!simulation?.group.visible) draw();
+    },
+    changed: travelled,
+  });
+  const onStreet = () => camera === perspective && !photo;
+  const canvas = renderer.domElement;
+  const pointers = new Map<number, { x: number; y: number }>();
+  const spread = () => {
+    const [a, b] = [...pointers.values()];
+    return Math.hypot(a.x - b.x, a.y - b.y);
+  };
+  canvas.addEventListener("pointerdown", (e) => {
+    if (!onStreet()) return;
+    stopMotion();
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    canvas.setPointerCapture(e.pointerId);
+  });
+  canvas.addEventListener("pointermove", (e) => {
+    const from = pointers.get(e.pointerId);
+    if (!from || !onStreet()) return;
+    const before = pointers.size === 2 ? spread() : 0;
+    const dx = e.clientX - from.x,
+      dy = e.clientY - from.y;
+    from.x = e.clientX;
+    from.y = e.clientY;
+    if (before) magnify(spread() / before);
+    else if (pointers.size === 1) {
+      // Keep the grabbed point close to the pointer at any zoom.
+      const scale =
+        T.MathUtils.degToRad(perspective.fov) /
+        (host.clientHeight * camera.zoom);
+      look(-dx * scale, dy * scale);
+      draw();
+    }
+  });
+  for (const type of ["pointerup", "pointercancel"] as const)
+    canvas.addEventListener(type, (e) => pointers.delete(e.pointerId));
+  canvas.addEventListener("contextmenu", (e) => {
+    if (onStreet()) e.preventDefault();
+  });
+  canvas.addEventListener(
+    "wheel",
+    (e) => {
+      if (!onStreet()) return;
+      e.preventDefault();
+      magnify(Math.exp(-T.MathUtils.clamp(e.deltaY, -200, 200) * 0.0012));
+    },
+    { passive: false },
+  );
+  // A shared link becomes the starting point until another view is chosen.
+  let home: { pose: string; travel: Travel } | undefined;
   let finishWalk: (() => void) | undefined;
   function stopMotion() {
     cancelAnimationFrame(transition);
@@ -312,6 +400,8 @@ export function createViewer(
   }
   function goto(next: View, smooth = false) {
     stopMotion();
+    mover.reset();
+    home = undefined;
     const fromSpan = ortho.top / ortho.zoom;
     const from = camera.position.clone(),
       focus = controls.target.clone();
@@ -319,7 +409,6 @@ export function createViewer(
     portrait = host.clientWidth / host.clientHeight < 0.88;
     photo = "";
     bridgeDepth.visible = false;
-    controls.enabled = true;
     site.base.visible = true;
     site.pavement.existing.visible = mode !== "changes";
     site.pavement.proposed.visible = true;
@@ -327,9 +416,10 @@ export function createViewer(
     overlay.sheet("", 0);
     view = next;
     const detail = isPerspective(view);
+    controls.enabled = !detail;
     camera = detail ? perspective : ortho;
     controls.object = camera;
-    controls.maxPolarAngle = detail ? Math.PI * 0.68 : Math.PI / 2 - 0.008;
+    controls.maxPolarAngle = detail ? Math.PI - 0.05 : Math.PI / 2 - 0.008;
     sky.visible = horizon.visible = detail;
     site.street.visible = detail;
     site.backdrop.visible = detail || view === "Overview";
@@ -459,6 +549,8 @@ export function createViewer(
       goto(view);
       return;
     }
+    stopMotion();
+    mover.reset();
     photo = id;
     bridgeDepth.visible = true;
     scene.background = overlay.photo(id, photograph);
@@ -490,25 +582,13 @@ export function createViewer(
     const dx = Number(key === "ArrowRight") - Number(key === "ArrowLeft");
     const dy = Number(key === "ArrowUp") - Number(key === "ArrowDown");
     if (!dx && !dy) {
-      camera.zoom = T.MathUtils.clamp(
-        camera.zoom * (key === "-" ? 1 / 1.12 : 1.12),
-        controls.minZoom,
-        controls.maxZoom,
-      );
-      camera.updateProjectionMatrix();
-      draw();
+      magnify(key === "-" ? 1 / 1.12 : 1.12);
       return;
     }
     if (camera === perspective) {
-      const offset = camera.position.clone().sub(controls.target);
-      const polar = new T.Spherical().setFromVector3(offset);
-      polar.theta -= dx * 0.065;
-      polar.phi = T.MathUtils.clamp(
-        polar.phi + dy * 0.045,
-        0.05,
-        controls.maxPolarAngle,
-      );
-      controls.target.copy(camera.position).sub(offset.setFromSpherical(polar));
+      look(dx * 0.065, dy * 0.045);
+      draw();
+      return;
     } else {
       const right = new T.Vector3().setFromMatrixColumn(camera.matrixWorld, 0);
       const forward = new T.Vector3().crossVectors(camera.up, right);
@@ -521,7 +601,7 @@ export function createViewer(
     }
     controls.update();
   }
-  function pose(value?: string) {
+  function pose(value?: string, travel: Travel = "") {
     if (value) {
       const numbers = value.split(",").map(Number);
       if (
@@ -535,6 +615,10 @@ export function createViewer(
         camera.zoom = numbers[6];
         camera.updateProjectionMatrix();
         controls.update();
+        if (camera === perspective) {
+          mover.reset(travel);
+          home = { pose: value, travel };
+        }
         draw();
       }
     }
@@ -575,6 +659,7 @@ export function createViewer(
   const observer = new ResizeObserver(() => resize());
   observer.observe(host);
   function dispose() {
+    mover.stop();
     cancelAnimationFrame(transition);
     cancelAnimationFrame(animation);
     overlay.dispose();
@@ -617,6 +702,28 @@ export function createViewer(
     walk,
     stopMotion,
     navigate,
+    press(key: string) {
+      if (!onStreet()) return;
+      stopMotion();
+      mover.press(key);
+    },
+    release: mover.release,
+    fly() {
+      if (!onStreet()) return;
+      stopMotion();
+      mover.toggleFlight();
+    },
+    jump(xFt: number, yFt: number) {
+      if (!onStreet()) return;
+      stopMotion();
+      mover.jump(xFt, yFt);
+    },
+    returnHome() {
+      if (!onStreet()) return;
+      const start = home;
+      goto(view);
+      if (start) pose(start.pose, start.travel);
+    },
     screenshot(caption: string) {
       render();
       saveScreenshot(renderer.domElement, mode, split, photo, caption);

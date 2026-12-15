@@ -31,6 +31,24 @@ const point = (s: number, q: number, z: number) => [
 export const bridgeLimits = [-235, 207] as const;
 export const deckHalfFt = half;
 
+// Deck and lowest cap elevations at a plan position, for camera collisions.
+export function bridgeAt(x: number, y: number) {
+  const deckFt = height((x - cx) * ax + (y - cy) * ay);
+  return { deckFt, soffitFt: deckFt - structure - 3 };
+}
+// Plan outline of the deck between two skew stations.
+export function bridgeOutline(from: number, to: number) {
+  return [
+    [from, -half],
+    [from, half],
+    [to, half],
+    [to, -half],
+  ].map(([v, q]) => {
+    const s = station(v, q);
+    return [cx + s * ax + q * nx, cy + s * ay + q * ny];
+  });
+}
+
 // The backdrop continues the sampled grade, then drops to meet the aerial.
 // The outermost point on each side follows the existing bank toe.
 export function bridgeSection(limit: number, distanceFt: number, q: number) {

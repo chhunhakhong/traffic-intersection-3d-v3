@@ -183,6 +183,7 @@ async function capture(page, name) {
   await page.screenshot({
     path: dir + "/" + name + ".png",
     animations: "disabled",
+    style: ".legend { display: none }",
   });
   console.log(name);
 }

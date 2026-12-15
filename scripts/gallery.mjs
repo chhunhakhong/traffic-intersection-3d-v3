@@ -38,6 +38,7 @@ try {
     );
     await page.waitForSelector("header nav button:enabled");
     await page.waitForLoadState("networkidle");
+    await page.addStyleTag({ content: ".legend { display: none }" });
     if (name === "traffic") {
       // Sample the same walking phase on every machine, regardless of frame rate.
       await page.getByRole("button", { name: "Tools", exact: true }).click();

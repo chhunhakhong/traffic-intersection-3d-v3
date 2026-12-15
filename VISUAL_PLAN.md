@@ -4,6 +4,8 @@
 
 **Desktop only for this and future sessions.** Use 1480 × 860 at device scale 1 for the reference frames. Focus visual design, performance work and screenshot review on desktop. Skip mobile tuning and manual phone or portrait review. Existing automated coverage can stay in place.
 
+**Free movement is available at street level.** [Movement](src/movement.ts) handles walking and flying. [Collision](src/collision.ts) derives ground height and obstacles from the model data. Check walking in Compare on a physical GPU along with the other open timings.
+
 [Visual quality target](#visual-quality-target) · [Output options](#choose-the-output-by-what-people-need-to-do) · [Phases](#phases-and-stopping-points) · [Verification](#how-to-judge-and-ship-each-phase) · [Next session](#next-session)
 
 ## Recommendation
