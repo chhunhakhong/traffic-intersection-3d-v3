@@ -66,7 +66,7 @@ The viewer and all downloads update together after each successful GitHub Pages 
 
 This Three.js and React viewer uses [selected plan sheets](data/reference/SH249_Select_Sheets.pdf) from TxDOT project **0720-03-153**, USGS elevation summaries, USDA aerial imagery, [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) and two Mapillary photos by graharg.
 
-Read the [source notes and credits](SOURCE_DATA.md), [modeling assumptions](ASSUMPTIONS.md) and [visual improvement plan](VISUAL_PLAN.md).
+Read the [source notes and credits](SOURCE_DATA.md), [modeling assumptions](ASSUMPTIONS.md) and [Three.js photorealism plan](VISUAL_PLAN.md).
 
 ## For developers
 
@@ -75,7 +75,7 @@ Use Node 22.17+ and Python 3.10+. Run `npm ci`, then `npm run dev`. Local develo
 - `npm run check` validates the saved data. `npm run build` type-checks and builds the static viewer in `dist/`. Use `npm run preview` to serve it.
 - Run `npx playwright install chromium` once, then `npm test`. Publishing skips the timing-sensitive `tests/movement.spec.ts`, so run the full suite locally after changing movement or the bridge. Screenshots go to `test-results/`. Run `python3 scripts/check.py --pdf` afterward with PyMuPDF 2.2 for plan overlays and residuals.
 - After building, install pyproj and run `npm run export` to add offline HTML, GLB, KMZ and credits to `dist/`. The export checks the offline file with networking disabled. Run `npm run gallery` to refresh the README images.
-- Daylight on the bridge columns uses a local lightmap shared by both layouts. The [Channel render instructions](VISUAL_PLAN.md#repeat-the-channel-render) cover offline Cycles stills and rebuilding the texture after bridge or lighting changes. The viewer, tests and exports work without Blender.
+- Daylight on the bridge columns uses a local lightmap shared by both layouts. The viewer, tests and exports work without Blender. See the [current lightmap dependencies and planned replacement](VISUAL_PLAN.md#retiring-blender) before changing the bridge or lighting.
 - For intentional data revisions, use `python3 scripts/curbs.py` with Shapely 2.2 or `python3 scripts/paint.py` with Shapely 2.2 and PyMuPDF 2.2. Review the PDF drawing indices and test changes before publishing.
 
 [GitHub Actions](.github/workflows/pages.yml) builds and deploys the site from main. See the [project brief](PROJECT_BRIEF.md) and [working conventions](AGENTS.md).

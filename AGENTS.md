@@ -1,6 +1,6 @@
 # Working in this repository
 
-Read README.md, PROJECT_BRIEF.md, SOURCE_DATA.md and VISUAL_PLAN.md before changing the model. The visual plan is complete, so treat it as a record unless the user starts new visual work. Keep documentation and status updates focused on this repository. Use only local assets at runtime.
+Read README.md, PROJECT_BRIEF.md, SOURCE_DATA.md and VISUAL_PLAN.md before changing the model. For visual work, start with the current handoff in VISUAL_PLAN.md. Keep documentation and status updates focused on this repository. Use only local assets at runtime.
 
 - Keep plan data in data/, rendering in src/site.ts and src/viewer.ts, and controls in src/main.tsx. Extract focused modules as the scene grows.
 - Preserve sheet references, stable IDs and explicit units. Scope IDs by condition and equipment type. Document assumptions separately from plan facts.

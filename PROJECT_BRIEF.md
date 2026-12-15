@@ -8,6 +8,6 @@ Keep engineering inputs editable and traceable to plan sheets. Generate geometry
 
 Prioritize fast opening and responsive navigation on desktop. The web viewer and offline HTML may exceed 10 MB. Track their sizes separately and measure frame rate on named hardware before making performance claims. Keep the workflow local and static. Keep raw elevation tiles and heavy reference materials out of the build.
 
-The [visual improvement plan](VISUAL_PLAN.md) is complete and records the road, lighting and surroundings work. Keep one viewer with the existing comparison controls and optional tools. Any further visual work should build on it without collecting new street photos or recreating individual businesses. Focus visual design, performance and screenshot review on desktop only.
+The [photorealism plan](VISUAL_PLAN.md) targets a custom Three.js rendering pipeline and locally packaged assets. About 200 MB is acceptable for the full high-detail experience. Keep one viewer with the existing comparison controls and optional tools. Preserve the standalone HTML and avoid requiring Blender or Unreal Engine. Use the existing street photos without collecting new ones or recreating individual businesses. Focus visual design, performance and screenshot review on desktop only.
 
 Check placement against plan vectors. Document deviations and uncertain dimensions. Any illustrative timing or queue behavior must be labeled. This is a visualization for review and learning, with no survey, traffic analysis or construction certification.
