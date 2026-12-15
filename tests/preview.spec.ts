@@ -807,9 +807,17 @@ test("walk ends at the crossing and the demo restores the static equipment", asy
   await button("Pedestrian").click();
   const end = await eye();
   await button("Tools").click();
+  // Hold the clock so a slow machine still samples the start of the walk.
+  await page.evaluate(() => {
+    const now = performance.now();
+    performance.now = () => now;
+  });
   await button("Walk to island").click();
   await expect(page.locator("aside")).toContainText("Illustrative walk");
-  expect((await eye())[0]).toBeLessThan(end[0] - 10);
+  await expect.poll(async () => (await eye())[0]).toBeLessThan(end[0] - 10);
+  await page.evaluate(() => {
+    delete (performance as Partial<Performance>).now;
+  });
   await expect(button("Stop walk")).toHaveCount(0, { timeout: 30000 });
   for (const [i, n] of (await eye()).entries())
     expect(n).toBeCloseTo(end[i], 4);
