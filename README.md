@@ -30,6 +30,16 @@ Try **Compare** and drag the divider across the road. Hold **V** for a quick loo
 
 [Street photo](https://www.mapillary.com/app/?pKey=28581715364843976) by graharg on Mapillary. The cropped, lens-corrected photo with the model overlay is shared under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 
+### High-detail stills
+
+These 4K frames were rendered offline in Blender from the same model and camera. Select one to see it full size.
+
+| Existing | Proposed |
+|---|---|
+| [![Offline render of the existing signals from the turn lane](docs/images/render-existing.jpg)](docs/images/render-existing.jpg) | [![Offline render of the proposed signals, ramp and crossing from the turn lane](docs/images/render-proposed.jpg)](docs/images/render-proposed.jpg) |
+
+TxDOT 0720-03-153 · USGS 3DEP · USDA NAIP · © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)
+
 ## How to explore
 
 1. Choose **Tour** and press **Play** for a seven-stop walkthrough. Use **Next** to go at your own pace.

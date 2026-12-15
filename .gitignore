@@ -9,5 +9,5 @@ __pycache__/
 *.blend*
 .env*
 .DS_Store
-/references/visual-targets/
+/references/
 /visual-review/
