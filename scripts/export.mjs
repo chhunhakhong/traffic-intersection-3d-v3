@@ -117,6 +117,10 @@ try {
     const doc = JSON.parse(
       bytes.toString("utf8", 20, 20 + bytes.readUInt32LE(12)),
     );
+    const relief = doc.meshes
+      .flatMap((mesh) => mesh.primitives)
+      .filter((p) => doc.materials[p.material]?.normalTexture);
+    assert(relief.length && relief.every((p) => "TANGENT" in p.attributes));
     assert(
       doc.nodes.some((n) => n.name === mode + "/head/C") &&
         doc.nodes.some((n) => n.name === mode + "/curb"),

@@ -150,6 +150,57 @@ test("tree dimensions follow the survey and the margin uses registered aerial pi
     ).toBe(true);
 });
 
+test("concrete and paint share metre-scale relief with transverse ramp grain", async ({
+  page,
+}) => {
+  const result = await page.evaluate(() => {
+    const { scene } = window.frame;
+    type Finish = Mesh<
+      import("three").BufferGeometry,
+      import("three").MeshStandardMaterial
+    >;
+    const surface = (id: string) => scene.getObjectByName(id) as Finish;
+    const road = surface("shared/road").material;
+    const ramp = scene.getObjectByName("proposed/ramp/0") as Finish;
+    const surfaces = [
+      "existing/curb",
+      "proposed/curb",
+      "proposed/walk",
+      "existing/paint/white",
+      "proposed/paint/white",
+      "proposed/paint/contrast",
+    ].map(surface);
+    const ramps: number[] = [];
+    scene.traverse((object) => {
+      if (!object.name.startsWith("proposed/ramp/")) return;
+      const mesh = object as Finish;
+      surfaces.push(mesh);
+      const uv = mesh.geometry.getAttribute("uv");
+      ramps.push(Math.abs(uv.getY(0) - uv.getY(1)));
+    });
+    return {
+      shared: surfaces.every(
+        ({ material }) =>
+          material.normalMap === road.normalMap &&
+          material.aoMap === road.aoMap,
+      ),
+      repeat: road.normalMap!.repeat.toArray(),
+      colorSpace: road.normalMap!.colorSpace,
+      siteChannel: road.aoMap!.channel,
+      ramps,
+      paint: surface("proposed/paint/white").material.roughness,
+      concrete: ramp.material.roughness,
+    };
+  });
+  expect(result.shared).toBe(true);
+  expect(result.repeat).toEqual([1, 1]);
+  expect(result.colorSpace).toBe("");
+  expect(result.siteChannel).toBe(1);
+  expect(result.ramps).toHaveLength(9);
+  expect(Math.max(...result.ramps)).toBeLessThan(0.00001);
+  expect(result.paint).toBeLessThan(result.concrete);
+});
+
 test("curb texture follows height and shared pavement stays fixed in Compare", async ({
   page,
 }) => {

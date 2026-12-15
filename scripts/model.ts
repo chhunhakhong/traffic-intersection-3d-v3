@@ -20,6 +20,8 @@ export async function exportScene(
   scene.traverse((obj) => {
     if (!(obj instanceof T.Mesh)) return;
     if (!obj.geometry.index) obj.geometry = mergeVertices(obj.geometry);
+    // Keep the broom direction consistent across GLB viewers.
+    if (obj.material.normalMap) obj.geometry.computeTangents();
     // The ground already packs occlusion, roughness and zero metalness in
     // RGB. Let GLTFExporter reuse it instead of repacking it per material.
     const mat = obj.material;

@@ -30,7 +30,8 @@ export function surface({ v, f }: Surface, material: T.Material) {
 
 // UVs follow plan metres. Keep the site-wide finish in a second channel so
 // the fine grain can turn down the curb without distorting the edge shading.
-function uvWorld(mesh: T.Mesh, curb = false) {
+const skew = 0.058;
+function uvWorld(mesh: T.Mesh, curb = false, angle = skew) {
   const geo = mesh.geometry,
     pos = geo.getAttribute("position"),
     normal = geo.getAttribute("normal");
@@ -38,8 +39,8 @@ function uvWorld(mesh: T.Mesh, curb = false) {
     site = [],
     colors = [];
   const { west, south, width, height } = roadFt;
-  const c = Math.cos(0.058),
-    s = Math.sin(0.058);
+  const c = Math.cos(angle),
+    s = Math.sin(angle);
   for (let i = 0; i < pos.count; i++) {
     const east = pos.getX(i),
       north = -pos.getZ(i),
@@ -143,7 +144,13 @@ export function ground(
     const mesh = new T.Mesh(geo, mat);
     mesh.name = name;
     mesh.receiveShadow = true;
-    uvWorld(mesh, mat === materials.curb);
+    // Turn the broom across the sidewalk. Its square joints still line
+    // up with the surrounding curb tops.
+    uvWorld(
+      mesh,
+      mat === materials.curb,
+      mat === materials.walk ? skew + Math.PI / 2 : skew,
+    );
     target.add(mesh);
   }
   layer(existing, curbs.existing, 0.5 * ft, materials.curb, "existing/curb");
@@ -160,10 +167,12 @@ export function ground(
         ]),
         f: [[0, 1, 2, 3]],
       },
-      materials.walk,
+      materials.ramp,
     );
     mesh.name = "proposed/ramp/" + run.id;
-    uvWorld(mesh);
+    // Sweep across the run parallel to its lower edge.
+    const [a, b] = run.cornersFt;
+    uvWorld(mesh, false, -Math.atan2(b[1] - a[1], b[0] - a[0]));
     proposed.add(mesh);
   }
   warnings(proposed);

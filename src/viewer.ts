@@ -650,6 +650,7 @@ export function createViewer(
         obj.geometry.dispose();
         obj.material.map?.dispose();
         obj.material.roughnessMap?.dispose();
+        obj.material.normalMap?.dispose();
         obj.material.dispose();
         if (obj instanceof T.InstancedMesh) obj.dispose();
       }

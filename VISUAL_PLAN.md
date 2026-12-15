@@ -1,6 +1,6 @@
 # Making SH 249 at Spring Cypress Road look real
 
-**Planning only · Based on `8a502c1` · Next up is Phase 0.** The current viewer, controls, plan data and downloads are the starting point. The proposed changes and performance targets have yet to be tested.
+**Phases 0 and 1 complete · Next up is Phase 2.** Review daylight and bridge depth using the [fixed comparisons](#surface-review). Physical GPU timings remain open.
 
 [Visual quality target](#visual-quality-target) · [Output options](#choose-the-output-by-what-people-need-to-do) · [Phases](#phases-and-stopping-points) · [Verification](#how-to-judge-and-ship-each-phase) · [Next session](#next-session)
 
@@ -75,19 +75,19 @@ Effort estimates assume the current model stays editable in Three.js. Treat each
 
 ### 0 · Establish a fair comparison
 
-- [ ] Save reset views outside `test-results/` before Playwright clears it. Use 1480 × 860 at device scale 1, labels off, static traffic and fixed daylight. Capture Channel, Crosswalk, EB stop, WB stop in Compare, Pole A day and night, NB stop, NB walk and Overview. Keep the original framing for each.
-- [ ] Use the two poses in [data/photos.json](data/photos.json) for a **scene-only** comparison against each local photo. The current photo tool hides the base and pavement. A future diagnostic capture should retain the whole scene and reuse the lens, crop and off-center projection in [src/review.ts](src/review.ts). Compare the resulting images side by side. Never move plan objects to fit the picture.
-- [ ] Measure cold open, motion, Compare and download costs using the protocol below. Record any missing hardware results as pending. Capture a short walk and slow pan for motion review.
+- [x] Save reset views outside `test-results/` before Playwright clears it. Use 1480 × 860 at device scale 1, labels off, static traffic and fixed daylight. Capture Channel, Crosswalk, EB stop, WB stop in Compare, Pole A day and night, NB stop, NB walk and Overview. Keep the original framing for each.
+- [x] Use the two poses in [data/photos.json](data/photos.json) for a **scene-only** comparison against each local photo. The current photo tool hides the base and pavement. The diagnostic capture retains the whole scene and reuses the lens, crop and off-center projection in [src/review.ts](src/review.ts). Compare the resulting images side by side. Never move plan objects to fit the picture.
+- [x] Measure cold open, motion, Compare and download costs using the protocol below. Record any missing hardware results as pending. Capture a short walk and slow pan for motion review.
 
 **Exit** with repeatable frames, timings where available and three marked areas to judge again at the same scale. Use the near ramp, shaded bridge bay and road beyond Pole A. If hardware is unavailable, continue visual trials and leave the default quality decision open.
 
 ### 1 · Make the concrete and paint respond to light
 
-- [ ] **First checkpoint, one material.** Hold the sky and camera fixed. Compare the existing road, a procedural relief map, and one locally prepared concrete sample with the same physical scale. Use Channel and WB stop, then check the walk. Keep the simplest version whose grooves and aggregate still read at normal viewing size without shimmering.
-- [ ] **Second checkpoint, the crossing.** Carry the winner to the curb, sidewalk and ramp with their own grain direction. Give paint a subtly different sheen while retaining the exact outlines, letter openings and black contrast strokes. Use the existing raised domes. Look for paint that appears to float at the shallowest angle.
-- [ ] Vary broad slab tone, medium joint lips and fine pores independently. Add sparse grit along common curb edges and subtle travel polish only where consistent across layouts. Keep placement deterministic in world metres. Exclude cracks, repairs, standing water and invented lane traces from the review scene.
+- [x] **First checkpoint, one material.** Hold the sky and camera fixed. Compare the existing road, a procedural relief map, and one locally prepared concrete sample with the same physical scale. Use Channel and WB stop, then check the walk. Keep the simplest version whose grooves and aggregate still read at normal viewing size without shimmering.
+- [x] **Second checkpoint, the crossing.** Carry the winner to the curb, sidewalk and ramp with their own grain direction. Give paint a subtly different sheen while retaining the exact outlines, letter openings and black contrast strokes. Use the existing raised domes. Look for paint that appears to float at the shallowest angle.
+- [x] Vary broad slab tone, medium joint lips and fine pores independently. Add sparse grit along common curb edges and subtle travel polish only where consistent across layouts. Keep placement deterministic in world metres. Exclude cracks, repairs, standing water and invented lane traces from the review scene.
 
-[The road tile](src/finishes.ts) spans 30 × 24 ft at 1024², about 8.9 × 7.1 mm per texel. The joints are drawn into color. The shared 1024 × 512 roughness and occlusion field spans 960 × 467 ft, roughly 28 cm per texel. **Keep that field for broad variation.** Try a separate 1 m, 1024² fine tile for relief, about 1 mm per texel. This avoids enlarging every slab texture. Use filtering and fade fine detail at distance.
+[The road tile](src/finishes.ts) spans 30 × 24 ft at 1024², about 8.9 × 7.1 mm per texel. The joints are drawn into color. The shared 1024 × 512 roughness and occlusion field spans 960 × 467 ft, roughly 28 cm per texel. **Keep that field for broad variation.** The original target for relief was a separate 1 m, 1024² fine tile, about 1 mm per texel. The results below use 512². This avoids enlarging every slab texture. Use filtering and fade fine detail at distance.
 
 | Material source | Benefit | Risk and how to use it |
 | --- | --- | --- |
@@ -95,9 +95,43 @@ Effort estimates assume the current model stays editable in Three.js. Treat each
 | Scanned material set | Related color, normal and roughness maps capture irregular detail. | Scale, baked shadows and obvious repeats can give it away. Try a clean sample first. [Poly Haven's concrete](https://polyhaven.com/a/concrete) is a candidate for bridge formwork only, with conspicuous grooves to screen out. Check the [asset terms](https://polyhaven.com/license). |
 | Generated imagery | Useful for a custom patch of fine aggregate, mottling or a leaf cluster. | Generated maps can disagree about depth and lighting. Request a seamless, evenly lit, overhead sample without markings. Derive or author the relief and roughness together, inspect a tiled grid under two light directions and reject visible seams or baked highlights. |
 
-**Combine one tested sample with procedural placement.** A normal map lets small grooves catch light as the camera moves. Roughness controls how broad or sharp the highlights are. Keep geometry, sign legends, arrows, pads and signal indications driven by the project records. Use [Three.js standard materials](https://threejs.org/docs/pages/MeshStandardMaterial.html) first. Add custom shading only for a demonstrated need such as blending two scales of roughness.
+**Use the selected procedural tile with shared placement.** A normal map lets small grooves catch light as the camera moves. Roughness controls how broad or sharp the highlights are. Keep geometry, sign legends, arrows, pads and signal indications driven by the project records. Use [Three.js standard materials](https://threejs.org/docs/pages/MeshStandardMaterial.html) first. Add custom shading only for a demonstrated need such as blending two scales of roughness.
 
 **Exit** when the surfaces look distinct in motion, shared pavement stays fixed in Compare and the same treatment works at NB walk. Save before and after crops plus a full frame. Stop adding texture resolution when only a magnified crop improves.
+
+### Surface review
+
+The December 14, 2026 baseline is `742a8c5`. The second set uses the Phase 1 working tree on that revision. Both use the production viewer at 1480 × 860, device scale 1. The controls, daylight, poses, source records and geometry stayed fixed. The crossing changes are easiest to see in the lower third of Channel and the foreground of WB stop.
+
+- **Choice.** The original was flat beside the landing. The [Concrete Floor 01 sample](SOURCE_DATA.md#material-comparison-only) added irregular aggregate but lost most of its relief at driver height. The seeded finish kept directional strokes in the foreground of Channel and WB stop, softening toward the stop bars. It needs no external image. We chose a single 512² tile over 1 m, about 1.95 mm per texel, because the grooves already read at the reset scale. The sample used about 0.98 mm per texel. The two patterns differ, so the trial cannot isolate the effect of resolution.
+- **Crossing.** The full walk and NB walk show more distinct joint shoulders, slab tones and less uniformly white paint. The raised domes and paint outlines remain intact. No visible gap opened beneath the bars in the shallow driver views. Mipmaps and anisotropic filtering reduce distant contrast. The broad field alone could only place a blurred band along the gutter, so the road shader uses that field to darken selected grains from the color tile. The GLBs retain the standard texture maps and omit this extra shader adjustment.
+- **Limits.** The shaded supports still blend together at EB stop and the road beyond Pole A runs into the tree line. The southbound photo shows overhead girders where the scene shows sky. Projecting the saved eye position onto the bridge normal in `data/bridge.json` gives q = −74.94 ft, about 3.24 ft outside the modeled edge at −71.70 ft. The northbound photo has a much darker opening and more roadside context. Check the bridge extent and photo calibration independently before interpreting that difference as a lighting problem. No objects were repositioned.
+- **Evidence.** Local `visual-review/` is ignored by Git and survives Playwright cleanup. `before/` and `after/` hold the reset PNGs, both 1920 × 960 scene-only photo poses, motion samples and metrics. The local `index.html` compares matching frames with a slider. See `areas.png`, `trials.png`, `after-details.png` and `after-photos.png`. The 680 × 240 review windows begin at (414, 477) in Channel, (434, 409) in EB stop and (246, 426) at Pole A, in pixels from the top left.
+
+The data check, production build, PDF audit and offline export passed. All 12 Playwright tests passed across two runs, including the unchanged 160 × 60 px divider comparison. Both GLBs passed glTF validation without errors or warnings. The KMZ contains the same KML as the baseline.
+
+#### Repeat locally
+
+Run `npm run build`, then `npm run export` for the matching standalone file. Use `node scripts/visual-review.mjs before` on the starting build and `node scripts/visual-review.mjs after` after rebuilding and exporting. Choose fresh labels to preserve an earlier run. The optional final argument `frames`, `motion` or `bench` runs only that part. Use `REVIEW_BUILD` to point to a saved production folder. The motion sequence steps through the actual 16 s route every 0.5 s and a 0.24 rad westbound pan in 12 steps. These are visual samples. Use the live timing run to evaluate responsiveness.
+
+For a road trial, use `node scripts/visual-review.mjs procedural trial`, then `SAMPLE=visual-review/sample.jpg node scripts/visual-review.mjs sample trial` with the local 2 m normal JPEG listed in the source notes. The original trial isolated the road before extending the treatment. Run `node scripts/review-plates.mjs before after` to make the reference pairs and native-scale crops. The three-way plate is optional and uses the two trial directories when present.
+
+#### Measurements
+
+Chromium 160.0.8195.19 with ANGLE Vulkan SwiftShader on an Intel Core i7-9700K host, four logical CPUs visible. Each cold run opens the default Overview in a new browser context. The median is time to enabled controls. Optional bytes sum the eight PNG layers and two JPEG photos on disk. Material memory estimates count distinct scene textures as RGBA8 with mip chains when enabled, excluding shadows, framebuffer and render targets.
+
+| Measurement | Baseline | Phase 1 |
+| --- | ---: | ---: |
+| Cold controls, median of three | 4.876 s | 4.327 s |
+| Initial transfer | 638,555 B | 639,304 B |
+| Optional images | 2,909,569 B | 2,909,569 B |
+| Standalone HTML | 5,548,216 B | 5,549,691 B |
+| Estimated material textures | 49.27 MiB | 50.61 MiB |
+| WB stop pan, median / p95 | 489 / 593 ms | 414 / 428 ms |
+| WB stop Compare, median / p95 | 687 / 793 ms | 542 / 789 ms |
+| WB stop demo, median / p95 | 509 / 899 ms | 420 / 505 ms |
+
+The 10 s runs sample animation frames containing a draw, counting a split pair once. The pan uses repeated arrow inputs and the divider sweeps in 3 percentage point increments. Idle rendering stopped in both builds. Both exceeded the trial frame budgets on SwiftShader. With 15–25 intervals per run and variable host load, the lower medians do not establish a speedup. These figures do not measure display presentation time. Physical desktop GPU results and the default quality decision remain pending.
 
 ### 2 · Give daylight direction and the bridge depth
 
@@ -158,7 +192,7 @@ No custom path tracer is planned. Reconsider one only if a repeatable offline ba
 
 ## Next session
 
-> Start Phase 0 by reviewing the [visual quality target](#visual-quality-target). If available, open the two pool images and the living area in `references/visual-targets/` beside Channel and the local street photos. Save the comparison frames, record the available baseline and identify the three review areas. Then run only the first Phase 1 road-material comparison if time permits. Hold lighting, plan data and cameras fixed. Show the full Channel frame and a driver-height crop before extending the treatment.
+> Start Phase 2 with EB stop, Channel and the matched photo pairs. Check the southbound deck discrepancy first. Test daylight exposure and reflections with the Phase 1 materials held fixed. Keep both conditions under the same light.
 
 At the end of each session, mark only accepted items, update the next action above and leave a short entry below. Include the revision, views compared, evidence location, results, rejected alternatives and remaining uncertainty.
 
@@ -166,3 +200,4 @@ At the end of each session, mark only accepted items, update the next action abo
 | --- | --- | --- |
 | Planning | Reviewed the gallery, desktop captures, both local photos, render and export paths at `8a502c1`. No visual changes. | Phase 0. Physical desktop GPU results remain open. |
 | Reference archive | Saved six user-supplied PNGs locally and verified each against its attachment by SHA-256. The three scene images are 3840 × 2160. | Phase 0. Use the reference table to guide the first comparison. |
+| Phases 0–1 on `742a8c5` | Saved reset views, photo pairs, motion samples and software timings in `visual-review/`. Selected the procedural normal tile over the original and sampled road. Checked Channel, WB stop, both walks, Pole A and the bridge. | Phase 2 daylight. Revisit bridge framing and obtain a physical GPU run. |

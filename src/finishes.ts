@@ -38,12 +38,65 @@ function canvas(width: number, height = width) {
   return c.getContext("2d")!;
 }
 
+// One metre in both directions. Filter tangent slopes in the mip chain so
+// broom marks soften into a neutral normal at grazing angles and at distance.
+function broomFinish() {
+  const size = 512;
+  const ctx = canvas(size);
+  const pixels = ctx.createImageData(size, size);
+  const random = randomSequence(24938);
+  const aggregate = noise(random, 128);
+  const drag = noise(random, 8, 220);
+  const spread = noise(random, 4, 33);
+  const ridges = noise(random, 5, 64);
+  const heights = new Float32Array(size * size);
+  for (let y = 0, i = 0; y < size; y++) {
+    for (let x = 0; x < size; x++, i++) {
+      const u = x / size,
+        v = y / size;
+      // Irregular grooves and occasional pores. Heights in illustrative mm.
+      const shift = spread(u, v);
+      const tine = Math.cos(2 * Math.PI * (v * 53 + shift * 0.34));
+      heights[i] =
+        aggregate(u, v) * 0.95 +
+        drag(u, v) * 1.15 +
+        ridges(u, v) * 0.7 -
+        Math.max(0, tine) ** 2 * (1.35 + shift * 0.8) +
+        (random() - 0.5) * 0.85 -
+        (random() < 0.025 ? random() * 2 : 0);
+    }
+  }
+  const scale = size / 2000;
+  for (let y = 0, i = 0; y < size; y++) {
+    const above = ((y + size - 1) % size) * size;
+    const below = ((y + 1) % size) * size;
+    for (let x = 0; x < size; x++, i++) {
+      const row = y * size;
+      const dx =
+        heights[row + ((x + size - 1) % size)] -
+        heights[row + ((x + 1) % size)];
+      const dy = heights[below + x] - heights[above + x]; // canvas Y runs down
+      const length = 127.5 / Math.sqrt(1 + scale * scale * (dx * dx + dy * dy));
+      pixels.data[4 * i] = 127.5 + dx * scale * length;
+      pixels.data[4 * i + 1] = 127.5 + dy * scale * length;
+      pixels.data[4 * i + 2] = 127.5 + length;
+      pixels.data[4 * i + 3] = 255;
+    }
+  }
+  ctx.putImageData(pixels, 0, 0);
+  const map = new T.CanvasTexture(ctx.canvas);
+  map.wrapS = map.wrapT = T.RepeatWrapping;
+  map.anisotropy = 4;
+  return map;
+}
+
 // A narrow recess with a lighter lip and soft shoulders, all in the colour map.
-function joint(pixel: number, spacing: number) {
+function joint(pixel: number, spacing: number, grain: number) {
   const d = pixel % spacing;
-  if (!d) return -85;
-  if (d === 1) return 13;
-  return -Math.max(0, 12 - Math.min(d, spacing - d)) * 1.35;
+  if (!d) return -122 + grain * 28;
+  if (d === 1) return 24 + grain * 14;
+  const shoulder = Math.max(0, 1 - Math.min(d, spacing - d) / 15);
+  return -shoulder * shoulder * (28 + grain * 11);
 }
 
 // Two panels per tile along each concrete axis. Spans are in plan feet.
@@ -77,13 +130,13 @@ function detail(kind: keyof typeof tiles) {
         tone = 193 + fleck * 76 + patch * 9 + grain * 26 + broad;
         tint = patch * 10 + broad;
       } else if (kind === "paint") {
-        tone = 244 + fleck * 33 + patch * 6 + grain * 8;
+        tone = 232 + fleck * 36 + patch * 10 + grain * 13;
       } else {
-        tone = 216 + fleck * 49 + patch * 7 + grain * 13 + strokes(u, v) * 7;
-        tone += joint(x, size / 2) + joint(y, size / 2);
+        tone = 214 + fleck * 41 + patch * 14 + grain * 17 + strokes(u, v) * 11;
+        tone += joint(x, size / 2, grain) + joint(y, size / 2, grain);
         // Slight batch variation between adjoining pours.
-        tone += (u < 0.5 ? 2 : -2) + (v < 0.5 ? -2 : 2);
-        if (random() < 0.045) tone -= random() * 80;
+        tone += (u < 0.5 ? 5 : -5) + (v < 0.5 ? -3 : 3);
+        if (random() < 0.055) tone -= random() * 105;
       }
       pixels.data[i] = tone + tint;
       pixels.data[i + 1] = tone;
@@ -136,8 +189,10 @@ function siteFinish() {
       const variation = broad(u, v) + medium(u, v) * 0.7 + fine(u, v) * 0.45;
       const edge = pixels.data[i + 3] / 255;
       pixels.data[i] = 195 + variation * 45 - edge * 140;
-      pixels.data[i + 1] = 220 + variation * 28;
-      pixels.data[i + 3] = 255;
+      pixels.data[i + 1] = 215 + variation * 37;
+      // Reserve blue for zero metalness in GLB. Store common curb proximity
+      // in alpha for the viewer, with a floor to limit canvas rounding.
+      pixels.data[i + 3] = 255 - 160 * edge;
     }
   }
   ctx.putImageData(pixels, 0, 0);
@@ -194,20 +249,41 @@ export function finishes() {
       side: T.DoubleSide,
       flatShading: true,
     });
+  const broom = broomFinish();
+  function textured(mat: T.MeshStandardMaterial, strength: number) {
+    mat.normalMap = broom;
+    mat.normalScale.setScalar(strength);
+    return mat;
+  }
   function stripe(color: string) {
-    const mat = material(paint, color, 0.69, 0.22);
+    const mat = textured(material(paint, color, 0.55, 0.22), 0.18);
     mat.polygonOffset = true;
     mat.polygonOffsetFactor = mat.polygonOffsetUnits = -1;
     return mat;
   }
-  const curb = material(walk, "#ded9cb", 1, 0.65);
+  const road = textured(material(detail("road"), "#989a9b", 0.9), 1);
+  // A 28 cm site texel can locate the gutter but cannot resolve grit.
+  // Use the existing filtered colour sample to pick out the dark grains
+  // only beside shared curbs. No extra texture fetch or per-layout decals.
+  road.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      "#include <roughnessmap_fragment>",
+      `#include <roughnessmap_fragment>
+       float edge = (1.0 - texelRoughness.a) * (255.0 / 160.0);
+       float grit = 1.0 - smoothstep(0.28, 0.63, sampledDiffuseColor.g);
+       diffuseColor.rgb *= 1.0 - edge * (vec3(.12,.15,.18) + grit * .58);
+       roughnessFactor = mix(roughnessFactor, .96, edge);`,
+    );
+  };
+  const curb = textured(material(walk, "#ded9cb", 0.94, 0.65), 0.65);
   curb.vertexColors = true;
   return {
     steel: galvanized(),
-    road: material(detail("road"), "#969799", 0.96),
+    road,
     grass: material(detail("grass"), "#819f5f", 1),
     curb,
-    walk: material(walk, "#cbc5b7", 1, 0.65),
+    walk: textured(material(walk, "#cbc5b7", 0.98, 0.65), 0.95),
+    ramp: textured(material(walk, "#d7d2c7", 1, 0.65), 1.15),
     white: stripe("#fffef9"),
     contrast: stripe("#25262a"),
   };

@@ -1,0 +1,309 @@
+// Run against a fresh production build and export. All instrumentation lives
+// in Playwright, so the static viewer doesn't carry a benchmark or test API.
+import { chromium } from "playwright";
+import { preview } from "vite";
+import { mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
+import { cpus } from "node:os";
+
+const [, , label, task = "all"] = process.argv;
+if (
+  !label ||
+  !/^[a-z0-9_-]+$/i.test(label) ||
+  !["bench", "frames", "motion", "trial", "all"].includes(task)
+)
+  throw new Error(
+    "Usage: node scripts/visual-review.mjs LABEL [bench|frames|motion|trial]",
+  );
+const dir = "visual-review/" + label;
+await mkdir(dir, { recursive: true });
+const outDir = process.env.REVIEW_BUILD ?? "dist";
+const server = await preview({
+  build: { outDir },
+  preview: { host: "127.0.0.1", port: 5188 },
+});
+const browser = await chromium.launch({
+  args: ["--enable-unsafe-swiftshader"],
+});
+const viewport = { width: 1480, height: 860 };
+const errors = [];
+async function open(view, options = "") {
+  const page = await browser.newPage({ viewport, deviceScaleFactor: 1 });
+  page.on("pageerror", (e) => errors.push(e.message));
+  page.on("console", (msg) => {
+    if (msg.type() === "error") errors.push(msg.text());
+  });
+  await page.addInitScript(() => {
+    window.framesDrawn = 0;
+    window.__THREE_DEVTOOLS__ = new EventTarget();
+    window.__THREE_DEVTOOLS__.addEventListener("observe", ({ detail }) => {
+      if (!detail.isScene) return;
+      detail.onAfterRender = (renderer, scene, camera) => {
+        window.frame = { renderer, scene, camera };
+        window.framesDrawn++;
+      };
+    });
+    new MutationObserver((_, obs) => {
+      if (document.querySelector("header nav button:enabled")) {
+        window.readyMs = performance.now();
+        obs.disconnect();
+      }
+    }).observe(document, { subtree: true, attributes: true, childList: true });
+  });
+  await page.goto(
+    server.resolvedUrls.local[0] +
+      (view
+        ? "?view=" + encodeURIComponent(view) + "&labels=off" + options
+        : ""),
+  );
+  await page.waitForFunction(() => !!(window.readyMs && window.frame));
+  return page;
+}
+
+async function bench() {
+  const report = {
+    cpu: cpus()[0].model,
+    chromium: browser.version(),
+    viewport,
+    cold: [],
+  };
+  for (let i = 0; i < 3; i++) {
+    const page = await open();
+    const sample = await page.evaluate(() => {
+      const { renderer, scene } = window.frame;
+      const gl = renderer.getContext();
+      const textures = new Set();
+      scene.traverse((obj) => {
+        for (const value of Object.values(obj.material ?? {}))
+          if (value?.isTexture) textures.add(value);
+      });
+      let bytes = 0;
+      for (const t of textures) {
+        const { width, height } = t.image;
+        bytes += width * height * 4 * (t.generateMipmaps ? 4 / 3 : 1);
+      }
+      return {
+        gpu: gl.getParameter(
+          gl.getExtension("WEBGL_debug_renderer_info")
+            ?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER,
+        ),
+        readyMs: window.readyMs,
+        transferred: performance
+          .getEntries()
+          .reduce((n, e) => n + (e.transferSize || 0), 0),
+        materialMiB: bytes / 1048576,
+      };
+    });
+    console.log(sample);
+    report.cold.push(sample);
+    await page.close();
+  }
+  const assets = await readdir(outDir + "/assets");
+  report.optionalImageBytes = 0;
+  for (const file of assets.filter((f) => /\.(png|jpg)$/.test(f)))
+    report.optionalImageBytes += (await stat(outDir + "/assets/" + file)).size;
+  report.offlineBytes = (await stat(outDir + "/SH249.html")).size;
+  for (const mode of ["pan", "divider", "demo"]) {
+    const page = await open(
+      "WB stop",
+      mode === "divider" ? "&layout=split" : "",
+    );
+    await page.waitForTimeout(1000);
+    const count = await page.evaluate(() => window.framesDrawn);
+    await page.waitForTimeout(1000);
+    if (count !== (await page.evaluate(() => window.framesDrawn)))
+      throw Error("Idle redraw");
+    if (mode === "demo") await tool(page, "Traffic demo");
+    report[mode] = await page.evaluate(async (mode) => {
+      const slider = document.querySelector(".splitter input");
+      const set = Object.getOwnPropertyDescriptor(
+        HTMLInputElement.prototype,
+        "value",
+      ).set;
+      const next = () =>
+        new Promise((resolve) =>
+          requestAnimationFrame(() => resolve(performance.now())),
+        );
+      const start = await next();
+      let previous = start,
+        count = window.framesDrawn,
+        step = 0;
+      const intervals = [];
+      while (previous - start < 10000) {
+        if (mode === "pan")
+          window.dispatchEvent(
+            new KeyboardEvent("keydown", {
+              key: Math.floor(step++ / 6) % 2 ? "ArrowLeft" : "ArrowRight",
+            }),
+          );
+        if (slider) {
+          set.call(slider, 20 + Math.abs(((step++ * 3) % 120) - 60));
+          slider.dispatchEvent(new Event("input", { bubbles: true }));
+        }
+        const now = await next();
+        if (count !== window.framesDrawn) {
+          intervals.push(now - previous);
+          previous = now;
+          count = window.framesDrawn;
+        } else if (now - start > 11000) throw Error("Motion stopped");
+      }
+      intervals.sort((a, b) => a - b);
+      const percentile = (p) => intervals[Math.ceil(intervals.length * p) - 1];
+      return {
+        samples: intervals.length,
+        medianMs: percentile(0.5),
+        p95Ms: percentile(0.95),
+      };
+    }, mode);
+    console.log(mode, report[mode]);
+    await page.close();
+  }
+  await writeFile(
+    dir + "/metrics.json",
+    JSON.stringify(report, null, 2) + "\n",
+  );
+}
+const click = (page, name) =>
+  page.getByRole("button", { name, exact: true }).click();
+async function tool(page, name) {
+  await click(page, "Tools");
+  await click(page, name);
+}
+async function capture(page, name) {
+  await page.mouse.move(1, 1);
+  await page.screenshot({
+    path: dir + "/" + name + ".png",
+    animations: "disabled",
+  });
+  console.log(name);
+}
+async function frames(page) {
+  await capture(page, "channel");
+  await click(page, "Driver");
+  await capture(page, "wb");
+  if (task === "trial") return;
+  await click(page, "Compare");
+  await capture(page, "compare");
+  await click(page, "proposed");
+  for (const [name, button, more] of [
+    ["crosswalk", "Pedestrian"],
+    ["eb", "Eastbound stop", true],
+    ["nb", "Northbound stop", true],
+    ["nb-walk", "East crossing", true],
+    ["overview", "Overview"],
+    ["pole", "Pole A"],
+  ]) {
+    if (more) await click(page, "More ▴");
+    await click(page, button);
+    await capture(page, name);
+  }
+  await tool(page, "Night");
+  await click(page, "Tools");
+  await capture(page, "night");
+  await tool(page, "Night");
+  await click(page, "Tools");
+  await click(page, "existing");
+  for (const id of ["1503912631573961", "28581715364843976"]) {
+    // Borrow the actual calibrated camera (including view offset), then
+    // exit the photo tool to restore all base meshes and remove its mask.
+    await click(page, "Tools");
+    await page.getByLabel("Street photo").selectOption(id);
+    await page.evaluate(() => {
+      window.photoCamera = window.frame.camera.clone();
+    });
+    await click(page, "Exit photo");
+    const image = await page.evaluate(() => {
+      const { scene, renderer } = window.frame;
+      const camera = window.photoCamera;
+      const { fullWidth, fullHeight } = camera.view;
+      const sky = scene.children.find((o) => o.material?.uniforms?.night);
+      const old = sky.position.clone();
+      sky.position.copy(camera.position);
+      const { width, height } = renderer.domElement;
+      renderer.setSize(fullWidth, fullHeight, false);
+      renderer.shadowMap.needsUpdate = true;
+      renderer.render(scene, camera);
+      const result = renderer.domElement.toDataURL();
+      renderer.setSize(width, height, false);
+      sky.position.copy(old);
+      return result;
+    });
+    await writeFile(
+      dir + "/" + id + ".png",
+      Buffer.from(image.split(",")[1], "base64"),
+    );
+    console.log(id);
+  }
+}
+
+// Step the real walk clock. Save evenly spaced frames regardless of GPU speed.
+// The slow pan rotates at the eye point and leaves the live controls alone.
+async function motion(page) {
+  const bounds = await page.locator(".stage canvas").boundingBox();
+
+  await page.evaluate(() => {
+    performance.now = () => 0;
+  });
+  await tool(page, "Walk to island");
+  await page.addStyleTag({ content: "section > :not(.stage) { opacity:0 }" });
+  for (const kind of task === "trial" ? ["walk"] : ["walk", "pan"]) {
+    if (kind === "pan") await click(page, "Driver");
+    await mkdir(dir + "/" + kind, { recursive: true });
+    const steps = task === "trial" ? 8 : kind === "walk" ? 32 : 12;
+    for (let i = 0; i <= steps; i++) {
+      await page.evaluate(
+        async ({ kind, i, steps }) => {
+          if (kind === "walk") {
+            performance.now = () => (i * 16000) / steps;
+            await new Promise(requestAnimationFrame);
+          } else {
+            const { scene, renderer, camera } = window.frame;
+            camera.rotateOnWorldAxis(camera.up, i === 0 ? -0.12 : 0.24 / steps);
+            renderer.render(scene, camera);
+          }
+        },
+        { kind, i, steps },
+      );
+      await page.screenshot({
+        clip: bounds,
+        quality: 96,
+        path: dir + "/" + kind + "/" + String(i).padStart(3, "0") + ".jpg",
+      });
+    }
+    console.log(kind);
+  }
+}
+
+try {
+  if (task === "bench" || task === "all") await bench();
+  if (task !== "bench") {
+    const page = await open("Channel");
+    // Optional local 2 m OpenGL normal map for an isolated road trial.
+    if (task === "trial" && process.env.SAMPLE) {
+      const src =
+        "data:image/jpeg;base64," +
+        (await readFile(process.env.SAMPLE)).toString("base64");
+      await page.evaluate(async (src) => {
+        const { scene, renderer, camera } = window.frame;
+        const road = scene.getObjectByName("shared/road").material;
+        const sample = new Image();
+        sample.src = src;
+        await sample.decode();
+        const map = new road.normalMap.constructor(sample);
+        map.wrapS = map.wrapT = road.normalMap.wrapS;
+        map.anisotropy = 4;
+        road.normalMap = map;
+        road.normalMap.repeat.setScalar(0.5);
+        road.normalMap.needsUpdate = true;
+        renderer.render(scene, camera);
+      }, src);
+    }
+    if (task !== "motion") await frames(page);
+    if (task === "all") await click(page, "proposed");
+    if (task !== "frames") await motion(page);
+    await page.close();
+  }
+  if (errors.length) throw Error(errors.join("\n"));
+} finally {
+  await browser.close();
+  await server.close();
+}
