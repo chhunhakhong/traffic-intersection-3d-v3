@@ -1,7 +1,6 @@
 // Run against a fresh production build and export. All instrumentation lives
 // in Playwright, so the static viewer doesn't carry a benchmark or test API.
 import { chromium } from "playwright";
-import { preview } from "vite";
 import { mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
 import { cpus } from "node:os";
 
@@ -26,29 +25,58 @@ if (
 const dir = "visual-review/" + label;
 await mkdir(dir, { recursive: true });
 const outDir = process.env.REVIEW_BUILD ?? "dist";
-const server = await preview({
-  build: { outDir },
-  preview: { host: "127.0.0.1", port: 5188 },
-});
-const browser = await chromium.launch({
-  args: ["--enable-unsafe-swiftshader"],
-});
+// A native browser can use the host GPU while Vite runs inside WSL.
+const port = Number(process.env.REVIEW_PORT);
+let server;
+if (!port) {
+  const { preview } = await import("vite");
+  server = await preview({
+    build: { outDir },
+    preview: { host: "127.0.0.1", port: 5188 },
+  });
+}
+const url = server ? server.resolvedUrls.local[0] : `http://127.0.0.1:${port}/`;
+const browser = await chromium.launch(
+  process.env.REVIEW_CHANNEL
+    ? { channel: process.env.REVIEW_CHANNEL }
+    : { args: ["--enable-unsafe-swiftshader"] },
+);
 const viewport = { width: 1480, height: 860 };
 const errors = [];
 async function open(view, options = "") {
   const page = await browser.newPage({ viewport, deviceScaleFactor: 1 });
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (msg) => {
-    if (msg.type() === "error") errors.push(msg.text());
+    if (msg.type() !== "error") return;
+    const source = msg.location().url;
+    // Chrome requests a default tab icon even when none is declared.
+    if (source === url + "favicon.ico" && msg.text().includes("404")) return;
+    errors.push(source + " " + msg.text());
   });
   await page.addInitScript(() => {
     window.framesDrawn = 0;
     window.__THREE_DEVTOOLS__ = new EventTarget();
     window.__THREE_DEVTOOLS__.addEventListener("observe", ({ detail }) => {
       if (!detail.isScene) return;
+      let column, pole;
       detail.onAfterRender = (renderer, scene, camera) => {
+        // Exclude the auxiliary sky scene used to filter reflections.
+        column ??= scene.getObjectByName("shared/bridge/column");
+        if (!column) return;
         window.frame = { renderer, scene, camera };
         window.framesDrawn++;
+        if (!window.detailMs) {
+          pole ??= scene.getObjectByName("proposed/pole/A");
+          const reflections = pole.children.some((o) => o.material?.envMap);
+          const atlas = !!column.material.lightMap;
+          if (
+            (atlas || !column.geometry.attributes.uv2) &&
+            (reflections || !renderer.extensions.has("EXT_color_buffer_float"))
+          ) {
+            window.detailMs = performance.now();
+            window.lighting = { atlas, reflections };
+          }
+        }
       };
     });
     new MutationObserver((_, obs) => {
@@ -59,24 +87,22 @@ async function open(view, options = "") {
     }).observe(document, { subtree: true, attributes: true, childList: true });
   });
   await page.goto(
-    server.resolvedUrls.local[0] +
-      (view
-        ? "?view=" + encodeURIComponent(view) + "&labels=off" + options
-        : ""),
+    url + "?view=" + encodeURIComponent(view) + "&labels=off" + options,
   );
-  await page.waitForFunction(() => !!(window.readyMs && window.frame));
+  await page.waitForFunction(() => !!(window.readyMs && window.detailMs));
   return page;
 }
 
 async function bench() {
   const report = {
     cpu: cpus()[0].model,
+    channel: process.env.REVIEW_CHANNEL ?? "playwright",
     chromium: browser.version(),
     viewport,
     cold: [],
   };
   for (let i = 0; i < 3; i++) {
-    const page = await open();
+    const page = await open("Overview");
     const sample = await page.evaluate(() => {
       const { renderer, scene } = window.frame;
       const gl = renderer.getContext();
@@ -97,6 +123,8 @@ async function bench() {
             ?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER,
         ),
         readyMs: window.readyMs,
+        detailMs: window.detailMs,
+        lighting: window.lighting,
         transferred: performance
           .getEntries()
           .reduce((n, e) => n + (e.transferSize || 0), 0),
@@ -112,9 +140,9 @@ async function bench() {
   for (const file of assets.filter((f) => /\.(png|jpg)$/.test(f)))
     report.optionalImageBytes += (await stat(outDir + "/assets/" + file)).size;
   report.offlineBytes = (await stat(outDir + "/SH249.html")).size;
-  for (const mode of ["pan", "divider", "demo"]) {
+  for (const mode of ["pan", "divider", "walk", "demo"]) {
     const page = await open(
-      "WB stop",
+      mode === "walk" ? "Channel" : "WB stop",
       mode === "divider" ? "&layout=split" : "",
     );
     await page.waitForTimeout(1000);
@@ -123,6 +151,7 @@ async function bench() {
     if (count !== (await page.evaluate(() => window.framesDrawn)))
       throw Error("Idle redraw");
     if (mode === "demo") await tool(page, "Traffic demo");
+    if (mode === "walk") await tool(page, "Walk to island");
     report[mode] = await page.evaluate(async (mode) => {
       const slider = document.querySelector(".splitter input");
       const set = Object.getOwnPropertyDescriptor(
@@ -160,6 +189,7 @@ async function bench() {
       const percentile = (p) => intervals[Math.ceil(intervals.length * p) - 1];
       return {
         samples: intervals.length,
+        elapsedMs: previous - start,
         medianMs: percentile(0.5),
         p95Ms: percentile(0.95),
       };
@@ -215,6 +245,11 @@ async function frames(page) {
   await click(page, "Tools");
   await click(page, "existing");
   for (const id of ["1503912631573961", "28581715364843976"]) {
+    // Exit photo restores the last street preset, including its shadow map.
+    if (id === "28581715364843976") {
+      await click(page, "More ▴");
+      await click(page, "Northbound stop");
+    }
     // Borrow the actual calibrated camera (including view offset), then
     // exit the photo tool to restore all base meshes and remove its mask.
     await click(page, "Tools");
@@ -329,6 +364,7 @@ async function cycle(page) {
 async function details(page) {
   await mkdir(dir + "/shots", { recursive: true });
   await page.emulateMedia({ reducedMotion: "reduce" });
+  const shots = {};
   const save = async (id, pose) => {
     if (pose)
       await page.evaluate((pose) => {
@@ -343,7 +379,21 @@ async function details(page) {
       }, pose);
     const result = page.waitForEvent("download");
     await tool(page, "Save PNG");
-    await (await result).saveAs(dir + "/shots/" + id + ".png");
+    // Write the completed local download in one go across the WSL share.
+    const png = await readFile(await (await result).path());
+    await writeFile(dir + "/shots/" + id + ".png", png);
+    shots[id] = await page.evaluate(() => {
+      const { scene, camera, renderer } = window.frame;
+      const column = scene.getObjectByName("shared/bridge/column");
+      return {
+        eyeM: camera.position.toArray(),
+        rotation: camera.quaternion.toArray(),
+        fov: camera.fov,
+        zoom: camera.zoom,
+        exposure: renderer.toneMappingExposure,
+        atlas: !!column.material.lightMap,
+      };
+    });
     console.log(id);
   };
   const light = async (name) => {
@@ -389,16 +439,24 @@ async function details(page) {
     await save("crossing-night");
     return;
   }
+  const bridge = [-20, 1.7, 7, 3, 3, 2, 1];
+  const opening = [-6, 1.6, -6, -37, 4, -9, 1];
   await save("channel");
   await light("Low sun");
   await save("channel-low");
   await click(page, "More ▴");
   await click(page, "Eastbound stop");
   await save("east-low");
-  await save("bridge-low", [-33, 1.7, 7, -11, 3, 3, 1]);
+  await save("bridge-low", bridge);
+  await save("opening-low", opening);
   await light("Low sun");
-  await save("bridge", [-20, 1.7, 7, 3, 3, 2, 1]);
-  await save("opening", [-6, 1.6, -6, -37, 4, -9, 1]);
+  await click(page, "More ▴");
+  await click(page, "Eastbound stop");
+  await save("east");
+  await save("bridge", bridge);
+  await save("opening", opening);
+  await click(page, "Pedestrian");
+  await save("crosswalk");
   await click(page, "Pole A");
   await save("pole");
   await save("signal-r", [-66.78, 4.86, 1.23, -69.71, 5.78, 1.97, 1.45]);
@@ -410,6 +468,7 @@ async function details(page) {
   await click(page, "Driver");
   await click(page, "Compare");
   await save("compare");
+  await writeFile(dir + "/shots.json", JSON.stringify(shots, null, 2) + "\n");
 }
 
 try {
@@ -446,5 +505,5 @@ try {
   if (errors.length) throw Error(errors.join("\n"));
 } finally {
   await browser.close();
-  await server.close();
+  await server?.close();
 }

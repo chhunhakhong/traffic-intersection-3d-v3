@@ -2,7 +2,7 @@
 
 **Active plan · Three.js and WebGL 2 · Desktop**
 
-**Next chat — Phase 0.** No implementation has started. Capture the baseline, then test one bridge opening and one approach before scaling up. The engineering model at [b7e1978](https://github.com/fraxinus1098/traffic-intersection-3d/tree/b7e197894797b1dedd3e264829b6924ff45d3085) is the starting point. The [previous plan](https://github.com/fraxinus1098/traffic-intersection-3d/blob/b7e197894797b1dedd3e264829b6924ff45d3085/VISUAL_PLAN.md) survives in Git history.
+**Next chat · Phase 1.** Start with the [Phase 0 evidence](#phase-0-evidence) and the local comparison page at `visual-review/realism-baseline/index.html`. Test one bridge bay from `opening`, `bridge` and EB stop. Keep the accepted daylight map available for comparison. The engineering model at [b7e1978](https://github.com/fraxinus1098/traffic-intersection-3d/tree/b7e197894797b1dedd3e264829b6924ff45d3085) is unchanged. The [previous plan](https://github.com/fraxinus1098/traffic-intersection-3d/blob/b7e197894797b1dedd3e264829b6924ff45d3085/VISUAL_PLAN.md) survives in Git history.
 
 [Visual target](#what-should-look-different) · [Decisions](#decisions-and-tradeoffs) · [Free assets](#where-to-find-free-assets) · [Rendering](#rendering-techniques-to-test) · [Blender](#retiring-blender) · [Phases](#implementation-order) · [Checks](#how-to-judge-a-change) · [Handoff](#handoff)
 
@@ -100,7 +100,7 @@ No new Blender renders, Blender-based asset conversion or Blender rebakes are pl
 
 Use one reviewable change per chat when practical. Each phase should leave a working viewer. The first decision is whether the improvement is obvious in a full desktop frame and in motion at the two test areas.
 
-- [ ] **0 · Capture the baseline.** Start with the commands below. Save Channel, Crosswalk, EB stop, the `opening` and `bridge` inspection poses, Pole A, WB stop in Compare and the 16 s walk. Include daylight, selected low-sun checks and both existing street-photo poses. Record the active lighting, device and timings. Leave physical GPU measurements open if unavailable. The first deliverable is a comparison set and a list of the three most distracting visible defects.
+- [x] **0 · Capture the baseline.** Saved the [comparison set, three visible defects and hardware timings](#phase-0-evidence). The viewer, plan data and lighting inputs remain unchanged.
 - [ ] **1 · Prove the lighting path.** Retire the gallery stills as described above after preserving comparisons. In an isolated trial, test one bridge bay with WebGL probes and moving objects. Save matched on/off frames, startup cost, bake time and memory. Resolve the hashed-lighting dependency before changing the production pipeline. Complete the remaining Blender cleanup when the replacement passes.
 - [ ] **2 · Finish one crossing.** Compare the current sky against a locally prepared HDR sky. Separately compare the current pavement against a complete scanned set blended with the existing grooves, then test the combination. The previous [sample](SOURCE_DATA.md#material-comparison-only) changed only the normal map. Add restrained grit near shared edges, curb highlights and variation in paint sheen. Preserve exact markings. Reject obvious seams and invented distress.
 - [ ] **3 · Finish the approach beyond Pole A.** Trial two or three optimized tree forms, verge plants, irregular ground transitions and directional shadows. Use the recorded envelopes. Vary generic rooflines, facade depth, entrances, glazing and parking context within the existing footprints and surroundings. Resolve the blank horizon without implying extra plan markings. Review WB stop, Crosswalk and Overview.
@@ -116,8 +116,8 @@ Use desktop **1480 × 860, device scale 1**, labels off, reset cameras and stati
 ```sh
 npm run build
 npm run export
-node scripts/visual-review.mjs realism-baseline
-node scripts/visual-review.mjs realism-baseline details
+node scripts/visual-review.mjs review-name
+node scripts/visual-review.mjs review-name details
 ```
 
 Use the [README setup](README.md#for-developers), including pyproj and Playwright Chromium. The default review run includes the benchmark, frames and motion. Its benchmark reads `dist/SH249.html` from the export. Additional tasks include `cycle` and `presentation`. Store evidence outside `test-results/`, which Playwright clears. Compare full frames first, a close crop second and motion last. Record what still fails at normal size.
@@ -126,6 +126,57 @@ Use the [README setup](README.md#for-developers), including pyproj and Playwrigh
 - **Engineering.** Preserve Existing, Proposed, Changes, Compare, shared URLs, movement, inspection and sheet alignment. Keep the WB stop 160 × 60 pixel patch stable at 35% and 65% divider positions. Verify both junctions and the 16 s walk. The southbound photo eye falls about 3.24 ft outside the modeled deck edge. Calibration remains unresolved. Never move plan features to match the photograph.
 - **Checks.** Run `npm run check`, `npm run build` and `npm test` after changes. For geometry, compare the [plan sheets](data/reference/SH249_Select_Sheets.pdf), especially 24–27 for signals, 38–41 for surfaces and 23, 28 and 67 for details. Run `python3 scripts/check.py --pdf` and update tests for deliberate revisions. For asset or packaging changes, run `npm run export`, check offline use with external networking blocked, both GLBs, KMZ, attribution and the missing-pack fallback. Keep local work independent of publishing.
 
+## Phase 0 evidence
+
+Captured on 2026-12-15 using the production build at `4940bf0`. Only documentation changed between `b7e1978` and this revision. Keep the original files in the ignored `visual-review/realism-baseline/` folder. Use a new label for every experiment.
+
+Open `index.html` in that folder for the local comparison page. It switches between lighting presets, pairs the Existing model with each street photo and plays the sampled walk. The script recreates the captures and JSON. The local page, copies of the earlier Channel gallery in `history/` and `credits.txt` are separate review aids.
+
+| Local evidence | How to read it |
+| --- | --- |
+| `shots/` and `shots.json` | Credited PNGs with eye position, rotation, lens, exposure and column map state recorded separately. The `opening` and `bridge` captions inherit EB stop. Use their filenames and poses to distinguish them. |
+| `compare.png`, `pole.png`, `eb.png`, `channel.png`, `crosswalk.png` | Full desktop frames with controls. Compare splits WB stop at 50%. |
+| `1503912631573961.png` and `28581715364843976.png` | Existing at the two 1920 × 960 photo poses. Compare with the same IDs in `data/reference/`. The deck is missing overhead in the southbound model frame because of the unresolved camera offset. Use `opening` for the lighting study. |
+| `walk/000.jpg` through `032.jpg`, `pan/000.jpg` through `012.jpg` | Canvas crops at half-second steps from 0 to 16 s and 13 angular samples at WB stop. Use `metrics.json` for live timing. |
+
+**Lighting check.** Channel, EB stop, `bridge` and `opening` each have a daylight and low-sun pair with identical position, rotation, field of view and zoom. Daylight used the 160 × 160 column map, filtered sky reflections and ACES exposure 0.98. Low sun used the procedural column shading at exposure 1.10. The presets also change the sun direction and fill. Phase 1 needs a separate daylight comparison with only the indirect lighting varied.
+
+**Verification.** Data checks, production build, export and all 20 Playwright tests passed, including the 35% and 65% Compare patch check. The local comparison page loaded all 73 selected images and motion samples offline. The column map and all hashed inputs still match their manifest.
+
+### Three visible defects
+
+1. **The west approach fades to a blank strip.** At Pole A, the median ends and a broad gray road runs into haze between nearly identical blue windows. The WB pan and both halves of Compare expose the same empty lots. In the northbound street photo, grass, utility poles, lines and tree crowns overlap at different depths even before accounting for traffic. Check for that depth with traffic off.
+2. **The bridge shadow looks like a band across the road.** In `opening`, the outer girder already catches light, but the pavement stays dark blue almost to the sun line. In `bridge`, the lower beam faces repeat at similar brightness above the median and the lanes. Low sun lights individual shafts without resolving the dark road. In Phase 1, look for a gradual lift in shade toward the exit and more light on the beam undersides above bright pavement. Preserve the direct shadow edge and the dark joints at the caps.
+3. **The crossing looks freshly cut from a single material.** The fine grooves and slab joints are visible. The white bars, ramp edges and gutter stay equally clean across Channel and Crosswalk. Watch the pole footing at 8 s and the yellow pad at 12 s. Their edges meet the concrete with little change in finish. Test local contact shading, grit and differences in sheen while keeping the marking outlines fixed.
+
+### Desktop measurements
+
+Headless Windows Chrome 159.0.8154.59 reported **NVIDIA GeForce GTX 1060 6GB** via ANGLE Direct3D 11 on an Intel Core i7-9700K. Vite served the build over loopback from WSL. The viewport was 1480 × 860 at scale 1 with labels off. Traffic ran only for the demo timing.
+
+| Live input over 10 s | Frame intervals | Median | p95 |
+| --- | ---: | ---: | ---: |
+| WB stop pan | 601 | 16.7 ms | 17.5 ms |
+| WB stop Compare divider | 601 | 16.7 ms | 16.8 ms |
+| Walk from Channel | 601 | 16.7 ms | 18.2 ms |
+| WB stop demo | 601 | 16.7 ms | 18.2 ms |
+
+The script counts animation ticks with a new scene draw, including a split pair once. No idle redraw occurred during the one-second checks. These intervals met the trial targets on this desktop. The roughly 60 Hz cadence does not measure GPU time or remaining capacity.
+
+- **Startup.** Three fresh Overview contexts in one browser reached enabled controls at 3,756 / 1,450 / 1,500 ms (median **1,500 ms**). The first scene render with the column map and filtered sky reflections finished submission at 3,754 / 1,488 / 1,550 ms (median **1,550 ms**). These events are independent. The first open includes browser warm-up.
+- **Size.** Median initial transfer was 670,791 bytes. Optional sheets and photos total 2,909,569 bytes on disk. Standalone HTML is 5,609,548 bytes. Material textures account for an estimated 52.23 MiB at RGBA8 including generated mipmaps.
+- **Render targets.** Budget about 32 MiB per cached 2048² shadow map for RGBA8 and 32-bit depth, up to 64 MiB for Compare, plus about 4 MiB for the filtered 256² RGBA16F sky cube with mips. These are allocation estimates. They exclude the canvas, transient filtering targets, buffers and driver overhead. Total GPU memory remains unmeasured.
+
+### Repeat on this GPU
+
+The default Playwright Chromium on this WSL setup reported SwiftShader. For the hardware run, serve the same build and export with `npm run preview -- --host 127.0.0.1 --port 5188 --strictPort`. In a second WSL terminal at the repository root, use Windows Node and installed Chrome. Check the actual renderer in `metrics.json` before comparing results.
+
+```sh
+export REVIEW_CHANNEL=chrome REVIEW_PORT=5188
+export WSLENV="REVIEW_CHANNEL:REVIEW_PORT:${WSLENV}"
+node.exe scripts/visual-review.mjs review-name
+node.exe scripts/visual-review.mjs review-name details
+```
+
 ## Handoff
 
 Update the next chat at the top and check off only work accepted against the comparison. Add a short entry here with the revision, views, local evidence, measured cost, tradeoffs and next action.
@@ -133,3 +184,4 @@ Update the next chat at the top and check off only work accepted against the com
 | Session | Decision and evidence | Next action |
 | --- | --- | --- |
 | Planning on `b7e1978` | Reviewed six reference images, the desktop gallery, both street photos, the historical stills and the renderer. Selected a custom Three.js pipeline, free assets first and a staged Blender retirement. No implementation or asset downloads. | Phase 0 baseline and desktop measurements. |
+| Phase 0 on `4940bf0` | `visual-review/realism-baseline/` holds both junctions, matched lighting pairs, both photo poses, Compare and the walk. GTX 1060 median time to controls was 1.50 s. Live p95 intervals were 16.8–18.2 ms. Sampling the walk every 0.5 s preserves framing but cannot establish smoothness. | Phase 1 · Retire the gallery stills and trial WebGL probes in one bay. Compare the current map, procedural fallback and probes in the same daylight before editing hashed inputs. |
