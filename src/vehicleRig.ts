@@ -26,9 +26,17 @@ export function detailedCar(
     return (distance: number) =>
       wheel.quaternion.setFromAxisAngle(axle, distance / radius).multiply(rest);
   });
-  let lamp!: T.MeshStandardMaterial;
+  let lamp!: T.MeshStandardMaterial,
+    lens!: T.MeshStandardMaterial,
+    front!: T.MeshStandardMaterial;
   body.traverse((o) => {
-    if (o instanceof T.Mesh && o.material.name === "LED_Red") {
+    if (!(o instanceof T.Mesh)) return;
+    if (o.material.name === "Lens_Red") {
+      lens = o.material = o.material.clone();
+      lens.emissive.set(0xff1908);
+    }
+    if (o.material.name === "LED") front = o.material;
+    if (o.material.name === "LED_Red") {
       lamp = o.material = o.material.clone();
     }
   });
@@ -37,9 +45,11 @@ export function detailedCar(
   patch(body, 4.6, 9, box.max.z + 3.3, true);
   return {
     body,
-    roll(distance: number, braking: boolean) {
+    roll(distance: number, braking: boolean, night = false) {
       for (const wheel of wheels) wheel(distance);
-      lamp.emissiveIntensity = braking ? 3 : 0.32;
+      lamp.emissiveIntensity = braking ? 3 : night ? 1.35 : 0.32;
+      lens.emissiveIntensity = night ? (braking ? 0.86 : 0.28) : 0;
+      front.emissiveIntensity = night ? 4 : 1;
     },
   };
 }

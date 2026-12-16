@@ -4,8 +4,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFile, mkdir, writeFile } from "node:fs/promises";
 import { chromium } from "playwright";
-import { FloatType } from "three";
-import { HDRLoader } from "three/addons/loaders/HDRLoader.js";
+import { upperSky } from "./upper-sky.mjs";
 
 const inputs = process.argv[2];
 assert(inputs, "Usage: node scripts/prepare-crossing.mjs INPUT_DIRECTORY");
@@ -37,21 +36,6 @@ const maps = await Promise.all(
     return "data:image/jpeg;base64," + jpg.toString("base64");
   }),
 );
-
-// Upper hemisphere, in linear radiance. Compress only the bright core and
-// preserve chromaticity. The live directional light supplies direct sun.
-const { data, width, height } = new HDRLoader()
-  .setDataType(FloatType)
-  .parse(hdr.buffer);
-assert(width === 4096 && height === 2048);
-const sky = new Uint8ClampedArray(width * height * 2);
-for (let i = 0; i < sky.length; i += 4) {
-  const peak = Math.max(data[i], data[i + 1], data[i + 2]);
-  const gain = peak <= 2 ? 1 : (2 + 6 * (1 - Math.exp((2 - peak) / 6))) / peak;
-  for (let j = 0; j < 3; j++)
-    sky[i + j] = 255 * Math.cbrt((data[i + j] * gain) / 8);
-  sky[i + 3] = 255;
-}
 
 const browser = await chromium.launch();
 try {
@@ -90,7 +74,7 @@ try {
         "relief.png": normal.canvas.toDataURL(),
       };
     },
-    { maps, bytes: Buffer.from(sky).toString("base64") },
+    { maps, bytes: upperSky(hdr) },
   );
   await mkdir("data/crossing", { recursive: true });
   for (const [file, url] of Object.entries(textures)) {

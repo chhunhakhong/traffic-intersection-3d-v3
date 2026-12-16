@@ -20,7 +20,8 @@ const notes = [
   "SH 249 × Spring Cypress Road • independent illustration • " + source,
   "TxDOT plan excerpts · CSJ 0720-03-153. USGS 3DEP and USDA NAIP via TxGIO.",
   "Base textures, procedural sky and contact shading generated locally by this project. Illustrative approaches use the registered USDA NAIP backdrop.",
-  "Daylight and optional web textures from Poly Haven (CC0, https://polyhaven.com/license). Kloofendal 38d Partly Cloudy (Pure Sky) by Greg Zaal and Jarod Guest, upper sky used to bake shaft lighting in both viewers and compressed for web daylight, reflections and the optional Three.js bridge irradiance volume. https://polyhaven.com/a/kloofendal_38d_partly_cloudy_puresky",
+  "Daylight and optional web textures from Poly Haven (CC0, https://polyhaven.com/license). Kloofendal 38d Partly Cloudy (Pure Sky) by Greg Zaal and Jarod Guest, upper sky used to bake shaft lighting in both viewers and compressed for web daylight, night clouds, reflections and the optional Three.js bridge irradiance volume. https://polyhaven.com/a/kloofendal_38d_partly_cloudy_puresky",
+  "Rocky Ridge (Pure Sky) by Greg Zaal and Jarod Guest, Poly Haven CC0. Compressed upper hemisphere for optional low sun and reflections. https://polyhaven.com/a/rocky_ridge_puresky",
   "Concrete Floor 01 by Rob Tuytel, filtered and packed for the southbound crossing. https://polyhaven.com/a/concrete_floor_01",
   "Tree Small 02 by Rico Cilliers and Pine Tree 01 by Rob Tuytel and Rico Cilliers. Leaf and twig textures assembled into branch cards. https://polyhaven.com/a/tree_small_02 and https://polyhaven.com/a/pine_tree_01. All Poly Haven textures are omitted from the standalone HTML, GLB and KMZ.",
   "Illustrative web traffic by vinish.dev, CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ · Luxury SUV and Executive Sedan https://vinish.dev/free-3d-models/realistic-cars · Crew Cab Pickup https://vinish.dev/free-3d-models/pickups-and-suvs · Man with Backpack and Woman in Denim Jacket https://vinish.dev/free-3d-models/casual-people · Repacked and compressed, trim batched, materials and backpack modified, clips replaced with local motion. These assets are omitted from the standalone HTML, GLBs and KMZ.",
@@ -51,6 +52,9 @@ const script = output.find((o) => o.type === "chunk").code;
 assert(
   !script.includes("aggregateColor") &&
     !script.includes("kloofendal.webp") &&
+    !script.includes("rocky-ridge.webp") &&
+    !script.includes("shaftStrength") &&
+    !script.includes("roadImage") &&
     !script.includes("branches.webp") &&
     !script.includes("bridgeLight") &&
     !script.includes("indirect.png") &&

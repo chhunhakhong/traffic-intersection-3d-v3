@@ -2,7 +2,7 @@
 
 **Active plan · Three.js and WebGL 2 · Desktop**
 
-**Next chat · Phase 6, presentation lighting.** Phases 1–5 are complete. See the [traffic comparison](#phase-5-evidence) before testing low sun and night. Keep the daylight camera, paths, exposure and signal logic as controls. Start with a single pair at Opening and one at Crosswalk. Check whether the paint, glass, shoe contacts and lights still read clearly. Trial shafts and damp pavement separately. The [engineering baseline](https://github.com/fraxinus1098/traffic-intersection-3d/tree/b7e197894797b1dedd3e264829b6924ff45d3085) and [previous plan](https://github.com/fraxinus1098/traffic-intersection-3d/blob/b7e197894797b1dedd3e264829b6924ff45d3085/VISUAL_PLAN.md) remain in Git.
+**Next chat · Phase 7, extend and verify.** Phases 1–6 are complete. Start with the northbound crossing against the [southbound pilot](#phase-2-evidence) in dry daylight. Extend accepted finishes with both junctions and the shared plan layers in view. Then check the [presentation presets](#phase-6-evidence), pack fallbacks, first use and motion before refreshing the gallery. Keep desktop captures selective. Use the timing and divider checks without additional frames where possible. The [engineering baseline](https://github.com/fraxinus1098/traffic-intersection-3d/tree/b7e197894797b1dedd3e264829b6924ff45d3085) and [previous plan](https://github.com/fraxinus1098/traffic-intersection-3d/blob/b7e197894797b1dedd3e264829b6924ff45d3085/VISUAL_PLAN.md) remain in Git.
 
 [Visual target](#what-should-look-different) · [Decisions](#decisions-and-tradeoffs) · [Free assets](#where-to-find-free-assets) · [Rendering](#rendering-techniques-to-test) · [Blender](#retiring-blender) · [Phases](#implementation-order) · [Checks](#how-to-judge-a-change) · [Handoff](#handoff)
 
@@ -25,7 +25,7 @@ These different viewpoints illustrate the gap in roadside detail. Use the calibr
 
 Keep all six third-party images in [docs/visual-targets/](docs/visual-targets/) for internal comparison only. Exclude them from the application, public gallery and exports. Both local photographs are by graharg on Mapillary, cropped and lens-corrected under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Preserve [credits and provenance](SOURCE_DATA.md). Their weather, camera and date differ from the plans. Use the photos for surface character and scale. Collect no new street photography and recreate no individual business.
 
-**Two visual targets.** Dry daylight must look credible with traffic off and all plan features legible. A separate, clearly illustrative low-sun view should bring out warm highlights and long shadows. Try damp surfaces there as a later experiment. Keep the reference interior's damage, heavy vignette and dramatic shafts out of normal review.
+**Two visual targets.** Dry daylight must look credible with traffic off and all plan features legible. A separate, clearly illustrative low-sun view should bring out warm highlights and long shadows. The web viewer offers a separate damp pavement option in Low sun and Night. Keep the reference interior's damage, heavy vignette and dramatic shafts out of normal review.
 
 ## Decisions and tradeoffs
 
@@ -48,7 +48,7 @@ Compare the [original Channel browser frame](https://github.com/fraxinus1098/tra
 
 ## Where to find free assets
 
-Phase 2 uses [two CC0 assets](SOURCE_DATA.md#southbound-crossing-textures) from this list. Phase 3 uses [the leaf and twig textures from both tree examples](SOURCE_DATA.md#west-approach-foliage). Phase 5 uses [five vinish.dev models](SOURCE_DATA.md#close-traffic-and-walkers). Other entries remain candidates. Match local scale and appearance before adopting anything.
+Phase 2 uses [two CC0 assets](SOURCE_DATA.md#southbound-crossing-textures) from this list. Phase 3 uses [the leaf and twig textures from both tree examples](SOURCE_DATA.md#west-approach-foliage). Phase 5 uses [five vinish.dev models](SOURCE_DATA.md#close-traffic-and-walkers). Phase 6 adds [Rocky Ridge](SOURCE_DATA.md#presentation-sky). Other entries remain candidates. Match local scale and appearance before adopting anything.
 
 | Need | First places to look | What to check |
 | --- | --- | --- |
@@ -74,12 +74,12 @@ Use [lighting.ts](src/lighting.ts), [bounce.ts](src/bounce.ts) and [finishes.ts]
 | --- | --- | --- |
 | Multi-bounce diffuse light and volumetric light probes | The [bridge volume](#phase-4-evidence) uses two extra passes with [LightProbeGridWebGL](https://threejs.org/docs/pages/LightProbeGridWebGL.html). All 37 shafts use the same capture scene. | Check the sloped banks and upper recesses against dedicated surface samples. Keep the per-face padding check. |
 | Precomputed surface lighting | A 240 × 240 atlas, six by twenty-four samples per shaft face | Test higher-detail fixed lighting on caps, beams and pavement if the volume misses their contacts. Preserve the ground's existing `uv1` and avoid overlapping charts, seam bleed or double fill. Three's [LightMapper](https://threejs.org/docs/pages/LightMapper.html) targets WebGPU. Check compatibility before choosing a baker. |
-| Real-time sun and soft shadows | The web viewer keeps the wide 134 m sun map and [a 48 m near map](#street-shadows-and-display-trials) per layout. Traffic has its own depth map. | The [Phase 5 checks](#phase-5-evidence) cover tyres and soles. Revisit contact in low sun. |
+| Real-time sun and soft shadows | The web viewer keeps the wide 134 m sun map and [a 48 m near map](#street-shadows-and-display-trials) per layout. Traffic has its own depth map. | The [presentation checks](#phase-6-evidence) extend tyre and shoe shadows to low sun and the nearest streetlight. Watch for changes when walking between lamps. |
 | Ambient occlusion | Shaft, footing and cabinet contact shading, decals and the broad ground field | [Full-resolution GTAO](#street-shadows-and-display-trials) added little and changed some stationary pixels on divider drags. Keep local contacts. |
 | Material shading and reflections | Generated finishes, [scanned concrete and HDR sky](#phase-2-evidence) and an approximate soffit with filtered girder spacing | [Two local captures](#street-shadows-and-display-trials) darkened the glass and lost detail. The new glazing and paint use the projected deck. Grazing views still pick up sky. |
 | HDR, exposure and post-processing | Daylight uses ACES at 0.98 and a single display conversion. Night has a separate treatment. | [Linear target and highlight trials](#street-shadows-and-display-trials) did not justify the extra buffers. Keep direct output. |
-| Volumetric light shafts | Distance fog only | Test short, subtle ray-marched shafts in low sun where the deck occludes the light. Check motion, noise and cost. Keep only where plausible. |
-| Planar reflections | Dry pavement with no reflected camera | For a separate damp-pavement study, compare roughness and local reflections with one restricted reflected pass. Avoid mirror-like dry roads and invented puddles. Retain the simpler version if indistinguishable in motion. |
+| Volumetric light shafts | [Low sun](#phase-6-evidence) samples the cached sun depth along short rays beneath the deck. | Keep daylight clear. Check the fade along the banks during the wider walk. |
+| Planar reflections | [Damp pavement](#phase-6-evidence) uses a filtered half-resolution reflection per visible layout. | Keep dry by default. Watch the low-sun highlight over arrow markings from the remaining driver eyes. |
 | First-person experience | Free walking, flying, collision and a guided walk | Review pace, eye height, shade transitions and foot contact. Keep the inspection cameras stable and respect reduced motion. Consider optional ambient audio only after visual work and a separate licensing review. |
 
 Keep direct sunlight and changing equipment out of shared indirect-light data. Use independent lighting per preset or fall back where a bake does not apply. Avoid recomputing lighting at every visit. A small trial should establish the cost and feasibility of saving and reloading probe data before designing a site-wide system.
@@ -109,7 +109,7 @@ Use one reviewable change per chat when practical. Each phase should leave a wor
 - [x] **5 · Put people and vehicles in the scene.** [Close traffic and rigged walkers](#phase-5-evidence) are in the optional web demo.
   - [x] Trial a red SUV and backpack walker. Check scale, wheel rotation, tyre and shoe contact, directional shadows, deck reflections, the close pass and the loop.
   - [x] Add the sedan, pickup and second walker, retain distant and offline fallbacks, check the 52 s cycle and static restoration, and measure first and repeat playback.
-- [ ] **6 · Test presentation lighting.** Review low sun, night, shafts and damp-surface reflections separately. Keep presentation effects optional, illustrative and consistent on both sides. Inspect bright openings, dark lenses, sign legibility and credited PNGs.
+- [x] **6 · Test presentation lighting.** [Low sun, Night, local shafts and optional damp pavement](#phase-6-evidence) passed the desktop comparison. Checked the opening, foot and tyre contact, dark lenses, signs, Compare isolation and credited PNGs. Dry daylight remains the default.
 - [ ] **7 · Extend and verify.** Apply accepted work to both junctions. Check all driver and pedestrian views, free motion, Compare, fallback quality, offline export, local pack and performance. Document supported hardware, sizes and remaining visual limits. Refresh gallery images from the browser.
 
 ## How to judge a change
@@ -430,6 +430,35 @@ On Chrome 159.0.8154.59, GTX 1060 6GB via ANGLE D3D11, i7-9700K, 1480 × 860 at 
 
 Hardware Chrome passed 29 of 30 tests on the first run. The missing-relief test intercepted only the development URL. Updated the relief and foliage checks to recognize production fingerprints and wait for street detail. Both passed on rerun. The new failed-model test also passed on SwiftShader in development. It verifies one request across two starts, the generated sedan fallback, continued detail on other actors and static restoration.
 
+## Phase 6 evidence
+
+**Presentation study on `48f86be` · 2026-12-16.** Use **Tools → Low sun** or **Night**. In an Existing, Proposed or Compare street view, enable **Damp pavement** separately. Selecting the active light again restores dry daylight. Shared links preserve the choice with `damp=1`. The web viewer labels the preset on screen and in Save PNG. Photo, overhead and Changes views omit the damp pass.
+
+The ignored `visual-review/presentation6/` folder holds the desktop pairs. The traffic clock was held at 28.5 s at Opening and 41 s at Crosswalk, using the Phase 5 eyes, lenses and paths. The custom Opening frames inherit Crosswalk in their caption. The filenames and logs identify the actual pose. See [assumptions](ASSUMPTIONS.md#presentation-lighting) for the light and surface models.
+
+| Trial | Observation and decision |
+| --- | --- |
+| Low sun at Opening | Compare `before28.5l.png` with `dry28.5l.png`. The [11.4° sun](src/lighting.ts) reaches under the fascia, separates the column faces and catches the side glass. The SUV now casts a long shadow that meets the tyres. Lowering the sun exposed striping on the bank. Increased the grazing depth offset in the final build. Side glass still catches bright sky beneath the deck. |
+| Night at Crosswalk and Pole A | Compare `before41n.png` with `dry41n.png`. The walker casts a short shadow across the stripe. [One lamp per layout](src/streetShadows.ts) reuses the close depth maps. In `drypole.png` the red arrow and two red circles remain distinct from the dark lenses. ONE WAY and SH 249 remain readable. Night reflections use the same sky as the camera. The SUV rear lamps looked dim in `dry28.5n.png`. The revised lenses in `wet28.5n.png` glow at running intensity and brighten further under braking. |
+| Sun shafts alone | Compare `dry28.5l.png` with `shaft28.5l.png`. The [20-step ray march](src/presentation.glsl) adds a warm veil near the opening while the upper recesses stay dark. The 130 × 120 patch at (890, 230) gained about 9, 6 and 3 levels in RGB. The fixed dither can show grain on a dark beam. Keep the effect local to the low-sun bridge view. It uses the existing sun map with no extra render target. |
+| Damp material and planar reflection | `rough28.5l.png` changes colour and roughness alone. In `wet28.5l.png` the reflected SUV and signal heads become visible. `wet41l.png` shows the walker's reflection meeting the shoes. The first reflection was too bright over paint. The [retained shader](src/damp.ts) varies moisture with surface grain, reduces direct glare and bounds reflected highlights. In the road patch at (290, 490), 370 × 230 px, 18,144 pixels exceeded 245 in all three channels in the initial reflected frame and 859 in `final28.5l.png`. Direct glare still obscures some distant paint. Keep the option off for normal review. |
+
+**Cost and delivery.** The [new sky](SOURCE_DATA.md#presentation-sky) adds 2,185,176 bytes on first Low sun street use and 16 MiB decoded at RGBA8. Night reuses the existing cloud texture. The reflected camera clips below 20 mm, renders one full layout at a time and uses a mip chain to blur the reflection before the display transform. At 1480 × 735 drawing pixels its 740 × 368 RGBA16F target and 32-bit depth budget 3.81 MiB including colour mips. It caps at 960 × 540 and releases the target on leaving the effect. These estimates exclude browser copies, buffers and driver overhead.
+
+**Daylight control.** A change to the shared lighting module invalidates both manifests. Repeated the [daylight bake](#repeat-the-daylight-study) and compared both PNGs byte for byte before accepting the new input hashes. The volume and 148 shaft charts are identical. Rebuilding both sky derivatives and the concrete pack also reproduced the checked-in files. Plan inputs, camera presets, paths, exposure values and the 52 s example stayed fixed.
+
+**Motion.** Run `node scripts/visual-review.mjs LABEL lighting` after building, or use the [hardware Chrome setup](#repeat-on-this-gpu). This task takes no screenshots. See `lighting.json` for Windows Chrome 159.0.8154.59 via ANGLE D3D11 on the GTX 1060 6GB and i7-9700K at 1480 × 860, scale 1. Traffic was off. Each 10 s run recorded 600–601 displayed intervals with 16.6–16.7 ms medians. All six one-second idle checks passed. These display-limited timings exclude initial compilation and cannot establish GPU headroom.
+
+| p95 displayed interval | Dry | Damp |
+| --- | ---: | ---: |
+| Opening pan, Low sun with shafts | 17.2 ms | 17.3 ms |
+| WB stop divider, Low sun | 17.0 ms | 16.8 ms |
+| WB stop divider, Night | 16.9 ms | 16.9 ms |
+
+**Verification.** Data checks, the PDF vector audit, type checks, the production build, offline export and all 31 Chrome tests passed. The [Compare check](tests/preview.spec.ts) blocks the new sky, opens a shared low-sun link with damp pavement and verifies an unscissored reflection per condition. Two separate 64 × 24 px samples stayed fixed at 35% and 65%. Switching to Night kept the damp option. Returning to daylight released the reflection and restored the shaft bake. The [vehicle checks](tests/motion.spec.ts) cover running, braking and daylight lamp intensities on all three types.
+
+After a final adjustment to keep shaft uniforms available when Three.js reuses a cached shader, repeated Low sun → Night → Low sun → daylight at Opening. A second production build omitted `data/presentation/` entirely. It made no sky request for Low sun and kept the generated sky. The full build requested Rocky Ridge once. An 80 × 40 pixel patch gave the same low-sun channel sum on both visits within each build. Both returned to the same daylight sum with the shaft map active. See `repeat.log`. The standalone HTML opened with networking disabled at 5,658,559 bytes. Both GLBs and the KMZ passed their checks.
+
 ## Handoff
 
 Update the next chat at the top and check off only work accepted against the comparison. Add a short entry here with the revision, views, local evidence, measured cost, tradeoffs and next action.
@@ -445,3 +474,4 @@ Update the next chat at the top and check off only work accepted against the com
 | Phase 4 completion on `1a3ec2a` | `visual-review/realism-pipeline/` compares near and moving shadows, cabinet and signal trim, the banks, reflections and display trials. Keep direct output. Near depth adds up to 45 MiB. | Phase 5 · Replace one close car and one walker, then recheck contact, scale, reflections, motion and timing. |
 | Phases 1 and 3 complete on `ebabd47` | `visual-review/completion/` holds the matched bridge and lot comparisons and desktop measurements. The Three.js map covers all 148 faces. Keep the new lot edges, canopy shade, glass and verge treatment. Software rendering remains slow. | Phase 5 · Test a single replacement vehicle and walker at the existing poses and times. |
 | Phase 5 on `ae8f655` | [Close traffic](#phase-5-evidence) adds three vehicles and two walkers on demand. `visual-review/actors/` holds the four desktop comparisons and first and repeat timings. The first WB run still has a 330 ms peak. | Phase 6 · Test low sun and night at the same eyes, with shafts and damp surfaces in separate trials. |
+| Phase 6 on `48f86be` | [Presentation lighting](#phase-6-evidence) adds a 2.19 MB optional sky, short shafts and nearest-lamp shadows. The damp pass uses a shared 3.81 MiB target at the review size. See Opening, Crosswalk and Pole A in `visual-review/presentation6/`. | Phase 7 · Extend the crossing finish to the other junction. Check glare over driver markings, changes between nearby lamps, packaging, first-use cost and the gallery. |

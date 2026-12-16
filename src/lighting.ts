@@ -19,12 +19,12 @@ const presets = {
     exposure: 0.98,
   },
   low: {
-    direction: [-128, 54, 67],
-    color: 0xffc48a,
-    sun: 4.5,
-    fill: 1.06,
+    direction: [-128, 27, 38],
+    color: 0xffb672,
+    sun: 5.2,
+    fill: 0.86,
     sky: 0xbdd8ff,
-    ground: 0xf8c5a0,
+    ground: 0xe1bba0,
     exposure: 1.1,
   },
   night: {
@@ -185,29 +185,30 @@ export function lighting(
     paint.roughness = night ? 0.42 : dry.paint;
     site.steel.roughness = night ? 0.29 : dry.steel;
     cancelAnimationFrame(frame);
-    for (const mat of shine) {
-      mat.envMap = null;
-      mat.needsUpdate = true;
+    if (!renderer.extensions.has("EXT_color_buffer_float")) return;
+    function filterSky() {
+      const probe = new T.Scene();
+      probe.add(new T.Mesh(sky.geometry, sky.material));
+      const generator = new T.PMREMGenerator(renderer);
+      const previous = map;
+      map = generator.fromScene(probe, 0, 0.1, 1000);
+      generator.dispose();
+      for (const mat of shine) {
+        mat.envMap = map.texture;
+        mat.needsUpdate = true;
+      }
+      previous?.dispose();
     }
-    map?.dispose();
-    map = undefined;
-    if (night || !renderer.extensions.has("EXT_color_buffer_float")) return;
-    // Let the controls and the first frame through before filtering.
-    frame = requestAnimationFrame(() => {
+    // Keep the reflection shader variant and switch both skies together.
+    // Only defer the initial capture to allow the first frame through.
+    if (map) filterSky();
+    else
       frame = requestAnimationFrame(() => {
-        const probe = new T.Scene();
-        probe.add(new T.Mesh(sky.geometry, sky.material));
-        const generator = new T.PMREMGenerator(renderer);
-        map = generator.fromScene(probe, 0, 0.1, 1000);
-        generator.dispose();
-        for (const mat of shine) {
-          mat.envMap = map.texture;
-
-          mat.needsUpdate = true;
-        }
-        draw();
+        frame = requestAnimationFrame(() => {
+          filterSky();
+          draw();
+        });
       });
-    });
   }
   // Keep one static map per side of Compare. Viewpoint rotations and the
   // island walk stay inside the same light-space footprint.
@@ -250,6 +251,8 @@ export function lighting(
     // At grazing light the PCF taps span several centimetres of depth
     // on the fascia and signal backs. Offset by about one shadow texel.
     shadow.bias = street ? -0.000165 : -0.00025;
+    // At 11 degrees the depth difference across a pavement tap triples.
+    if (sky.material.uniforms.low.value) shadow.bias *= 3.6;
     shadow.radius = street ? 0.82 : 1;
   }
   function focus(x: number | undefined) {

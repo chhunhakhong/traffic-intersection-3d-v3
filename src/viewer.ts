@@ -127,7 +127,9 @@ export function createViewer(
     photo: Photo | "" = "",
     animation = 0,
     transition = 0;
-  function setLighting(preset: Lighting) {
+  let damp = false;
+  function setLighting(preset: Lighting, wet = false) {
+    damp = wet && preset !== "day";
     if (detailPack) detailPack.set(preset);
     else lights.set(preset);
     simulation?.night(preset === "night");
@@ -187,6 +189,12 @@ export function createViewer(
     const submit = (condition: Condition | "changes") => {
       if (condition !== "changes") detailPack?.layout(condition);
       lights.shadows(condition, street, !!photo);
+      detailPack?.film.render(
+        scene,
+        perspective,
+        sky,
+        damp && street && condition !== "changes",
+      );
       if (
         study &&
         street &&

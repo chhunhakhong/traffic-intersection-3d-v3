@@ -1,3 +1,5 @@
+import { dampPavement } from "./damp";
+import { presentation } from "./presentation";
 import { streetDetails, footings } from "./streetDetails";
 import { streetShadows } from "./streetShadows";
 import { daylight, nx, ny, nz } from "./daylight";
@@ -7,6 +9,7 @@ import type { Condition, loadSite } from "./site";
 import * as T from "three";
 import type { lighting, Lighting } from "./lighting";
 import { roadFt, type Finishes } from "./finishes";
+import presentationSky from "./presentation-sky.glsl?raw";
 import skyShader from "./crossing-sky.glsl?raw";
 import concreteShader from "./crossing-concrete.glsl?raw";
 
@@ -14,7 +17,7 @@ import concreteShader from "./crossing-concrete.glsl?raw";
 // must build too. The standalone export and probe study skip this module.
 declare const __BRIDGE_DAYLIGHT__: boolean;
 const urls = import.meta.glob<string>(
-  "../data/{crossing,foliage,daylight}/*.{webp,png}",
+  "../data/{crossing,foliage,daylight,presentation}/*.{webp,png}",
   {
     query: "?url",
     import: "default",
@@ -139,6 +142,8 @@ export function crossing(
   draw: () => void,
 ) {
   const sky = lights.sky.material;
+  const film = dampPavement(renderer, site.materials);
+  const air = presentation(site);
   const finishBases = footings(site);
   const original = sky.fragmentShader;
   let preset: Lighting = "day";
@@ -158,17 +163,42 @@ export function crossing(
     maps.push(t);
     return t;
   }
+  let daytime: T.Texture | undefined, sunrise: T.Texture | undefined;
+  let requested = false;
+  function domeTexture(source: HTMLImageElement) {
+    const map = texture(source);
+    map.minFilter = T.LinearFilter;
+    map.generateMipmaps = false;
+    return map;
+  }
   function set(next: Lighting) {
     preset = next;
-    const fragment =
-      next === "day" && sky.uniforms.radiance ? skyShader : original;
-    if (sky.fragmentShader !== fragment) {
+    const dome = next === "low" ? sunrise : daytime;
+    const fragment = !dome
+      ? original
+      : next === "day"
+        ? skyShader
+        : presentationSky;
+    if (dome) sky.uniforms.radiance = { value: dome };
+    else delete sky.uniforms.radiance;
+    if (sky.fragmentShader !== fragment || dome) {
       sky.fragmentShader = fragment;
       sky.needsUpdate = true;
     }
-    // The existing PMREM capture sees the same shader as the camera.
     lights.set(next);
     lots?.update(next, sky.uniforms.sunDir.value);
+  }
+  function requestSunrise() {
+    if (requested || preset !== "low") return;
+    requested = true;
+    void image("presentation/rocky-ridge.webp", 4096, 1024).then((source) => {
+      if (!source || disposed) return;
+      sunrise = domeTexture(source);
+      if (preset === "low") {
+        set(preset);
+        draw();
+      }
+    });
   }
   async function load() {
     if (started || disposed) return;
@@ -198,7 +228,7 @@ export function crossing(
       atlas.colorSpace = T.SRGBColorSpace;
       lots = westLots(site, foliage(atlas, site.trees, site.street));
       maps.push(lots.mask, lots.reflection);
-      if (!dome || preset !== "day")
+      if (!dome || preset === "low")
         lots.update(preset, sky.uniforms.sunDir.value);
     }
     if (dome && indirect) {
@@ -207,38 +237,44 @@ export function crossing(
       if (actors) field.traffic(actors);
     }
     if (dome) {
-      const map = texture(dome);
-      map.minFilter = T.LinearFilter;
-      map.generateMipmaps = false;
-      sky.uniforms.radiance = { value: map };
-      if (preset === "day") set(preset);
+      daytime = domeTexture(dome);
+      if (preset !== "low") set(preset);
     }
     trim = streetDetails(site);
     shadows = streetShadows(renderer, site, sky.uniforms.sunDir.value);
     draw();
   }
   return {
+    film,
     layout(condition: Condition) {
       shadows?.layout(condition);
     },
     focus(street: boolean, eye: T.Vector3, changes: boolean) {
+      air.focus(eye, preset, street && !changes);
       trim?.(street && !changes);
       const day = street && preset === "day" && site.mainlanes.visible;
-      shadows?.prepare(eye, day && !changes, actors);
+      shadows?.prepare(eye, street && !changes, preset, actors);
       field?.use(day);
     },
     traffic(group: T.Group) {
       actors = group;
+      air.traffic(group);
       field?.traffic(group);
     },
     load() {
       if (!started) void load();
+      requestSunrise();
     },
-    set,
+    set(next: Lighting) {
+      if (preset !== next) set(next);
+    },
     credits() {
       return [
-        ...(sky.fragmentShader === skyShader
-          ? ["Sky · Greg Zaal and Jarod Guest"]
+        ...(sky.uniforms.radiance
+          ? [
+              (preset === "low" ? "Rocky Ridge" : "Sky") +
+                " · Greg Zaal and Jarod Guest",
+            ]
           : []),
         ...(lots && site.backdrop.visible
           ? ["Trees · Rico Cilliers and Rob Tuytel"]
@@ -248,6 +284,7 @@ export function crossing(
     },
     dispose() {
       disposed = true;
+      film.dispose();
       shadows?.dispose();
       for (const map of maps) map.dispose();
     },

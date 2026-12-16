@@ -1,4 +1,5 @@
 import * as T from "three";
+import type { Lighting } from "./lighting";
 import type { Condition, loadSite } from "./site";
 
 // Reuse the far shadow outside the walker's neighbourhood. Only replace
@@ -10,10 +11,23 @@ function receiver(
   const previous = material.onBeforeCompile;
   const key = material.customProgramCacheKey();
   material.customProgramCacheKey = () => key + "/streetSun";
-  const lights = T.ShaderChunk.lights_fragment_begin.replace(
-    /getShadow\( directionalShadowMap\[ i \].*?\)/,
-    "streetSun($&,geometryPosition)",
-  );
+  const lights = T.ShaderChunk.lights_fragment_begin
+    .replace(
+      /getShadow\( directionalShadowMap\[ i \].*?\)/,
+      "streetSun($&,geometryPosition)",
+    )
+    .replace(
+      "SpotLight spotLight;",
+      `$&
+      float localShadow = streetEnabled ? streetLamp(geometryPosition) : 1.;`,
+    )
+    .replace(
+      "getSpotLightInfo( spotLight, geometryPosition, directLight );",
+      `$&
+     if (streetEnabled && directLight.visible &&
+         distance(spotLight.position,(viewMatrix*vec4(lampOrigin,1.)).xyz)<.1)
+       directLight.color *= localShadow;`,
+    );
   material.onBeforeCompile = (shader, renderer) => {
     previous.call(material, shader, renderer);
     Object.assign(shader.uniforms, uniforms);
@@ -22,13 +36,31 @@ function receiver(
       uniform highp sampler2DShadow streetDepth, trafficDepth;
       uniform mat4 streetMatrix;
       uniform bool streetEnabled, trafficEnabled;
+      uniform vec3 lampOrigin;
+      uniform float streetBias;
+      #if NUM_SPOT_LIGHTS > 0
+      float streetLamp(vec3 positionVS) {
+        vec3 p = ((vec4(positionVS,1.)-viewMatrix[3])*viewMatrix).xyz;
+        vec4 clip = streetMatrix*vec4(p,1.);
+        vec3 q = .5+.5*clip.xyz/clip.w;
+        if(clip.w<=1. || max(abs(q.x-.5),abs(q.y-.5))>.5) return 1.;
+        q.z -= .00075;
+        vec2 delta = vec2(1.4,.6)/2048.;
+        float lamp = .25*(texture(streetDepth,q+vec3(delta,0.))
+                         +texture(streetDepth,q-vec3(delta,0.))
+                         +texture(streetDepth,q+vec3(-delta.y,delta.x,0.))
+                         +texture(streetDepth,q+vec3(delta.y,-delta.x,0.)));
+        if(trafficEnabled) lamp=min(lamp,texture(trafficDepth,q));
+        return mix(.16,1.,lamp);
+      }
+      #endif
       float streetSun(float farSun, vec3 positionVS) {
-        if(!streetEnabled) return farSun;
+        if(!streetEnabled || streetBias == 0.) return farSun;
         vec3 p = ((vec4(positionVS,1.)-viewMatrix[3])*viewMatrix).xyz;
         float d = distance(p.xz,cameraPosition.xz);
         if(d>=21.) return farSun;
         vec3 q = (streetMatrix*vec4(p,1.)).xyz*.5+.5;
-        q.z -= .038/160.;
+        q.z -= streetBias/160.;
         // Four bilinear comparisons. A fixed pattern stays put when panning.
         vec2 stepUV = vec2(.78,.36)/2048.;
         float sun = .25*(texture(streetDepth,q+vec3(stepUV,0.))
@@ -60,6 +92,18 @@ export function streetShadows(
   sun: T.Vector3,
 ) {
   const camera = new T.OrthographicCamera(-24, 24, 24, -24, 0, 160);
+  // Use the same targets for the nearest pool of light at night. Point
+  // straight down so the lens and its own support stay outside the frustum.
+  const down = new T.PerspectiveCamera(138, 1, 1, 35);
+  down.rotation.x = -Math.PI / 2;
+  const lamps = {
+    existing: [] as T.SpotLight[],
+    proposed: [] as T.SpotLight[],
+  };
+  for (const mode of ["existing", "proposed"] as const)
+    site.hardware[mode].traverse((o) => {
+      if (o instanceof T.SpotLight) lamps[mode].push(o);
+    });
   const still = [target(2048), target(2048)];
   const moving = target(1024);
   const keys: string[] = [];
@@ -68,6 +112,8 @@ export function streetShadows(
     trafficEnabled: { value: false },
     streetDepth: { value: still[0].depthTexture },
     trafficDepth: { value: still[0].depthTexture },
+    streetBias: { value: 0.038 },
+    lampOrigin: { value: new T.Vector3() },
     streetMatrix: { value: new T.Matrix4() },
   };
   for (const mat of Object.values(site.materials)) {
@@ -109,25 +155,54 @@ export function streetShadows(
     proxy.matrixWorldNeedsUpdate = true;
     group.add(proxy);
   }
-  function capture(map: T.WebGLRenderTarget) {
+  function capture(map: T.WebGLRenderTarget, view: T.Camera) {
     const shadows = renderer.shadowMap.enabled;
     const previous = renderer.getRenderTarget();
     try {
       renderer.shadowMap.enabled = false;
       renderer.setRenderTarget(map);
-      renderer.render(group, camera);
+      renderer.render(group, view);
     } finally {
       renderer.setRenderTarget(previous);
       renderer.shadowMap.enabled = shadows;
       group.clear();
     }
   }
+  function projection(view: T.Camera, actors?: T.Group) {
+    view.updateMatrixWorld();
+    uniforms.streetMatrix.value.multiplyMatrices(
+      view.projectionMatrix,
+      view.matrixWorldInverse,
+    );
+    if (actors?.visible) {
+      actors.updateMatrixWorld();
+      actors.traverseVisible((o) => {
+        if (o instanceof T.Mesh && !o.material.transparent) add(o);
+      });
+      capture(moving, view);
+    }
+  }
   let key = "";
+  let night = false;
+  const position = new T.Vector3();
+  let traffic: T.Group | undefined;
   return {
-    prepare(eye: T.Vector3, active: boolean, actors?: T.Group) {
+    prepare(
+      eye: T.Vector3,
+      active: boolean,
+      preset: Lighting,
+      actors?: T.Group,
+    ) {
       uniforms.streetEnabled.value = active;
       uniforms.trafficEnabled.value = active && !!actors?.visible;
       if (!active) return;
+      night = preset === "night";
+      uniforms.streetBias.value = night ? 0 : preset === "low" ? 0.105 : 0.038;
+      if (night) {
+        position.copy(eye);
+        traffic = actors;
+        return;
+      }
       // Move only in 128-texel steps along the two light-space axes.
       // The overlap includes the entire fade even across a cache boundary.
       camera.position.copy(sun).multiplyScalar(80);
@@ -140,22 +215,11 @@ export function streetShadows(
         y = Math.round(centre.y / 3);
       // Track depth as well, including walks beyond the junction centres.
       const z = Math.round((centre.z + 80) / 24);
-      key = x + "/" + y + "/" + z;
+      key = preset + "/" + x + "/" + y + "/" + z;
       camera.translateZ(24 * z);
       camera.translateX(3 * x);
       camera.translateY(3 * y);
-      camera.updateMatrixWorld();
-      uniforms.streetMatrix.value.multiplyMatrices(
-        camera.projectionMatrix,
-        camera.matrixWorldInverse,
-      );
-      if (actors?.visible) {
-        actors.updateMatrixWorld();
-        actors.traverseVisible((o) => {
-          if (o instanceof T.Mesh && !o.material.transparent) add(o);
-        });
-        capture(moving);
-      }
+      projection(camera, actors);
     },
     layout(condition: Condition) {
       if (!uniforms.streetEnabled.value) return;
@@ -164,6 +228,18 @@ export function streetShadows(
       uniforms.trafficDepth.value = uniforms.trafficEnabled.value
         ? moving.depthTexture
         : still[index].depthTexture;
+      if (night) {
+        const nearest = lamps[condition].reduce((a, b) =>
+          position.distanceToSquared(a.position) <
+          position.distanceToSquared(b.position)
+            ? a
+            : b,
+        );
+        uniforms.lampOrigin.value.copy(nearest.position);
+        down.position.copy(nearest.position);
+        key = "lamp/" + nearest.id;
+        projection(down, traffic);
+      }
       if (keys[index] === key) return;
       for (const root of [site.base, site[condition], site.backdrop]) {
         root.updateMatrixWorld();
@@ -177,7 +253,7 @@ export function streetShadows(
             add(o);
         });
       }
-      capture(still[index]);
+      capture(still[index], night ? down : camera);
       keys[index] = key;
     },
     dispose() {

@@ -1106,7 +1106,13 @@ test("the crossing shares one scan and falls back if its relief is missing", asy
     page.getByRole("button", { name, exact: true }).click();
   await click("Tools");
   await click("Low sun");
-  expect(await inspect()).toEqual({ ...full, sky: false, atlas: false });
+  const sunrise = existsSync("data/presentation/rocky-ridge.webp");
+  await expect.poll(inspect, { timeout: 25000 }).toEqual({
+    ...full,
+    sky: sunrise,
+    width: sunrise ? 4096 : undefined,
+    atlas: false,
+  });
   await click("Low sun");
   expect(await inspect()).toEqual(full);
   await page.route(/\/relief(?:-[\w-]+)?\.png$/, (route) =>
@@ -1455,4 +1461,123 @@ test("traffic loads nearby types once and keeps the procedural car on a failed d
     expect(await actors()).toEqual([]);
   }
   expect(failed).toBe(1);
+});
+
+test("presentation reflections are isolated across Compare and reset in daylight", async ({
+  page,
+}) => {
+  test.setTimeout(150000);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true });
+  const click = (name: string) => button(name).click();
+  // Exercise the same controls with an unavailable sunset panorama.
+  await page.route(/\/rocky-ridge(?:-[\w-]+)?\.webp$/, (r) =>
+    r.fulfill({ body: "" }),
+  );
+  await page.goto("/?view=WB+stop&layout=split&low=1&damp=1&labels=off");
+  const state = () =>
+    page.evaluate(() => {
+      if (!window.frame) return;
+      const { scene, renderer } = window.frame;
+      const road = scene.getObjectByName("shared/road") as Mesh;
+      if (!road) return;
+      const u = (
+        renderer.properties.get(road.material as import("three").Material) as {
+          uniforms?: Record<string, import("three").IUniform>;
+        }
+      ).uniforms;
+      if (!u?.streetDepth) return;
+      return {
+        damp: u.damp.value,
+        map: !!u.roadImage.value,
+        near: u.streetEnabled.value,
+        shaft: u.shaftStrength?.value,
+        lamp: u.streetBias.value === 0,
+        lightmap: !!(
+          scene.getObjectByName("shared/bridge/column") as Mesh<
+            import("three").BufferGeometry,
+            import("three").MeshStandardMaterial
+          >
+        ).material.lightMap,
+      };
+    });
+  await expect.poll(state, { timeout: 45000 }).toMatchObject({
+    damp: true,
+    map: true,
+    near: true,
+    shaft: 0,
+    lamp: false,
+    lightmap: false,
+  });
+  // Read fixed road patches on opposite sides of both divider positions.
+  // Each half must match its own untouched pixels after a divider drag.
+  await page.evaluate(() => {
+    const { scene, renderer } = window.frame;
+    const after = scene.onAfterRender;
+    scene.userData.passes = [];
+    scene.onAfterRender = function (...args) {
+      after.apply(this, args);
+      const gl = renderer.getContext();
+      const target = renderer.getRenderTarget();
+      if (target) {
+        scene.userData.passes.push([
+          target.width,
+          gl.isEnabled(gl.SCISSOR_TEST),
+        ]);
+      } else {
+        scene.userData.patches = [0.2, 0.8].map((x) => {
+          const bytes = new Uint8Array(64 * 24 * 4);
+          gl.readPixels(
+            Math.floor(gl.drawingBufferWidth * x),
+            42,
+            64,
+            24,
+            gl.RGBA,
+            gl.UNSIGNED_BYTE,
+            bytes,
+          );
+          return bytes.reduce(
+            (hash, byte) => Math.imul(hash ^ byte, 16777619),
+            2166136261,
+          );
+        });
+      }
+    };
+  });
+  const move = async (position: string) => {
+    await page.getByLabel("Comparison divider").fill(position);
+    return page.evaluate(() => {
+      const data = window.frame.scene.userData;
+      return { passes: data.passes.splice(0), patches: data.patches };
+    });
+  };
+  const first = await move("35"),
+    second = await move("65");
+  expect(first.patches).toHaveLength(2);
+  expect(first.patches[0]).not.toBe(first.patches[1]);
+  expect(second.patches).toEqual(first.patches);
+  expect(second.passes).toEqual([
+    [640, false],
+    [640, false],
+  ]);
+  await click("Tools");
+  await expect(button("Damp pavement")).toHaveAttribute("aria-pressed", "true");
+  await click("Night");
+  await expect(page).toHaveURL(/damp=1/);
+  expect(await state()).toMatchObject({
+    damp: true,
+    map: true,
+    lamp: true,
+    lightmap: false,
+  });
+  await click("Night");
+  expect(await state()).toMatchObject({
+    damp: false,
+    map: false,
+    lamp: false,
+    lightmap: true,
+  });
+  await expect(button("Damp pavement")).toHaveCount(0);
+  await expect(page).not.toHaveURL(/damp=/);
 });

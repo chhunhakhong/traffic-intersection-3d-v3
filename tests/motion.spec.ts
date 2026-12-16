@@ -142,6 +142,20 @@ for (const [id, width, length] of [
       expect(size.x).toBeCloseTo(width, 3);
       expect(size.z).toBeCloseTo(length, 3);
       expect(bounds.getCenter(new T.Vector3()).z).toBeCloseTo(0);
+      const lamps = new Map<string, T.MeshStandardMaterial>();
+      body.traverse((o) => {
+        if (o instanceof T.Mesh) lamps.set(o.material.name, o.material);
+      });
+      const lens = lamps.get("Lens_Red")!;
+      roll(0, false, true);
+      const running = lens.emissiveIntensity;
+      expect(running).toBeGreaterThan(0);
+      expect(lamps.get("LED")!.emissiveIntensity).toBeGreaterThan(1);
+      roll(0, true, true);
+      expect(lens.emissiveIntensity).toBeGreaterThan(running);
+      roll(0, false);
+      expect(lens.emissiveIntensity).toBe(0);
+      expect(lamps.get("LED")!.emissiveIntensity).toBe(1);
       for (const name of ["FL", "FR", "RL", "RR"]) {
         roll(0, true);
         const wheel = body.getObjectByName("Wheel_" + name)!;

@@ -11,6 +11,7 @@ if (
   ![
     "bench",
     "traffic",
+    "lighting",
     "probes",
     "bake",
     "daylight",
@@ -27,7 +28,7 @@ if (
   ].includes(task)
 )
   throw new Error(
-    "Usage: node scripts/visual-review.mjs LABEL [bench|traffic|probes|bake|daylight|pipeline|crossing|frames|motion|trial|details|approach|presentation|cycle]",
+    "Usage: node scripts/visual-review.mjs LABEL [bench|traffic|lighting|probes|bake|daylight|pipeline|crossing|frames|motion|trial|details|approach|presentation|cycle]",
   );
 const dir = "visual-review/" + label;
 await mkdir(dir, { recursive: true });
@@ -223,9 +224,12 @@ async function bench() {
   report.crossingBytes = 0;
   report.foliageBytes = 0;
   report.daylightBytes = 0;
+  report.presentationBytes = 0;
   for (const file of assets) {
     if (/^(aggregate|relief|kloofendal)-/.test(file))
       report.crossingBytes += (await stat(outDir + "/assets/" + file)).size;
+    else if (file.startsWith("rocky-ridge-"))
+      report.presentationBytes += (await stat(outDir + "/assets/" + file)).size;
     else if (file.startsWith("indirect-"))
       report.daylightBytes += (await stat(outDir + "/assets/" + file)).size;
     else if (file.startsWith("branches-"))
@@ -242,6 +246,67 @@ async function bench() {
     JSON.stringify(report, null, 2) + "\n",
   );
 }
+// Paired ten-second pans and divider drags. Count a painted animation
+// tick once, even with two conditions and two reflected cameras.
+async function lightingMotion() {
+  const page = await open(
+    "EB stop",
+    "&pose=-6,1.6,-6,-37,4,-9,1",
+    streetDetail,
+  );
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const report = {
+    cpu: cpus()[0].model,
+    chromium: browser.version(),
+    viewport,
+    gpu: await page.evaluate(() => {
+      const gl = window.frame.renderer.getContext();
+      return gl.getParameter(
+        gl.getExtension("WEBGL_debug_renderer_info")?.UNMASKED_RENDERER_WEBGL ??
+          gl.RENDERER,
+      );
+    }),
+    runs: {},
+  };
+  async function toggle(name) {
+    await tool(page, name);
+    await click(page, "Close tools");
+  }
+  async function run(name, mode) {
+    const count = await page.evaluate(() => window.framesDrawn);
+    await page.waitForTimeout(1000);
+    if (count !== (await page.evaluate(() => window.framesDrawn)))
+      throw Error("Idle redraw " + name);
+    report.runs[name] = await sampleMotion(page, mode);
+    console.log(name, report.runs[name]);
+  }
+  await toggle("Low sun");
+  if (assets.some((file) => file.startsWith("rocky-ridge-")))
+    await page.waitForFunction(() =>
+      window.frame.scene.children.some((o) =>
+        o.material?.uniforms?.radiance?.value.image.src.includes("rocky-ridge"),
+      ),
+    );
+  await run("opening", "pan");
+  await page.keyboard.press("r");
+  await toggle("Damp pavement");
+  await run("openingDamp", "pan");
+  await click(page, "Driver");
+  await click(page, "Compare");
+  await run("splitDamp", "divider");
+  await toggle("Damp pavement");
+  await run("split", "divider");
+  await toggle("Night");
+  await run("night", "divider");
+  await toggle("Damp pavement");
+  await run("nightDamp", "divider");
+  await page.close();
+  await writeFile(
+    dir + "/lighting.json",
+    JSON.stringify(report, null, 2) + "\n",
+  );
+}
+
 async function measureMotion(report, modes) {
   for (const mode of modes) {
     const page = await open(
@@ -638,7 +703,8 @@ async function details(page) {
 
 try {
   if (["bench", "traffic", "all"].includes(task)) await bench();
-  if (task === "crossing") {
+  if (task === "lighting") await lightingMotion();
+  else if (task === "crossing") {
     const { reviewCrossing } = await import("./crossing-review.mjs");
     await reviewCrossing({ open, dir, click, tool });
   } else if (task === "pipeline") {

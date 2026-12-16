@@ -203,9 +203,20 @@ function App() {
           ? "low"
           : "day",
   );
-  function changeLighting(next: Lighting) {
+  const [damp, setDamp] = useState(
+    import.meta.env.MODE !== "procedural" &&
+      light !== "day" &&
+      query.has("damp"),
+  );
+  const showFilm =
+    import.meta.env.MODE !== "procedural" &&
+    light !== "day" &&
+    isPerspective(view) &&
+    mode !== "changes";
+  function changeLighting(next: Lighting, wet = next !== "day" && damp) {
+    setDamp(wet);
     setLight(next);
-    viewer.current?.setLighting(next);
+    viewer.current?.setLighting(next, wet);
   }
   const [walking, setWalking] = useState(false);
   const [travel, setTravel] = useState<Travel>("");
@@ -314,7 +325,7 @@ function App() {
         scene.goto(initial);
         if (!labels) scene.toggleLabels(false);
         if (phase === "split" && split !== 0.5) scene.divide(split);
-        if (light !== "day") scene.setLighting(light);
+        if (light !== "day") scene.setLighting(light, damp);
         if (sheet) {
           if (!query.has("pose"))
             scene.locate(
@@ -345,7 +356,7 @@ function App() {
   useEffect(() => {
     if (location.protocol === "file:") return;
     history.replaceState(null, "", shareUrl(false));
-  }, [mode, view, light, photo, sheet, labels, opacity, split]);
+  }, [mode, view, light, damp, photo, sheet, labels, opacity, split]);
   function shareUrl(exact: boolean) {
     const url = new URL(location.protocol === "file:" ? live : location.href);
     url.search = "";
@@ -360,6 +371,7 @@ function App() {
     if (mode === "split") params.set("divider", String(split));
     if (!labels) params.set("labels", "off");
     if (light !== "day") params.set(light, "1");
+    if (damp) params.set("damp", "1");
     if (exact && viewer.current && !photo) {
       params.set("pose", viewer.current.pose());
       if (travel) params.set("travel", travel);
@@ -816,6 +828,14 @@ function App() {
                 {demo ? "Stop demo" : "Traffic demo"}
               </button>
             </div>
+            {showFilm && (
+              <button
+                aria-pressed={damp}
+                onClick={() => changeLighting(light, !damp)}
+              >
+                Damp pavement
+              </button>
+            )}
             <div className="row">
               <button
                 disabled={!previewAllowed}
@@ -849,6 +869,7 @@ function App() {
                       sheet && "Sheet " + sheet,
                       light === "night" && "Illustrative night",
                       light === "low" && "Illustrative low sun",
+                      showFilm && damp && "Damp pavement",
                       walking && "Illustrative walk",
                       demo && "Example timing · H/R held red",
                     ]
@@ -1235,6 +1256,7 @@ function App() {
         {light !== "day" && (
           <div className="night-note">
             Illustrative {light === "night" ? "night lighting" : "low sun"}
+            {showFilm && damp && " · Damp pavement"}
           </div>
         )}
         {photo ? (

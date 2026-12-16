@@ -312,7 +312,8 @@ export function trafficModels(warm: (model: T.Group) => Promise<void>) {
   type Detail = typeof import("./trafficDetail");
   const requests = new Map<string, Promise<T.Group | undefined>>();
   const slots: ((eye: T.Vector3) => void)[] = [];
-  let disposed = false;
+  let disposed = false,
+    night = false;
   const used = new Set<string>();
   function slot(
     id: string,
@@ -376,7 +377,7 @@ export function trafficModels(warm: (model: T.Group) => Promise<void>) {
       roll(distanceM: number, on: boolean) {
         front.rotation.x = back.rotation.x = -distanceM / front.position.y;
         rear.material = on ? brake : tail;
-        detail?.roll(distanceM, on);
+        detail?.roll(distanceM, on, night);
       },
     };
   }
@@ -414,6 +415,7 @@ export function trafficModels(warm: (model: T.Group) => Promise<void>) {
       disposed = true;
     },
     night(on: boolean) {
+      night = on;
       beam.opacity = on ? 0.16 : 0;
     },
   };
