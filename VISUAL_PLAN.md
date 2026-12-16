@@ -2,7 +2,7 @@
 
 **Active plan · Three.js and WebGL 2 · Desktop**
 
-**Next chat · Phase 5, trial one vehicle and one walker.** Phases 1–4 are complete. See the [shaft replacement](#phase-1-completion) and [west approach](#phase-3-completion) for the latest changes. Start with the [street comparison](#street-shadows-and-display-trials) in `visual-review/realism-pipeline/index.html`. Check Crosswalk at 36 and 41 s and the westbound demo at 28.5–31.5 s. Use the same paths, eye positions and sun. Verify scale, tyre and shoe contact and reflections through the exit before adding variants. The [engineering baseline](https://github.com/fraxinus1098/traffic-intersection-3d/tree/b7e197894797b1dedd3e264829b6924ff45d3085) and [previous plan](https://github.com/fraxinus1098/traffic-intersection-3d/blob/b7e197894797b1dedd3e264829b6924ff45d3085/VISUAL_PLAN.md) remain in Git.
+**Next chat · Phase 6, presentation lighting.** Phases 1–5 are complete. See the [traffic comparison](#phase-5-evidence) before testing low sun and night. Keep the daylight camera, paths, exposure and signal logic as controls. Start with a single pair at Opening and one at Crosswalk. Check whether the paint, glass, shoe contacts and lights still read clearly. Trial shafts and damp pavement separately. The [engineering baseline](https://github.com/fraxinus1098/traffic-intersection-3d/tree/b7e197894797b1dedd3e264829b6924ff45d3085) and [previous plan](https://github.com/fraxinus1098/traffic-intersection-3d/blob/b7e197894797b1dedd3e264829b6924ff45d3085/VISUAL_PLAN.md) remain in Git.
 
 [Visual target](#what-should-look-different) · [Decisions](#decisions-and-tradeoffs) · [Free assets](#where-to-find-free-assets) · [Rendering](#rendering-techniques-to-test) · [Blender](#retiring-blender) · [Phases](#implementation-order) · [Checks](#how-to-judge-a-change) · [Handoff](#handoff)
 
@@ -48,7 +48,7 @@ Compare the [original Channel browser frame](https://github.com/fraxinus1098/tra
 
 ## Where to find free assets
 
-Phase 2 uses [two CC0 assets](SOURCE_DATA.md#southbound-crossing-textures) from this list. Phase 3 uses [the leaf and twig textures from both tree examples](SOURCE_DATA.md#west-approach-foliage). Other entries remain candidates. Match local scale and appearance before adopting anything.
+Phase 2 uses [two CC0 assets](SOURCE_DATA.md#southbound-crossing-textures) from this list. Phase 3 uses [the leaf and twig textures from both tree examples](SOURCE_DATA.md#west-approach-foliage). Phase 5 uses [five vinish.dev models](SOURCE_DATA.md#close-traffic-and-walkers). Other entries remain candidates. Match local scale and appearance before adopting anything.
 
 | Need | First places to look | What to check |
 | --- | --- | --- |
@@ -58,7 +58,7 @@ Phase 2 uses [two CC0 assets](SOURCE_DATA.md#southbound-crossing-textures) from 
 | Everyday vehicles and roadside props | [Sketchfab downloadable models](https://sketchfab.com/developers/download-api) with individual license filters, [Vinish.Dev cars](https://vinish.dev/free-3d-models/realistic-cars) | Trial the SUV first, then a sedan and pickup. Check actual wheel pivots, glass, interior, dimensions, material count, authorship and redistribution terms. Avoid logos and ripped game models. |
 | Pedestrians | [MakeHuman core assets](https://www.makehumancommunity.org/about/license.html) or a clearly licensed rigged glTF model | Check clothing, skin, rig and motion rights separately. Fit the existing crossing paths and foot timing. Inspect shoes, gait, posture and scale at the closest pass. |
 
-**A concrete vehicle trial.** The [Vinish.Dev Luxury SUV](https://vinish.dev/free-3d-models/realistic-cars) is listed under CC BY 4.0 at 4.3 MB with four separate wheels and 157,159 triangles. Its 4.96 m length is close to the 4.86 m SUV in [trafficModels.ts](src/trafficModels.ts). Verify width including mirrors, wheel radius, local −Z forward direction and ground contact. Use a simplified version for distant queues. File size alone misses the cost of drawing many cars.
+**Vehicle trial.** The [Luxury SUV](https://vinish.dev/free-3d-models/realistic-cars) retains 157,159 triangles and four wheel pivots. Its length of 4.965 m is close to the generated SUV's 4.86 m. See the [measurements and decision](#phase-5-evidence) on the sedan, pickup, walkers and distance limit.
 
 **Licensing and preparation.** Prefer CC0 for anything a user can extract from the site or downloads. Check [Poly Haven](https://polyhaven.com/license) and [ambientCG](https://docs.ambientcg.com/license/) terms. [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) can work with attribution, license link and recorded changes. Check the actual listing, included textures and intended redistribution in each format. A free download alone does not establish those rights. Skip unclear items. Retain credits even for CC0.
 
@@ -74,9 +74,9 @@ Use [lighting.ts](src/lighting.ts), [bounce.ts](src/bounce.ts) and [finishes.ts]
 | --- | --- | --- |
 | Multi-bounce diffuse light and volumetric light probes | The [bridge volume](#phase-4-evidence) uses two extra passes with [LightProbeGridWebGL](https://threejs.org/docs/pages/LightProbeGridWebGL.html). All 37 shafts use the same capture scene. | Check the sloped banks and upper recesses against dedicated surface samples. Keep the per-face padding check. |
 | Precomputed surface lighting | A 240 × 240 atlas, six by twenty-four samples per shaft face | Test higher-detail fixed lighting on caps, beams and pavement if the volume misses their contacts. Preserve the ground's existing `uv1` and avoid overlapping charts, seam bleed or double fill. Three's [LightMapper](https://threejs.org/docs/pages/LightMapper.html) targets WebGPU. Check compatibility before choosing a baker. |
-| Real-time sun and soft shadows | The web viewer keeps the wide 134 m sun map and [a 48 m near map](#street-shadows-and-display-trials) per layout. Traffic has its own depth map. | Recheck wheel and shoe contact with replacement models in Phase 5. |
+| Real-time sun and soft shadows | The web viewer keeps the wide 134 m sun map and [a 48 m near map](#street-shadows-and-display-trials) per layout. Traffic has its own depth map. | The [Phase 5 checks](#phase-5-evidence) cover tyres and soles. Revisit contact in low sun. |
 | Ambient occlusion | Shaft, footing and cabinet contact shading, decals and the broad ground field | [Full-resolution GTAO](#street-shadows-and-display-trials) added little and changed some stationary pixels on divider drags. Keep local contacts. |
-| Material shading and reflections | Generated finishes, [scanned concrete and HDR sky](#phase-2-evidence) and an approximate soffit with filtered girder spacing | [Two local captures](#street-shadows-and-display-trials) darkened the glass and lost detail. Check side reflections on the replacement car. |
+| Material shading and reflections | Generated finishes, [scanned concrete and HDR sky](#phase-2-evidence) and an approximate soffit with filtered girder spacing | [Two local captures](#street-shadows-and-display-trials) darkened the glass and lost detail. The new glazing and paint use the projected deck. Grazing views still pick up sky. |
 | HDR, exposure and post-processing | Daylight uses ACES at 0.98 and a single display conversion. Night has a separate treatment. | [Linear target and highlight trials](#street-shadows-and-display-trials) did not justify the extra buffers. Keep direct output. |
 | Volumetric light shafts | Distance fog only | Test short, subtle ray-marched shafts in low sun where the deck occludes the light. Check motion, noise and cost. Keep only where plausible. |
 | Planar reflections | Dry pavement with no reflected camera | For a separate damp-pavement study, compare roughness and local reflections with one restricted reflected pass. Avoid mirror-like dry roads and invented puddles. Retain the simpler version if indistinguishable in motion. |
@@ -106,7 +106,9 @@ Use one reviewable change per chat when practical. Each phase should leave a wor
   - [x] Extend the indirect-light trial across all five support lines and both directions. Compare zero, one and two extra passes, check the Phase 0 poses and test the projected deck against sky reflections on moving cars.
   - [x] Test near shadows and separate moving shadows from the static cache. Compare local reflection captures with the projected soffit. Test ambient occlusion, HDR and output conversion individually.
   - [x] Review beam connections, cabinets and signal attachments at eye height. Check the cooler bank transition and any new geometry against the plan references.
-- [ ] **5 · Put people and vehicles in the scene.** Replace one close vehicle and one walker first. Validate their scale, rolling wheels, contact and directional shadows, planted feet and lighting changes under the deck. Keep the optional 52 s example, paths, static restoration and red H/R left arrows. Inspect the nearest pass and loop boundaries before adding variants.
+- [x] **5 · Put people and vehicles in the scene.** [Close traffic and rigged walkers](#phase-5-evidence) are in the optional web demo.
+  - [x] Trial a red SUV and backpack walker. Check scale, wheel rotation, tyre and shoe contact, directional shadows, deck reflections, the close pass and the loop.
+  - [x] Add the sedan, pickup and second walker, retain distant and offline fallbacks, check the 52 s cycle and static restoration, and measure first and repeat playback.
 - [ ] **6 · Test presentation lighting.** Review low sun, night, shafts and damp-surface reflections separately. Keep presentation effects optional, illustrative and consistent on both sides. Inspect bright openings, dark lenses, sign legibility and credited PNGs.
 - [ ] **7 · Extend and verify.** Apply accepted work to both junctions. Check all driver and pedestrian views, free motion, Compare, fallback quality, offline export, local pack and performance. Document supported hardware, sizes and remaining visual limits. Refresh gallery images from the browser.
 
@@ -403,6 +405,31 @@ npx vite build --base=./ --mode study --outDir visual-review/study
 REVIEW_BUILD=visual-review/study node scripts/visual-review.mjs LABEL pipeline
 ```
 
+## Phase 5 evidence
+
+**Decision on 2026-12-16 · Keep the five close models in the web demo.** In the ignored `visual-review/actors/` folder, compare `36.png`, `41.png`, `28.5.png` and `31.5.png` with `cross36-direct`, `cross41-direct`, `car28.5-direct` and `car31.5-direct` from `visual-review/realism-pipeline/`. The 41 and 28.5 s views are from the initial two-model trial. The other two show the full fleet. The camera, sun and route stations stayed fixed.
+
+**Crosswalk.** At 36 s the shirt and hair catch the light at the shoulder. The square pocket in `pilot36.png` was particularly apparent at this distance. The retained [backpack](src/backpack.ts) uses the same fabric with a padded shape, handle, straps and zipper. At 41 s the shoe meets the white paint and the shadow extends down the stripe. The [traffic depth pass](src/streetShadows.ts) shares the animated skeleton. Sampling the closest pass every 0.25 s from 34 to 35 s gave a minimum horizontal eye-to-root distance of 0.79 m. The hair silhouette and hands still look stylized.
+
+**Opening.** The new SUV shows mirrors, seats, wiper, lamps and exhausts through the shade. The side glass catches the sky toward the exit. At the original Opening pose, seven half-second samples from 28.5 to 31.5 s followed the SUV from X −12.25 to −34.84 m. A 16 × 8 px patch projected near the rear glass rose from 18 to 64 mean RGB levels (`inspection.log`). The patch includes different parts of the cabin as the viewing angle changes. It measures the combined appearance. The clear coat and base paint use the same approximate deck hit. No new reflection camera or depth target. The cabin is unoccupied and the glass omits nearby traffic reflections.
+
+**Geometry and timing.** The [models and credits](SOURCE_DATA.md#close-traffic-and-walkers) are independent of all engineering inputs. Compared the existing example paths with the bar outlines on sheets 40 and 41. The two walking tracks intersect five and eight crossing bars respectively. The westbound path crosses drawings 127 and 125. Even the 5.718 m pickup fits the 6.2 m queue spacing. The [motion tests](tests/motion.spec.ts) sample all twelve wheel rims and tread bottoms over a quarter turn, including the mirrored sides. Contact stayed within 2 mm of the road plane. At 1,001 positions per walker at least one skinned sole was within 0.5 mm of that plane, with planted ankle drift below 0.1 mm per sample. The 6 mm walk and 12 mm paint overlays can cover a small part of a shoe. See [assumptions](ASSUMPTIONS.md#traffic-detail). The through indications and walking interval keep the 52 s example. H/R left arrows remain red. As before, the walkers return to their starts at the loop boundary.
+
+**Delivery.** Initial Overview transfer was about 722 kB. The lazy [loader](src/trafficDetail.ts) and local decoder add about 76 kB of JavaScript before gzip. Each type loads once within 68 m during the demo and displays within 54 m. The five self-contained text glTF files total 8,535,897 bytes on disk. Their embedded maps budget 61.33 MiB decoded at RGBA8 with mips, excluding buffers, driver allocations and CPU copies. Distant traffic, missing types and the 5,658,234-byte standalone viewer use generated models. The swap can be visible at the distance threshold and while loading.
+
+**First use and repeat.** Run `node scripts/visual-review.mjs LABEL traffic` after building, or use the [hardware setup](#repeat-on-this-gpu). This timing task takes no screenshots. Starting Traffic demo resets the URL pose, so the runner now reapplies Opening after starting the clock and records the eye. Earlier Opening benchmarks may have measured EB stop. The matched inspection frames set the camera after starting the example.
+
+On Chrome 159.0.8154.59, GTX 1060 6GB via ANGLE D3D11, i7-9700K, 1480 × 860 at scale 1, the initial WB trial had a 1,687 ms maximum frame interval despite an 18.3 ms p95. The retained [viewer](src/viewer.ts) keeps rendering the generated model during asynchronous shader compilation. First use still has a noticeable hitch. These are separate runs, with possible browser and driver caching. See `visual-review/actors/traffic.json` for the two 10 s samples per eye, with 16.7–16.8 ms medians.
+
+| Eye | First frames | First p95 / maximum | Repeat frames | Repeat p95 / maximum |
+| --- | ---: | ---: | ---: | ---: |
+| WB stop | 565 | 18.4 / 330.3 ms | 601 | 18.0 / 19.2 ms |
+| Opening, 25–35 s | 587 | 18.5 / 88.1 ms | 601 | 18.3 / 20.9 ms |
+
+**Verification.** Data checks, the PDF vector audit, production build and export passed. The standalone demo started and stopped with networking disabled. Both GLBs and the KMZ passed their export checks. A separate build without `data/traffic/` drew all three generated vehicle types and both walkers, requested no glTF and stopped cleanly. Regenerating all five files reproduced their hashes.
+
+Hardware Chrome passed 29 of 30 tests on the first run. The missing-relief test intercepted only the development URL. Updated the relief and foliage checks to recognize production fingerprints and wait for street detail. Both passed on rerun. The new failed-model test also passed on SwiftShader in development. It verifies one request across two starts, the generated sedan fallback, continued detail on other actors and static restoration.
+
 ## Handoff
 
 Update the next chat at the top and check off only work accepted against the comparison. Add a short entry here with the revision, views, local evidence, measured cost, tradeoffs and next action.
@@ -417,3 +444,4 @@ Update the next chat at the top and check off only work accepted against the com
 | Phase 4 daylight on `d8b3aef` | `visual-review/realism-daylight/` compares six poses and the westbound demo. The two-bounce field adds 84 kB and covers both carriageways. The side windows still catch bright sky. | Test tighter near shadows in Channel and the walk. Compare actual local reflections at the opening. Keep the existing shaft bake until Phase 1 passes. |
 | Phase 4 completion on `1a3ec2a` | `visual-review/realism-pipeline/` compares near and moving shadows, cabinet and signal trim, the banks, reflections and display trials. Keep direct output. Near depth adds up to 45 MiB. | Phase 5 · Replace one close car and one walker, then recheck contact, scale, reflections, motion and timing. |
 | Phases 1 and 3 complete on `ebabd47` | `visual-review/completion/` holds the matched bridge and lot comparisons and desktop measurements. The Three.js map covers all 148 faces. Keep the new lot edges, canopy shade, glass and verge treatment. Software rendering remains slow. | Phase 5 · Test a single replacement vehicle and walker at the existing poses and times. |
+| Phase 5 on `ae8f655` | [Close traffic](#phase-5-evidence) adds three vehicles and two walkers on demand. `visual-review/actors/` holds the four desktop comparisons and first and repeat timings. The first WB run still has a 330 ms peak. | Phase 6 · Test low sun and night at the same eyes, with shafts and damp surfaces in separate trials. |

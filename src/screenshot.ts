@@ -10,6 +10,7 @@ export function saveScreenshot(
   photo: Photo | "",
   caption: string,
   assets: string[] = [],
+  actors: string[] = [],
 ) {
   const image = document.createElement("canvas");
   const scale = Math.max(1, source.width / source.clientWidth);
@@ -29,6 +30,13 @@ export function saveScreenshot(
           "© OpenStreetMap contributors · openstreetmap.org/copyright · USGS 3DEP · USDA NAIP",
           ...(assets.length ? [assets.join(" · ") + " · Poly Haven CC0"] : []),
         ]),
+    ...(actors.length
+      ? [
+          "Adapted " +
+            actors.join(", ") +
+            " · vinish.dev/free-3d-models/ · CC BY 4.0 · creativecommons.org/licenses/by/4.0/",
+        ]
+      : []),
     "TxDOT 0720-03-153 · Independent illustration",
   ].flatMap((text) => {
     const rows = [""];

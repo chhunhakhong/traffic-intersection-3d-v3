@@ -46,7 +46,7 @@ For a closer review, **Site plan** hides the bridge. Tap a pole label for its pl
 
 | File | How to use it |
 |---|---|
-| [Offline HTML viewer](https://fraxinus1098.github.io/traffic-intersection-3d/SH249.html) · about 5.65 MB | Right-click the link and choose **Save link as**. Double-click the saved file to open it in a WebGL 2 browser. The model, tour, photos and plan layers are included. |
+| [Offline HTML viewer](https://fraxinus1098.github.io/traffic-intersection-3d/SH249.html) · about 5.66 MB | Right-click the link and choose **Save link as**. Double-click the saved file to open it in a WebGL 2 browser. The model, tour, photos and plan layers are included. |
 | [Google Earth KMZ](https://fraxinus1098.github.io/traffic-intersection-3d/SH249.kmz) | Open in Google Earth Pro. Turn on one layout at a time to explore pavement markings and simplified signal locations. |
 | [Existing GLB](https://fraxinus1098.github.io/traffic-intersection-3d/existing.glb) · [Proposed GLB](https://fraxinus1098.github.io/traffic-intersection-3d/proposed.glb) | Open either static model in a 3D viewer that supports GLB. |
 
@@ -56,7 +56,7 @@ The viewer and all downloads update together after each successful GitHub Pages 
 
 This Three.js and React viewer uses [selected plan sheets](data/reference/SH249_Select_Sheets.pdf) from TxDOT project **0720-03-153**, USGS elevation summaries, USDA aerial imagery, [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) and two Mapillary photos by graharg.
 
-Street views in the web edition load 5.64 MB of optional textures from the same host. Look at Channel and Crosswalk for the [daylight sky and scanned concrete](SOURCE_DATA.md#southbound-crossing-textures), then turn toward Pole A for [branch detail and the western lots](SOURCE_DATA.md#west-approach-foliage). At Eastbound stop, look for [reflected daylight under the bridge](SOURCE_DATA.md#bridge-daylight-volume). At Crosswalk, start the traffic demo to see nearby vehicles and walkers cast directional shadows. Both editions use [Three.js daylight on all 37 shafts](SOURCE_DATA.md#daylight-reference-and-column-lightmap). The offline HTML uses generated sky, surfaces and trees and omits the extra planting, parking, equipment trim and close shadows. To see the additional detail offline, serve the entire built `dist/` folder locally with `npm run preview`.
+Street views in the web edition load 5.64 MB of optional textures from the same host. Look at Channel and Crosswalk for the [daylight sky and scanned concrete](SOURCE_DATA.md#southbound-crossing-textures), then turn toward Pole A for [branch detail and the western lots](SOURCE_DATA.md#west-approach-foliage). At Eastbound stop, look for [reflected daylight under the bridge](SOURCE_DATA.md#bridge-daylight-volume). At Crosswalk, start the traffic demo to see nearby vehicles and walkers cast directional shadows. The web demo loads up to 8.54 MB of [vehicle and pedestrian models by vinish.dev](SOURCE_DATA.md#close-traffic-and-walkers) on demand. The standalone demo uses the simpler generated models. Both editions use [Three.js daylight on all 37 shafts](SOURCE_DATA.md#daylight-reference-and-column-lightmap). The offline HTML uses generated sky, surfaces and trees and omits the extra planting, parking, equipment trim and close shadows. To see the additional detail offline, serve the entire built `dist/` folder locally with `npm run preview`.
 
 Read the [source notes and credits](SOURCE_DATA.md), [modeling assumptions](ASSUMPTIONS.md) and [Three.js photorealism plan](VISUAL_PLAN.md).
 

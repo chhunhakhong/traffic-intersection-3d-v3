@@ -4,7 +4,7 @@ import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
-export function trafficModels() {
+export function trafficModels(warm: (model: T.Group) => Promise<void>) {
   // Soft footprints move with the actors without invalidating the static sun map.
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 64;
@@ -307,25 +307,112 @@ export function trafficModels() {
     build("pickup", "#e2e5e7"),
     build("suv", "#b84331"),
   ];
+  // A single request per type. The two crossings have independent skeletons.
+  // Keep the procedural body until the first fully posed frame is ready.
+  type Detail = typeof import("./trafficDetail");
+  const requests = new Map<string, Promise<T.Group | undefined>>();
+  const slots: ((eye: T.Vector3) => void)[] = [];
+  let disposed = false;
+  const used = new Set<string>();
+  function slot(
+    id: string,
+    parent: T.Group,
+    original: T.Group,
+    prepare: (module: Detail, source: T.Group) => T.Group,
+  ) {
+    if (import.meta.env.MODE === "procedural") return;
+    let detail: T.Group | undefined;
+    let requested = false;
+    slots.push((eye) => {
+      if (!parent.visible) return;
+      const range = eye.distanceTo(parent.position);
+      if (!requested && range < 68) {
+        requested = true;
+        void import("./trafficDetail")
+          .then(async (module) => {
+            if (!requests.has(id)) requests.set(id, module.loadActor(id));
+            const source = await requests.get(id);
+            if (!source || disposed) return;
+            const model = prepare(module, source);
+            model.visible = false;
+            original.parent!.add(model);
+            await warm(model);
+            detail = model;
+          })
+          .catch((error) => {
+            console.warn("Using procedural traffic for", id, error);
+          });
+      }
+      original.visible = !detail || range > 54;
+      if (detail) {
+        detail.visible = !original.visible;
+        if (detail.visible) used.add(detail.userData.title);
+      }
+    });
+  }
   function vehicle(index: number) {
     const body = new T.Group();
     const model = fleet[index % fleet.length].clone();
-    body.add(model);
+    const category = new T.Group();
+    category.name = model.name;
+    model.name = "illustrative/procedural";
+    body.add(category);
+    category.add(model);
     const rear = model.getObjectByName("illustrative/taillights") as T.Mesh;
     const front = model.getObjectByName("illustrative/wheel/front")!;
     const back = model.getObjectByName("illustrative/wheel/rear")!;
+    let detail: ReturnType<Detail["detailedCar"]> | undefined;
+    const id = ["executive-sedan", "crew-cab-pickup", "luxury-suv"][
+      index % fleet.length
+    ];
+    slot(id, body, model, (module, source) => {
+      detail = module.detailedCar(source, (parent, w, l, z, light) =>
+        patch(parent, w, l, z, light ? beam : shade),
+      );
+      return detail.body;
+    });
     return {
       body,
       roll(distanceM: number, on: boolean) {
         front.rotation.x = back.rotation.x = -distanceM / front.position.y;
         rear.material = on ? brake : tail;
+        detail?.roll(distanceM, on);
       },
     };
   }
-
+  function walker(index: number) {
+    const body = new T.Group();
+    const base = pedestrian(index, shade);
+    body.add(base.body);
+    let detail: ReturnType<Detail["riggedWalker"]> | undefined;
+    slot(
+      index ? "woman-in-denim-jacket" : "man-with-backpack",
+      body,
+      base.body,
+      (module, source) => {
+        detail = module.riggedWalker(source, index, shade);
+        return detail.body;
+      },
+    );
+    return {
+      body,
+      stride(distance: number, length: number, weight: number) {
+        base.stride(distance, length, weight);
+        detail?.stride(distance, length, weight);
+      },
+    };
+  }
   return {
     vehicle,
-    walker: (index: number) => pedestrian(index, shade),
+    walker,
+    focus(eye: T.Vector3) {
+      used.clear();
+      for (const update of slots) update(eye);
+    },
+    credits: () => [...used],
+    dispose() {
+      disposed = true;
+    },
     night(on: boolean) {
       beam.opacity = on ? 0.16 : 0;
     },

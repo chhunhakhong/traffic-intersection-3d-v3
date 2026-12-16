@@ -35,6 +35,9 @@ if (bridgeActive) {
         float detail = 1.-smoothstep(.5,1.6,blur);
         reflected *= mix(1.,.58+1.38*flange,detail);
         radiance = mix(radiance,envMapIntensity*reflected,cover);
+        #ifdef USE_CLEARCOAT
+          clearcoatRadiance = mix(clearcoatRadiance,envMapIntensity*reflected,cover);
+        #endif
       }
     }
   #endif

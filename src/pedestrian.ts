@@ -6,6 +6,31 @@ export function crossingOffset(index: number, distanceM: number) {
   return index === 0 ? 0.78 * (1 - T.MathUtils.smoothstep(distanceM, 3, 9)) : 0;
 }
 
+export function footstep(
+  index: number,
+  i: number,
+  distance: number,
+  length: number,
+  step: number,
+) {
+  // Each foot rests for half a stride. Interpolate between two fixed
+  // landings for the other half, shortening the first and last swing.
+  const k = 2 * Math.floor((distance / step + 0.5 - i) / 2) + i;
+  const from = Math.max(0, k * step),
+    to = Math.min(length, (k + 2) * step);
+  const t = T.MathUtils.smoothstep(
+    distance,
+    Math.max(0, (k + 0.5) * step),
+    Math.min(length, (k + 1.5) * step),
+  );
+  const landing = T.MathUtils.lerp(from, to, t);
+  const lift = Math.sin(t * Math.PI) * 0.121;
+  const z = landing - distance;
+  const lateral =
+    crossingOffset(index, distance) - crossingOffset(index, landing);
+  return { lift, z, lateral, t };
+}
+
 export function pedestrian(index: number, shade: T.Material) {
   const body = new T.Group(),
     torso = new T.Group();
@@ -182,21 +207,13 @@ export function pedestrian(index: number, shade: T.Material) {
       hip: number,
       swing: number,
     ) => {
-      // Each foot rests for half a stride. Interpolate between two fixed
-      // landings for the other half, shortening the first and last swing.
-      const k = 2 * Math.floor((distance / step + 0.5 - i) / 2) + i;
-      const from = Math.max(0, k * step),
-        to = Math.min(length, (k + 2) * step);
-      const t = T.MathUtils.smoothstep(
+      const { lift, z, lateral, t } = footstep(
+        index,
+        i,
         distance,
-        Math.max(0, (k + 0.5) * step),
-        Math.min(length, (k + 1.5) * step),
+        length,
+        step,
       );
-      const landing = T.MathUtils.lerp(from, to, t);
-      const lift = Math.sin(t * Math.PI) * 0.121;
-      const z = landing - distance;
-      const lateral =
-        crossingOffset(index, distance) - crossingOffset(index, landing);
       const down = hip - 0.092 - lift;
       // Solve the two equal leg links in the vertical plane through the ankle.
       const bend = Math.acos(

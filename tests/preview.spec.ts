@@ -1109,7 +1109,7 @@ test("the crossing shares one scan and falls back if its relief is missing", asy
   expect(await inspect()).toEqual({ ...full, sky: false, atlas: false });
   await click("Low sun");
   expect(await inspect()).toEqual(full);
-  await page.route("**/crossing/relief.png", (route) =>
+  await page.route(/\/relief(?:-[\w-]+)?\.png$/, (route) =>
     route.fulfill({ body: "" }),
   );
   await page.goto("/?view=Channel&layout=split");
@@ -1191,14 +1191,14 @@ test("the west approach shares one branch atlas and tolerates a missing pack", a
   ).toBe(true);
   await page.getByRole("button", { name: "Compare", exact: true }).click();
   expect(await inspect()).toEqual(detail);
-  await page.route("**/foliage/branches.webp", (route) =>
+  await page.route(/\/branches(?:-[\w-]+)?\.webp$/, (route) =>
     route.fulfill({ body: "" }),
   );
   await page.goto("/?view=WB+stop&layout=split");
+  // The street pack adds trim after decoding, even if branches are absent.
   await page.waitForFunction(() =>
-    window.frame?.scene.getObjectByName("proposed/pole/A"),
+    window.frame?.scene.getObjectByName("illustrative/shared/trim"),
   );
-  await page.waitForLoadState("networkidle");
   expect(await inspect()).toEqual({
     names: ["0", "1", "2"],
     maps: 1,
@@ -1397,4 +1397,62 @@ test("near shadows cache each layout and isolate moving traffic", async ({
   expect(await state()).toMatchObject({ active: false, parts: [] });
   await click("Overview");
   expect(await state()).toMatchObject({ active: false, parts: [] });
+});
+
+test("traffic loads nearby types once and keeps the procedural car on a failed download", async ({
+  page,
+}) => {
+  test.setTimeout(90000);
+  test.skip(
+    !["man-with-backpack", "crew-cab-pickup", "executive-sedan"].every((id) =>
+      existsSync("data/traffic/" + id + ".gltf"),
+    ),
+    "Optional traffic pack absent",
+  );
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const click = (name: string) =>
+    page.getByRole("button", { name, exact: true }).click();
+  await click("Pedestrian");
+  expect(
+    await page.evaluate(() =>
+      performance
+        .getEntriesByType("resource")
+        .some((r) => r.name.endsWith(".gltf")),
+    ),
+  ).toBe(false);
+  let failed = 0;
+  await page.route("**/executive-sedan*.gltf", (route) => {
+    failed++;
+    return route.fulfill({ body: "{}" });
+  });
+  await page.evaluate(() => {
+    performance.now = () => 0;
+  });
+  const actors = () =>
+    page.evaluate(() => {
+      const ids: string[] = [];
+      window.frame.scene
+        .getObjectByName("illustrative/traffic")!
+        .traverseVisible((o) => {
+          if (o.name.startsWith("illustrative/detail/")) ids.push(o.name);
+          if (o.name === "illustrative/procedural") ids.push(o.parent!.name);
+        });
+      return ids;
+    });
+  for (let i = 0; i < 2; i++) {
+    await click("Tools");
+    await click("Traffic demo");
+    await expect
+      .poll(actors, { timeout: 30000 })
+      .toEqual(
+        expect.arrayContaining([
+          "illustrative/detail/man-with-backpack",
+          "illustrative/detail/crew-cab-pickup",
+          "illustrative/body/sedan",
+        ]),
+      );
+    await click("Stop demo");
+    expect(await actors()).toEqual([]);
+  }
+  expect(failed).toBe(1);
 });

@@ -135,8 +135,15 @@ export function createViewer(
   }
   function traffic(on: boolean) {
     cancelAnimationFrame(animation);
+    if (!on && !simulation) return;
     if (!simulation) {
-      simulation = demonstration(site.proposed);
+      simulation = demonstration(site.proposed, async (model) => {
+        // Install the same sky and volume hooks before compiling the new
+        // variants. Keep playing with the fallback while drivers link them.
+        lights.reflect(model);
+        detailPack?.traffic(simulation!.group);
+        await renderer.compileAsync(model, camera, scene);
+      });
       lights.reflect(simulation.group);
       detailPack?.traffic(simulation.group);
       scene.add(simulation.group);
@@ -145,7 +152,7 @@ export function createViewer(
     simulation.group.visible = on;
     const start = performance.now();
     function tick() {
-      simulation!.update((performance.now() - start) / 1000);
+      simulation!.update((performance.now() - start) / 1000, camera.position);
       draw();
       animation = requestAnimationFrame(tick);
     }
@@ -707,6 +714,7 @@ export function createViewer(
         obj.material.normalMap?.dispose();
         obj.material.dispose();
         if (obj instanceof T.InstancedMesh) obj.dispose();
+        if (obj instanceof T.SkinnedMesh) obj.skeleton.dispose();
       }
     });
     for (const { material } of components) {
@@ -761,6 +769,7 @@ export function createViewer(
         photo,
         caption,
         detailPack?.credits(),
+        simulation?.group.visible ? simulation.credits() : [],
       );
     },
     show,

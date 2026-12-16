@@ -10,6 +10,7 @@ if (
   !/^[a-z0-9_-]+$/i.test(label) ||
   ![
     "bench",
+    "traffic",
     "probes",
     "bake",
     "daylight",
@@ -26,7 +27,7 @@ if (
   ].includes(task)
 )
   throw new Error(
-    "Usage: node scripts/visual-review.mjs LABEL [bench|probes|bake|daylight|pipeline|crossing|frames|motion|trial|details|approach|presentation|cycle]",
+    "Usage: node scripts/visual-review.mjs LABEL [bench|traffic|probes|bake|daylight|pipeline|crossing|frames|motion|trial|details|approach|presentation|cycle]",
   );
 const dir = "visual-review/" + label;
 await mkdir(dir, { recursive: true });
@@ -159,6 +160,14 @@ async function bench() {
     viewport,
     cold: [],
   };
+  if (task === "traffic") {
+    await measureMotion(report, ["demo", "opening"]);
+    await writeFile(
+      dir + "/traffic.json",
+      JSON.stringify(report, null, 2) + "\n",
+    );
+    return;
+  }
   for (let i = 0; i < 3; i++) {
     const page = await open("Overview");
     const sample = await page.evaluate(() => {
@@ -227,7 +236,14 @@ async function bench() {
       ).size;
   }
   report.offlineBytes = (await stat(outDir + "/SH249.html")).size;
-  for (const mode of ["pan", "divider", "walk", "demo", "opening"]) {
+  await measureMotion(report, ["pan", "divider", "walk", "demo", "opening"]);
+  await writeFile(
+    dir + "/metrics.json",
+    JSON.stringify(report, null, 2) + "\n",
+  );
+}
+async function measureMotion(report, modes) {
+  for (const mode of modes) {
     const page = await open(
       mode === "walk" ? "Channel" : mode === "opening" ? "EB stop" : "WB stop",
       mode === "divider"
@@ -242,21 +258,50 @@ async function bench() {
     await page.waitForTimeout(1000);
     if (count !== (await page.evaluate(() => window.framesDrawn)))
       throw Error("Idle redraw");
-    if (mode === "demo" || mode === "opening") await tool(page, "Traffic demo");
-    if (mode === "opening")
-      await page.evaluate(() => {
-        const now = performance.now.bind(performance);
-        performance.now = () => now() + 25000;
-      });
+    if (mode === "demo" || mode === "opening") await startDemo(page, mode);
     if (mode === "walk") await tool(page, "Walk to island");
     report[mode] = await sampleMotion(page, mode);
+    if (task === "traffic") {
+      // Include loading and compilation in the first sample. Repeat with
+      // the same cached actors and the same example clock offset.
+      report[mode].detail = await page.evaluate(() => {
+        const { renderer, camera } = window.frame;
+        const gl = renderer.getContext();
+        const types = new Set();
+        window.frame.scene.traverse((o) => {
+          if (o.name.startsWith("illustrative/detail/")) types.add(o.name);
+        });
+        return {
+          gpu: gl.getParameter(
+            gl.getExtension("WEBGL_debug_renderer_info")
+              ?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER,
+          ),
+          eyeM: camera.position.toArray(),
+          types: [...types].sort(),
+        };
+      });
+      await click(page, "Stop demo");
+      await page.evaluate(() => {
+        delete performance.now;
+      });
+      await startDemo(page, mode);
+      report[mode].repeat = await sampleMotion(page, mode);
+    }
     console.log(mode, report[mode]);
     await page.close();
   }
-  await writeFile(
-    dir + "/metrics.json",
-    JSON.stringify(report, null, 2) + "\n",
-  );
+}
+async function startDemo(page, mode) {
+  await tool(page, "Traffic demo");
+  if (mode === "opening")
+    await page.evaluate(() => {
+      // Starting the example resets the selected view, including URL poses.
+      const { camera } = window.frame;
+      camera.position.set(-6, 1.6, -6);
+      camera.lookAt(-37, 4, -9);
+      const now = performance.now.bind(performance);
+      performance.now = () => now() + 25000;
+    });
 }
 async function sampleMotion(page, mode) {
   return await page.evaluate(async (mode) => {
@@ -299,6 +344,7 @@ async function sampleMotion(page, mode) {
       elapsedMs: previous - start,
       medianMs: percentile(0.5),
       p95Ms: percentile(0.95),
+      maxMs: percentile(1),
     };
   }, mode);
 }
@@ -591,7 +637,7 @@ async function details(page) {
 }
 
 try {
-  if (task === "bench" || task === "all") await bench();
+  if (["bench", "traffic", "all"].includes(task)) await bench();
   if (task === "crossing") {
     const { reviewCrossing } = await import("./crossing-review.mjs");
     await reviewCrossing({ open, dir, click, tool });
@@ -631,7 +677,7 @@ try {
   } else if (task === "probes") {
     const { reviewProbes } = await import("./probe-review.mjs");
     await reviewProbes({ open, dir, browser, viewport, tool });
-  } else if (task !== "bench") {
+  } else if (task !== "bench" && task !== "traffic") {
     const page = await open(
       "Channel",
       "",

@@ -96,6 +96,11 @@ export function streetShadows(
         const batch = new T.InstancedMesh(o.geometry, mat, o.count);
         batch.instanceMatrix = o.instanceMatrix;
         proxy = batch;
+      } else if (o instanceof T.SkinnedMesh) {
+        // Share the current pose. A plain depth mesh casts the bind pose.
+        const skin = new T.SkinnedMesh(o.geometry, mat);
+        skin.bind(o.skeleton, o.bindMatrix);
+        proxy = skin;
       } else proxy = new T.Mesh(o.geometry, mat);
       proxy.matrixAutoUpdate = false;
       proxies.set(o, proxy);

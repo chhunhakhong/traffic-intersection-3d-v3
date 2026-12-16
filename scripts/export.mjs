@@ -23,7 +23,10 @@ const notes = [
   "Daylight and optional web textures from Poly Haven (CC0, https://polyhaven.com/license). Kloofendal 38d Partly Cloudy (Pure Sky) by Greg Zaal and Jarod Guest, upper sky used to bake shaft lighting in both viewers and compressed for web daylight, reflections and the optional Three.js bridge irradiance volume. https://polyhaven.com/a/kloofendal_38d_partly_cloudy_puresky",
   "Concrete Floor 01 by Rob Tuytel, filtered and packed for the southbound crossing. https://polyhaven.com/a/concrete_floor_01",
   "Tree Small 02 by Rico Cilliers and Pine Tree 01 by Rob Tuytel and Rico Cilliers. Leaf and twig textures assembled into branch cards. https://polyhaven.com/a/tree_small_02 and https://polyhaven.com/a/pine_tree_01. All Poly Haven textures are omitted from the standalone HTML, GLB and KMZ.",
-  "Viewer-only location map, night lighting, vehicles, pedestrians and island walk generated locally. Motion and timing are illustrative. No field timing or illumination measurements.",
+  "Illustrative web traffic by vinish.dev, CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ · Luxury SUV and Executive Sedan https://vinish.dev/free-3d-models/realistic-cars · Crew Cab Pickup https://vinish.dev/free-3d-models/pickups-and-suvs · Man with Backpack and Woman in Denim Jacket https://vinish.dev/free-3d-models/casual-people · Repacked and compressed, trim batched, materials and backpack modified, clips replaced with local motion. These assets are omitted from the standalone HTML, GLBs and KMZ.",
+  "Local procedural traffic, location map, night lighting and island walk. Motion and timing are illustrative. No field timing or illumination measurements.",
+  "Web traffic decoder · meshoptimizer\n" +
+    (await readFile("node_modules/meshoptimizer/LICENSE.md", "utf8")),
   "Building data © OpenStreetMap contributors, ODbL 1.0. https://www.openstreetmap.org/copyright",
   "Street photos by graharg on Mapillary, cropped and undistorted, CC BY-SA 4.0. https://creativecommons.org/licenses/by-sa/4.0/",
   ...["1503912631573961", "28581715364843976"].map(
@@ -50,7 +53,9 @@ assert(
     !script.includes("kloofendal.webp") &&
     !script.includes("branches.webp") &&
     !script.includes("bridgeLight") &&
-    !script.includes("indirect.png"),
+    !script.includes("indirect.png") &&
+    !script.includes(".gltf") &&
+    !script.includes("EXT_meshopt_compression"),
   "Standalone must use procedural finishes",
 );
 const css = output.find((o) => o.fileName.endsWith(".css")).source;
@@ -89,6 +94,9 @@ try {
   await page.waitForFunction(
     () => document.querySelector("canvas") && !document.querySelector("output"),
   );
+  await page.getByRole("button", { name: "Tools", exact: true }).click();
+  await page.getByRole("button", { name: "Traffic demo", exact: true }).click();
+  await page.getByRole("button", { name: "Stop demo", exact: true }).click();
   await page.getByRole("button", { name: "Tools", exact: true }).click();
   await page.getByLabel("Street photo").selectOption("1503912631573961");
   await page.getByRole("button", { name: "Tools", exact: true }).click();

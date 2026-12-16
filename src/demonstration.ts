@@ -11,7 +11,10 @@ function travel(seconds: number) {
   return 32 * (t ** 3 - t ** 4 / 2) + 8 * Math.max(seconds - 4, 0);
 }
 
-export function demonstration(proposed: T.Group) {
+export function demonstration(
+  proposed: T.Group,
+  warm: (model: T.Group) => Promise<void>,
+) {
   const group = new T.Group();
   group.name = "illustrative/traffic";
   group.visible = false;
@@ -26,7 +29,7 @@ export function demonstration(proposed: T.Group) {
     new T.MeshBasicMaterial({ toneMapped: false, color: 0xffbf0a }),
     new T.MeshBasicMaterial({ toneMapped: false, color: 0x22ff9a }),
   ];
-  const models = trafficModels();
+  const models = trafficModels(warm);
   const motions = routes.roads.map(
     ({ pathFt, stopsFt, poles, greenStart, id }, road) => {
       const start = point(pathFt[0], 0),
@@ -128,21 +131,24 @@ export function demonstration(proposed: T.Group) {
   return {
     group,
     night: models.night,
+    credits: models.credits,
     reset() {
       crossing.material = hand;
       group.visible = false;
     },
     dispose() {
+      models.dispose();
       walk.map?.dispose();
       walk.dispose();
 
       for (const lamp of lit) lamp?.dispose();
     },
-    update(seconds: number) {
+    update(seconds: number, eye: T.Vector3) {
       const time = seconds % routes.cycleSeconds;
       crossing.material = time >= 32 && time < 49 ? walk : hand;
       motions.forEach((update) => update(time));
       people.forEach((update) => update(time));
+      models.focus(eye);
     },
   };
 }
