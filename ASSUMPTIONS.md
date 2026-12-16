@@ -60,12 +60,6 @@ The shared [capture](scripts/probe-capture.ts) assumes a level 300 m square with
 
 The daylight texture applies to the shared shafts in both layouts. Low sun, Night, Site plan and street photos disable it. Direct sunlight and its shadows remain live. The GLB downloads retain their original vertex colours. The bake does not establish light levels or improve the certainty of the structure, clearance or field alignment.
 
-### Phase 1 local daylight experiment
-
-The [one-bay study](VISUAL_PLAN.md#phase-1-evidence) reuses the neutral reflectances and ground square above. It approximates the light between bents C and N with a 39 × 3 × 14 grid over 82 × 5.55 × 30 m centred at (−5.35, 2.775, −9.8) m in Three.js coordinates. The outer samples extend past the bay to see the approaches. The trial feathers back to the viewer over 3 m beyond the bents and between 3 and 9 m past the deck edges. The top probes sit below the caps. Light on the girder webs is an extrapolation.
-
-The adjusted variants compress the range of indirect irradiance before ACES. They use a power of 0.36 with gain 1.48, attenuate recesses near the slab and cap seats and favour downward faces. The separate shaft trial projects light 35 mm outside each face, uses a power of 0.72 with gain 0.95 and darkens the lowest 0.47 m for contact. These are visual choices for fixed-exposure inspection. The trial changes diffuse light on vehicles but keeps the viewer's sky reflections. None of these choices establishes field illumination or changes the distributed model.
-
 ### Bridge daylight volume
 
 For daylight street views, the [grid](data/daylight-grid.json) is centred at (0.6, 2.7, 1.2) m in Three.js coordinates. Spacing is 2.2 × 1.8 × 2.5 m. The three horizontal layers lie 0.9, 2.7 and 4.5 m above the road. The bake checks clearance from all 37 square shafts. The grid spans the five support lines and both openings. Shading fades back to the base treatment toward the abutments, beyond the openings and above the girders. The sloping banks and recesses between girders lack dedicated probes.

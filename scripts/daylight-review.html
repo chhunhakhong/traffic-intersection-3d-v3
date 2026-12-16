@@ -59,11 +59,8 @@
     }
   </style>
   <header>
-    <h1>
-      <b>SH 249</b> &nbsp; Spring Cypress Road &nbsp; / &nbsp; Daylight between
-      bents C and N
-    </h1>
-    <a href="metrics.json">Timings</a><a href="shots.json">Cameras</a
+    <h1>SH 249 · Bridge daylight</h1>
+    <a href="bake.json">Bake</a><a href="shots.json">Cameras</a
     ><a id="full">Full size</a>
   </header>
   <nav>
@@ -71,15 +68,16 @@
       <option value="opening">Opening</option>
       <option value="bridge">Bridge</option>
       <option value="east">Eastbound stop</option>
+      <option value="side">North row</option>
+      <option value="existing">Existing · Opening</option>
+      <option value="split">Compare · Bridge</option>
       <option value="car">Westbound traffic</option>
     </select>
-    <button data-mode="accepted">Current viewer</button>
-    <button data-mode="fallback">Procedural</button>
+    <button data-mode="before">Before</button>
+    <button data-mode="sky">2 extra · sky reflection</button>
     <button data-mode="pass0">0 extra bounces</button>
     <button data-mode="pass1">1 extra</button>
     <button data-mode="pass2">2 extra</button>
-    <button data-mode="adjusted">Adjusted probes</button>
-    <button data-mode="hybrid">Probes + shaft map</button>
     <span id="motion" hidden>
       <button id="play">Play</button>
       <input
@@ -98,37 +96,12 @@
   <p id="note"></p>
   <script>
     const byId = (id) => document.getElementById(id);
-    // The wider daylight study uses the same controls and traffic clock.
-    const fullBridge = document.documentElement.dataset.study === "bridge";
     const view = byId("view"),
       seek = byId("seek"),
       play = byId("play");
-    if (fullBridge) {
-      document.querySelector("h1").textContent = "SH 249 · Bridge daylight";
-      const timings = document.querySelector("header a");
-      timings.href = "bake.json";
-      timings.textContent = "Bake";
-      for (const [name, label] of [
-        ["side", "North row"],
-        ["existing", "Existing · Opening"],
-        ["split", "Compare · Bridge"],
-      ])
-        view.add(new Option(label, name));
-      const before = document.querySelector('[data-mode="accepted"]');
-      before.dataset.mode = "before";
-      before.textContent = "Before";
-      const sky = document.querySelector('[data-mode="fallback"]');
-      sky.dataset.mode = "sky";
-      sky.textContent = "2 extra · sky reflection";
-      document.querySelector('[data-mode="adjusted"]').remove();
-      document.querySelector('[data-mode="hybrid"]').remove();
-    }
     const buttons = document.querySelectorAll("[data-mode]");
-    const preferred = fullBridge ? "pass2" : "hybrid";
-    const trafficModes = fullBridge
-      ? ["before", "sky", "pass2"]
-      : ["accepted", "hybrid"];
-    let mode = preferred,
+    const trafficModes = ["before", "sky", "pass2"];
+    let mode = "pass2",
       timer;
     function show() {
       const car = view.value === "car";
@@ -147,9 +120,7 @@
         ? "Half-second samples of the illustrative demo. Check the red SUV as it approaches the shadow edge."
         : view.value === "opening"
           ? "Look for the pavement brightening toward the exit and reflected light on the lower beam faces."
-          : fullBridge
-            ? "Check contact at the column feet and the separation of caps and beams across both directions."
-            : "The trial bay is left of the median. Check contact at the column feet and the separation of caps and beams.";
+          : "Check contact at the column feet and the separation of caps and beams across both directions.";
     }
     function stop() {
       clearInterval(timer);
@@ -177,7 +148,7 @@
         mode === "sky" ||
         (view.value === "car" && !trafficModes.includes(mode))
       )
-        mode = preferred;
+        mode = "pass2";
       show();
     };
     for (const b of buttons)

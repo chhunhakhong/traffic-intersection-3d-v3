@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFile, writeFile } from "node:fs/promises";
+import { copyFile, readFile, writeFile } from "node:fs/promises";
 
 // Use the production shaders and Save PNG. Intercept the completed canvas
 // locally to avoid a browser download prompt for every animation sample.
@@ -114,12 +114,5 @@ export async function reviewDaylight({ open, dir, click, tool }) {
     await page.close();
   }
   await writeFile(dir + "/shots.json", JSON.stringify(shots, null, 2) + "\n");
-  const template = await readFile("scripts/probe-review.html", "utf8");
-  await writeFile(
-    dir + "/index.html",
-    template.replace(
-      '<html lang="en">',
-      '<html lang="en" data-study="bridge">',
-    ),
-  );
+  await copyFile("scripts/daylight-review.html", dir + "/index.html");
 }

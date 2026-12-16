@@ -73,12 +73,11 @@ async function settle(page: Page) {
 
 test("walk, fly, stop on blur and return to the starting view", async ({
   page,
-}, info) => {
+}) => {
   test.setTimeout(120000);
   await open(page, "view=WB+stop");
   const legend = page.locator(".legend");
   await expect(legend).toBeVisible();
-  await page.screenshot({ path: info.outputPath("legend.png") });
   const start = await at(page);
   await holdUntil(page, "w", (p) => p[0] < start[0] - 2);
   await page.keyboard.up("w");
@@ -111,7 +110,6 @@ test("walk, fly, stop on blur and return to the starting view", async ({
   await holdUntil(page, "c", (p) => p[1] < top - 1);
   await page.keyboard.up("c");
   await settle(page);
-  await page.screenshot({ path: info.outputPath("fly.png") });
 
   await page.keyboard.down("a");
   await page.waitForTimeout(400);
@@ -201,10 +199,9 @@ test("flight stays below the soffit, and landing from above rests on the deck", 
 test("enter from overhead, jump on the map, look and share the position", async ({
   page,
   context,
-}, info) => {
+}) => {
   test.setTimeout(150000);
   await open(page, "view=Overview");
-  await page.screenshot({ path: info.outputPath("overview.png") });
   await hold(page, "w", 900);
   await settle(page);
   await expect(page.locator("aside")).toContainText("Walking");

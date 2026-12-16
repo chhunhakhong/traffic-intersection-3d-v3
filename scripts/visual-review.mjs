@@ -12,14 +12,10 @@ if (
     "bench",
     "traffic",
     "lighting",
-    "probes",
     "bake",
     "daylight",
-    "pipeline",
-    "crossing",
     "frames",
     "motion",
-    "trial",
     "details",
     "approach",
     "presentation",
@@ -28,13 +24,13 @@ if (
   ].includes(task)
 )
   throw new Error(
-    "Usage: node scripts/visual-review.mjs LABEL [bench|traffic|lighting|probes|bake|daylight|pipeline|crossing|frames|motion|trial|details|approach|presentation|cycle]",
+    "Usage: node scripts/visual-review.mjs LABEL [bench|traffic|lighting|bake|daylight|frames|motion|details|approach|presentation|cycle]",
   );
 const dir = "visual-review/" + label;
 await mkdir(dir, { recursive: true });
 const outDir =
   process.env.REVIEW_BUILD ??
-  (["probes", "bake"].includes(task) ? "visual-review/probe-build" : "dist");
+  (task === "bake" ? "visual-review/probe-build" : "dist");
 // A native browser can use the host GPU while Vite runs inside WSL.
 const port = Number(process.env.REVIEW_PORT);
 let server;
@@ -58,16 +54,13 @@ const hasSky = assets.some((file) => file.startsWith("kloofendal-"));
 const hasScan = ["aggregate-", "relief-"].every((prefix) =>
   assets.some((file) => file.startsWith(prefix)),
 );
-const streetDetail =
-  task === "probes"
-    ? undefined
-    : hasSky
-      ? hasScan
-        ? "both"
-        : "sky"
-      : hasScan
-        ? "pavement"
-        : undefined;
+const streetDetail = hasSky
+  ? hasScan
+    ? "both"
+    : "sky"
+  : hasScan
+    ? "pavement"
+    : undefined;
 async function open(view, options = "", treatment, indirect) {
   const page = await browser.newPage({ viewport, deviceScaleFactor: 1 });
   page.on("pageerror", (e) => errors.push(e.message));
@@ -82,24 +75,6 @@ async function open(view, options = "", treatment, indirect) {
     await page.route("**/indirect-*.png", (route) =>
       route.fulfill({ body: indirect, contentType: "image/png" }),
     );
-  if (task === "trial" && process.env.SAMPLE)
-    await page.route("**/relief-*.png", (route) => route.fulfill({ body: "" }));
-  if (task === "crossing")
-    await page.route("**/branches-*.webp", (route) =>
-      route.fulfill({ body: "" }),
-    );
-  if (task === "crossing" && treatment !== "both") {
-    // An undecodable response exercises the actual fallback. Allow the
-    // colour image through alone to check that relief is required too.
-    if (treatment !== "sky")
-      await page.route("**/kloofendal-*.webp", (route) =>
-        route.fulfill({ body: "" }),
-      );
-    if (treatment !== "pavement")
-      await page.route("**/relief-*.png", (route) =>
-        route.fulfill({ body: "" }),
-      );
-  }
   await page.addInitScript((treatment) => {
     window.framesDrawn = 0;
     window.__THREE_DEVTOOLS__ = new EventTarget();
@@ -432,7 +407,6 @@ async function frames(page) {
   await capture(page, "channel");
   await click(page, "Driver");
   await capture(page, "wb");
-  if (task === "trial") return;
   await click(page, "Compare");
   await capture(page, "compare");
   await click(page, "proposed");
@@ -503,10 +477,10 @@ async function motion(page) {
   });
   await tool(page, "Walk to island");
   await page.addStyleTag({ content: "section > :not(.stage) { opacity:0 }" });
-  for (const kind of task === "trial" ? ["walk"] : ["walk", "pan"]) {
+  for (const kind of ["walk", "pan"]) {
     if (kind === "pan") await click(page, "Driver");
     await mkdir(dir + "/" + kind, { recursive: true });
-    const steps = task === "trial" ? 8 : kind === "walk" ? 32 : 12;
+    const steps = kind === "walk" ? 32 : 12;
     for (let i = 0; i <= steps; i++) {
       await page.evaluate(
         async ({ kind, i, steps }) => {
@@ -704,13 +678,7 @@ async function details(page) {
 try {
   if (["bench", "traffic", "all"].includes(task)) await bench();
   if (task === "lighting") await lightingMotion();
-  else if (task === "crossing") {
-    const { reviewCrossing } = await import("./crossing-review.mjs");
-    await reviewCrossing({ open, dir, click, tool });
-  } else if (task === "pipeline") {
-    const { reviewPipeline } = await import("./pipeline-review.mjs");
-    await reviewPipeline({ open, dir, click, tool, sampleMotion });
-  } else if (task === "daylight") {
+  else if (task === "daylight") {
     const { reviewDaylight } = await import("./daylight-review.mjs");
     await reviewDaylight({ open, dir, click, tool });
   } else if (task === "bake") {
@@ -740,45 +708,14 @@ try {
       ),
     );
     await page.close();
-  } else if (task === "probes") {
-    const { reviewProbes } = await import("./probe-review.mjs");
-    await reviewProbes({ open, dir, browser, viewport, tool });
   } else if (task !== "bench" && task !== "traffic") {
-    const page = await open(
-      "Channel",
-      "",
-      task === "trial" && process.env.SAMPLE
-        ? hasSky
-          ? "sky"
-          : undefined
-        : streetDetail,
-    );
-    // Optional local 2 m OpenGL normal map for an isolated road trial.
-    if (task === "trial" && process.env.SAMPLE) {
-      const src =
-        "data:image/jpeg;base64," +
-        (await readFile(process.env.SAMPLE)).toString("base64");
-      await page.evaluate(async (src) => {
-        const { scene, renderer, camera } = window.frame;
-        const road = scene.getObjectByName("shared/road").material;
-        const sample = new Image();
-        sample.src = src;
-        await sample.decode();
-        const map = new road.normalMap.constructor(sample);
-        map.wrapS = map.wrapT = road.normalMap.wrapS;
-        map.anisotropy = 4;
-        road.normalMap = map;
-        road.normalMap.repeat.setScalar(0.5);
-        road.normalMap.needsUpdate = true;
-        renderer.render(scene, camera);
-      }, src);
-    }
+    const page = await open("Channel", "", streetDetail);
     if (task === "cycle") await cycle(page);
     else if (["details", "approach", "presentation"].includes(task))
       await details(page);
     else if (task !== "motion") await frames(page);
     if (task === "all") await click(page, "proposed");
-    if (["all", "trial", "motion"].includes(task)) await motion(page);
+    if (["all", "motion"].includes(task)) await motion(page);
     await page.close();
   }
   if (errors.length) throw Error(errors.join("\n"));

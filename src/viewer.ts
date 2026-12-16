@@ -1,4 +1,3 @@
-import { streetStudy } from "../scripts/street-study";
 import { crossing } from "./crossing";
 import * as T from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
@@ -58,10 +57,6 @@ export function createViewer(
   lights.set("day");
   const ortho = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 1300);
   const perspective = new T.PerspectiveCamera(45, 1, 0.05, 1000);
-  const study =
-    import.meta.env.MODE === "study"
-      ? streetStudy(renderer, scene, perspective)
-      : undefined;
   let camera: T.OrthographicCamera | T.PerspectiveCamera = perspective;
   const controls = new OrbitControls<
     T.OrthographicCamera | T.PerspectiveCamera
@@ -195,15 +190,6 @@ export function createViewer(
         sky,
         damp && street && condition !== "changes",
       );
-      if (
-        study &&
-        street &&
-        mode !== "changes" &&
-        !sky.material.uniforms.low.value &&
-        !sky.material.uniforms.night.value &&
-        study.render()
-      )
-        return;
       renderer.render(scene, photo ? photograph : camera);
     };
     if (mode === "split") {
@@ -735,7 +721,6 @@ export function createViewer(
     }
     highlights.existing.dispose();
     highlights.proposed.dispose();
-    study?.dispose();
     detailPack?.dispose();
     lights.dispose();
     renderer.dispose();

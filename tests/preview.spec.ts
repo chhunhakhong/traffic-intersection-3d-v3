@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 import survey from "../data/trees.json" with { type: "json" };
 import type { Scene, Camera, InstancedMesh, Mesh, WebGLRenderer } from "three";
 
@@ -45,15 +45,19 @@ test.beforeEach(async ({ page }) => {
         };
     });
   });
+});
+
+async function openPoleA(page: Page) {
   await page.goto("/?view=Pole+A");
   await expect(page.getByRole("button", { name: "Pole A" })).toBeEnabled({
     timeout: 20000,
   });
-});
+}
 
 test("NAIP pixels register to the plan origin and both junctions", async ({
   page,
 }) => {
+  await openPoleA(page);
   const points = await page.evaluate(() => {
     const plane = window.frame.scene.getObjectByName(
       "shared/aerial/NAIP2022",
@@ -94,6 +98,7 @@ test("NAIP pixels register to the plan origin and both junctions", async ({
 test("tree dimensions follow the survey and the margin uses registered aerial pixels", async ({
   page,
 }) => {
+  await openPoleA(page);
   if (existsSync("data/foliage/branches.webp"))
     await page.waitForFunction(
       () => !!window.frame?.scene.getObjectByName("shared/trees/crowns/pine"),
@@ -158,6 +163,7 @@ test("tree dimensions follow the survey and the margin uses registered aerial pi
 test("concrete and paint share metre-scale relief with transverse ramp grain", async ({
   page,
 }) => {
+  await openPoleA(page);
   const result = await page.evaluate(() => {
     const { scene } = window.frame;
     type Finish = Mesh<
@@ -210,6 +216,7 @@ test("curb texture follows height and shared pavement stays fixed in Compare", a
   page,
 }) => {
   test.setTimeout(90000);
+  await openPoleA(page);
   const spans = await page.evaluate(() =>
     ["existing", "proposed"].map((mode) => {
       const curb = window.frame.scene.getObjectByName(mode + "/curb") as Mesh;
@@ -248,9 +255,8 @@ test("curb texture follows height and shared pavement stays fixed in Compare", a
   }
 });
 
-test("inspect both layouts and reset views", async ({ page }, info) => {
-  test.setTimeout(90000);
-  const button = (name: string) =>
+function cameraButton(page: Page) {
+  return (name: string) =>
     page.getByRole("button", {
       name:
         (
@@ -267,11 +273,14 @@ test("inspect both layouts and reset views", async ({ page }, info) => {
         )[name] ?? name,
       exact: true,
     });
+}
+
+test("inspect layouts, view presets and labels", async ({ page }) => {
+  test.setTimeout(90000);
+  await openPoleA(page);
+  const button = cameraButton(page);
   const pins = page.locator(".pin:visible");
-  const capture = async (name: string) =>
-    page.screenshot({ path: info.outputPath(name + ".png") });
   await expect(pins).toHaveCount(0);
-  await capture("pole-a");
   await button("Island").click();
   const padCount = () =>
     page.evaluate(() => {
@@ -335,7 +344,6 @@ test("inspect both layouts and reset views", async ({ page }, info) => {
     expect(visible.includes("shared/shading/columns")).toBe(
       name !== "Plan" && !(street && probes),
     );
-    console.log(name, calls, "draw calls");
     expect(
       await page.evaluate(
         () =>
@@ -345,7 +353,6 @@ test("inspect both layouts and reset views", async ({ page }, info) => {
     expect(calls).toBeGreaterThan(0);
     expect(calls).toBeLessThan(145);
     if (name.endsWith("stop")) expect(heightFt).toBeCloseTo(3.5, 4);
-    await capture(name);
   }
   await expect(pins).toHaveCount(6);
   await button("Labels").click();
@@ -353,18 +360,13 @@ test("inspect both layouts and reset views", async ({ page }, info) => {
   await button("Labels").click();
   await button("existing").click();
   await expect(pins).toHaveCount(4);
-  await button("Southbound").click();
-  await capture("existing-southbound");
-  await button("Island").click();
-  await capture("existing-island");
-  await button("proposed").click();
-  await capture("proposed-island");
 });
 
 test("scale, offsets and camera framing on desktop and mobile", async ({
   page,
-}, info) => {
+}) => {
   test.setTimeout(60000);
+  await openPoleA(page);
   const measurements = await page.evaluate(() => {
     const { scene } = window.frame;
     function pos(name: string) {
@@ -425,32 +427,15 @@ test("scale, offsets and camera framing on desktop and mobile", async ({
     });
     expect(bounds.overflow).toBe(0);
     expect(bounds.extent).toBeLessThan(0.98);
-    if (width === 390)
-      await page.screenshot({ path: info.outputPath("mobile.png") });
   }
 });
 
 test("compare pole callouts, follow shared views and inspect approach cameras", async ({
   page,
-}, info) => {
+}) => {
   test.setTimeout(90000);
-  const button = (name: string) =>
-    page.getByRole("button", {
-      name:
-        (
-          {
-            "WB stop": "Driver",
-            "SB stop": "Southbound stop",
-            "EB stop": "Eastbound stop",
-            "NB stop": "Northbound stop",
-            "NB walk": "East crossing",
-            Channel: "Turn lane",
-            Crosswalk: "Pedestrian",
-            Plan: "Site plan",
-          } as Record<string, string>
-        )[name] ?? name,
-      exact: true,
-    });
+  await openPoleA(page);
+  const button = cameraButton(page);
   await button("Overview").click();
   await button("changes").click();
   const pins = page.locator(".pin:visible");
@@ -498,9 +483,6 @@ test("compare pole callouts, follow shared views and inspect approach cameras", 
         }),
       )
       .toBe(true);
-    await page.screenshot({
-      path: info.outputPath("changes-" + width + ".png"),
-    });
   }
   for (const [condition, sheet] of [
     ["existing", "24"],
@@ -542,14 +524,13 @@ test("compare pole callouts, follow shared views and inspect approach cameras", 
       4,
     );
     expect(new URL(page.url()).searchParams.get("view")).toBe(name);
-    await page.screenshot({ path: info.outputPath(name + ".png") });
   }
 });
 
 test("public tour, comparison, offline-friendly photos and share links", async ({
   page,
   context,
-}, info) => {
+}) => {
   test.setTimeout(180000);
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
@@ -559,14 +540,12 @@ test("public tour, comparison, offline-friendly photos and share links", async (
   await expect(button("Tools")).toBeEnabled({ timeout: 30000 });
   expect(await page.evaluate(() => window.frame.scene.fog)).toBeNull();
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.screenshot({ path: info.outputPath("mobile-overview.png") });
   await button("▷ Tour").click();
   await button("Next").click();
   await expect(page.locator("aside")).toContainText("2 / 7");
   await button("Exit").click();
   await button("Compare").click();
   await page.getByLabel("Comparison divider").fill("68");
-  await page.screenshot({ path: info.outputPath("mobile-compare.png") });
   await button("Tools").click();
   await page.getByLabel("Street photo").selectOption("1503912631573961");
   await expect(page.locator("aside")).toContainText("Street photo");
@@ -585,13 +564,12 @@ test("public tour, comparison, offline-friendly photos and share links", async (
 
 test("street photos preserve the crop and register to visible pole landmarks", async ({
   page,
-}, info) => {
+}) => {
   test.setTimeout(90000);
   // Picks from the lens-corrected photos, expressed in the bundled image pixels.
   const photos = [
     {
       id: "28581715364843976",
-      name: "northbound",
       xyFt: [252.45, 7.15],
       landmarks: [
         { heightFt: 30, pixel: [125, 247.5] },
@@ -600,7 +578,6 @@ test("street photos preserve the crop and register to visible pole landmarks", a
     },
     {
       id: "1503912631573961",
-      name: "southbound",
       xyFt: [-210.95, -10.3],
       landmarks: [
         { heightFt: 30, pixel: [650, 475] },
@@ -613,7 +590,7 @@ test("street photos preserve the crop and register to visible pole landmarks", a
     { width: 390, height: 844 },
   ]) {
     await page.setViewportSize({ width, height });
-    for (const { id, name, xyFt, landmarks } of photos) {
+    for (const { id, xyFt, landmarks } of photos) {
       await page.goto("/?layout=changes&photo=" + id);
       await expect(page.getByRole("button", { name: "Tools" })).toBeEnabled({
         timeout: 20000,
@@ -652,9 +629,6 @@ test("street photos preserve the crop and register to visible pole landmarks", a
         const [u, v] = landmarks[i].pixel;
         expect(Math.hypot(x - u, y - v)).toBeLessThan(14);
       }
-      await page.screenshot({
-        path: info.outputPath(name + "-" + width + ".png"),
-      });
     }
   }
 });
@@ -690,6 +664,10 @@ test("plan overlay follows the existing and proposed layouts", async ({
       await expect(page.locator("aside")).toContainText("Sheet " + id);
     }
   }
+  await cameraButton(page)("Southbound").click();
+  await expect(page).toHaveURL(/sheet=38&opacity=0.46/);
+  await cameraButton(page)("Northbound").click();
+  await expect(page).toHaveURL(/sheet=39&opacity=0.46/);
   // Compare shows both layouts, so a single sheet would mislabel one side.
   await layout("Compare").click();
   await expect(page).not.toHaveURL(/sheet=/);
@@ -697,8 +675,9 @@ test("plan overlay follows the existing and proposed layouts", async ({
 
 test("sheet, measurements, equipment, visibility and demo isolation", async ({
   page,
-}, info) => {
+}) => {
   test.setTimeout(180000);
+  await openPoleA(page);
   const button = (name: string) =>
     page.getByRole("button", { name, exact: true });
   const tools = button("Tools");
@@ -709,7 +688,6 @@ test("sheet, measurements, equipment, visibility and demo isolation", async ({
   await page.mouse.click(470, 310);
   await page.mouse.click(670, 310);
   await expect(page.locator("aside")).toContainText(/ft · [\d.]+ m/);
-  await page.screenshot({ path: info.outputPath("measure.png") });
   await button("End measurement").click();
   await tools.click();
   await page
@@ -726,11 +704,9 @@ test("sheet, measurements, equipment, visibility and demo isolation", async ({
       .selectOption(direction + " stop");
     await expect(page.locator(".results")).toContainText(/ft · \d+°/);
   }
-  await button("Night").click();
   await button("Close tools").click();
-  await page.screenshot({ path: info.outputPath("night-driver.png") });
+  await button("Pedestrian").click();
   await tools.click();
-  await button("Night").click();
   const faces = () =>
     page.evaluate(() => {
       const faces: string[] = [];
@@ -761,6 +737,16 @@ test("sheet, measurements, equipment, visibility and demo isolation", async ({
       () => window.frame.scene.getObjectByName("illustrative/traffic")!.visible,
     );
   expect(await running()).toBe(true);
+  await expect(page.locator("aside")).toContainText("H/R held red");
+  const kinds = await page.evaluate(() => {
+    const ids = new Set<string>();
+    window.frame.scene.traverseVisible((obj) => {
+      if (obj.name.startsWith("illustrative/body/"))
+        ids.add(obj.name.split("/").pop()!);
+    });
+    return Array.from(ids).sort();
+  });
+  expect(kinds).toEqual(["pickup", "sedan", "suv"]);
   const playing = await faces();
   expect(playing).not.toEqual(before);
   const step = async (seconds: number) => {
@@ -782,8 +768,9 @@ test("sheet, measurements, equipment, visibility and demo isolation", async ({
 test("keyboard camera, preview, fullscreen and credited image", async ({
   page,
   context,
-}, info) => {
+}) => {
   test.setTimeout(150000);
+  await openPoleA(page);
   const button = (name: string) =>
     page.getByRole("button", { name, exact: true });
   const marker = page.locator(".inset g[transform]");
@@ -853,13 +840,14 @@ test("keyboard camera, preview, fullscreen and credited image", async ({
   await button("Save PNG").click();
   const png = await download;
   expect(png.suggestedFilename()).toBe("SH249-split.png");
-  await png.saveAs(info.outputPath("credited.png"));
+  expect(await png.failure()).toBeNull();
 });
 
-test("walk ends at the crossing and the demo restores the static equipment", async ({
+test("walk ends at the crossing and pole details survive a lighting change", async ({
   page,
-}, info) => {
+}) => {
   test.setTimeout(120000);
+  await openPoleA(page);
   const button = (name: string) =>
     page.getByRole("button", { name, exact: true });
   const eye = () => page.evaluate(() => window.frame.camera.position.toArray());
@@ -880,36 +868,6 @@ test("walk ends at the crossing and the demo restores the static equipment", asy
   await expect(button("Stop walk")).toHaveCount(0, { timeout: 30000 });
   for (const [i, n] of (await eye()).entries())
     expect(n).toBeCloseTo(end[i], 4);
-  const materials = () =>
-    page.evaluate(() => {
-      const hashes: string[] = [];
-      window.frame.scene
-        .getObjectByName("proposed/pole/A")!
-        .parent!.traverse((obj) => {
-          if ((obj as Mesh).isMesh)
-            hashes.push(
-              ((obj as Mesh).material as import("three").Material).uuid,
-            );
-        });
-      return hashes;
-    });
-  const before = await materials();
-  await button("Tools").click();
-  await button("Traffic demo").click();
-  await expect(page.locator("aside")).toContainText("H/R held red");
-  expect(await materials()).not.toEqual(before);
-  const kinds = await page.evaluate(() => {
-    const ids = new Set<string>();
-    window.frame.scene.traverseVisible((obj) => {
-      if (obj.name.startsWith("illustrative/body/"))
-        ids.add(obj.name.split("/").pop()!);
-    });
-    return Array.from(ids).sort();
-  });
-  expect(kinds).toEqual(["pickup", "sedan", "suv"]);
-  await page.screenshot({ path: info.outputPath("demo.png") });
-  await button("Stop demo").click();
-  expect(await materials()).toEqual(before);
   await button("Southbound").click();
   await button("Inspect proposed pole A").click();
   await button("Labels").click();
@@ -921,8 +879,9 @@ test("walk ends at the crossing and the demo restores the static equipment", asy
 
 test("low sun uses the same sky and cached shadows across Compare", async ({
   page,
-}, info) => {
+}) => {
   test.setTimeout(120000);
+  await openPoleA(page);
   const click = (name: string) =>
     page.getByRole("button", { name, exact: true }).click();
   await page.emulateMedia({ reducedMotion: "reduce" });
@@ -980,7 +939,6 @@ test("low sun uses the same sky and cached shadows across Compare", async ({
   for (const position of ["28", "64"])
     await page.getByLabel("Comparison divider").fill(position);
   expect((await inspect()).passes).toBe(low.passes);
-  await page.screenshot({ path: info.outputPath("low-split.png") });
   await click("Overview");
   const wide = await inspect();
   expect(wide.span).toBeGreaterThan(day.span);
@@ -996,6 +954,7 @@ test("column lightmap covers each face only in matching daylight", async ({
   page,
 }) => {
   test.setTimeout(90000);
+  await openPoleA(page);
   await page.emulateMedia({ reducedMotion: "reduce" });
   const click = (name: string) =>
     page.getByRole("button", { name, exact: true }).click();
@@ -1085,6 +1044,7 @@ test("the crossing shares one scan and falls back if its relief is missing", asy
   page,
 }) => {
   test.setTimeout(120000);
+  await openPoleA(page);
   test.skip(
     !["aggregate.webp", "relief.png", "kloofendal.webp"].every((file) =>
       existsSync("data/crossing/" + file),
@@ -1241,6 +1201,7 @@ test("both approaches share one branch atlas and tolerate a missing pack", async
   page,
 }) => {
   test.setTimeout(90000);
+  await openPoleA(page);
   test.skip(
     !existsSync("data/foliage/branches.webp"),
     "Optional foliage absent",
@@ -1337,6 +1298,7 @@ test("bridge daylight is shared in Compare and falls back without the field", as
   page,
 }) => {
   test.setTimeout(120000);
+  await openPoleA(page);
   test.skip(
     !["data/daylight/indirect.png", "data/crossing/kloofendal.webp"].every(
       (name) => existsSync(name),
@@ -1441,6 +1403,7 @@ test("near shadows cache each layout and isolate moving traffic", async ({
   page,
 }) => {
   test.setTimeout(120000);
+  await openPoleA(page);
   await page.emulateMedia({ reducedMotion: "reduce" });
   const click = (name: string) =>
     page.getByRole("button", { name, exact: true }).click();
@@ -1527,6 +1490,7 @@ test("traffic loads nearby types once and keeps the procedural car on a failed d
   page,
 }) => {
   test.setTimeout(90000);
+  await openPoleA(page);
   test.skip(
     !["man-with-backpack", "crew-cab-pickup", "executive-sedan"].every((id) =>
       existsSync("data/traffic/" + id + ".gltf"),

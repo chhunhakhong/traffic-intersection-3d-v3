@@ -1,5 +1,3 @@
-// A separate entry shares Three.js with the real viewer. Nothing from the
-// experiment is imported by the normal web, standalone or model builds.
 import { existsSync } from "node:fs";
 import { inputs } from "./daylight-manifest.mjs";
 import { mergeConfig } from "vite";
@@ -17,7 +15,6 @@ export default mergeConfig(config, {
       preserveEntrySignatures: "strict",
       input: {
         index: "index.html",
-        probes: "scripts/probes.ts",
         ...(hdr ? { daylight: "scripts/prepare-daylight.ts" } : {}),
       },
       output: { entryFileNames: "[name].js" },

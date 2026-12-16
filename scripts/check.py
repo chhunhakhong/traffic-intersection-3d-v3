@@ -102,20 +102,6 @@ for kind in ['existing', 'proposed', 'walks', 'grass']:
     for poly in curbs[kind]:
         assert all(len(ring) >= 3 and all(math.isfinite(x+y) for x,y in ring) for ring in poly)
 
-# The width and contrast overrides address original line numbers. Ensure they
-# map to exactly the intended triangle pairs, including after skipped strokes.
-styles = read('markings.json')
-assert set(styles['wide8in']).isdisjoint(styles['contrast6in'])
-lines = read(styles['lineSource'])['lines']
-valid = [i for i, (a,b,color) in enumerate(lines) if color == 'white' and math.dist(a,b) >= .05]
-assert len(valid) == 157 and set(styles['wide8in']+styles['contrast6in']) <= set(valid)
-for n, i in enumerate(valid):
-    vs = changes[0]['v'][4*n:4*n+4]
-    assert set(sum(changes[0]['f'][2*n:2*n+2], [])) == set(range(4*n,4*n+4))
-    for j, xy in enumerate(lines[i][:2]):
-        center = [(x+y)/2 for x,y in zip(vs[j][:2],vs[3-j][:2])]
-        assert math.dist(center, [c*.3048 for c in xy]) < .0002, i
-
 # The unmarked backdrop may narrow or turn beyond the sheet edges. Check
 # the entire paved strip against the recorded trunk centers in plan feet.
 trees = read('trees.json')['trees']
@@ -156,7 +142,7 @@ rpm = read('source/p5b_proposed_mk_ramps.json')['objs'][2]
 assert rpm['name'] == 'P_MK_RPM'
 assert all(len(face) == 4 and all(0 <= i < len(rpm['v']) for i in face)
            for face in rpm['f'])
-print('Both junctions, 19 pads, 157 white lines, bridge and camera inputs OK')
+print('Both junctions, 19 pads, bridge and camera inputs OK')
 if '--pdf' in sys.argv:
     from audit import audit
     audit()

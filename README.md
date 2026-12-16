@@ -42,6 +42,8 @@ Try **Compare** and drag the divider across the road. Hold **V** for a quick loo
 
 For a closer review, **Site plan** hides the bridge. Tap a pole label for its plan details. **Tools** also lets you inspect individual signals, adjust a plan overlay, measure a horizontal distance between two points, or check the view toward the signals from four driver positions.
 
+The plan overlay follows the selected junction and switches to the matching sheet when you change between **Existing** and **Proposed**. **Compare** and **Changes** clear the overlay.
+
 > **Independent illustration for learning and review.** The demo uses a 52-second example cycle with through traffic only. The H and R left arrows stay red. Sun angles, night lighting, walking paths, measurements, visibility results and street-photo alignment are approximate. This model cannot establish construction dimensions, traffic performance or compliance.
 
 ## Downloads
@@ -49,8 +51,8 @@ For a closer review, **Site plan** hides the bridge. Tap a pole label for its pl
 | File | How to use it |
 |---|---|
 | [Offline HTML viewer](https://fraxinus1098.github.io/traffic-intersection-3d/SH249.html) · about 5.66 MB | Right-click the link and choose **Save link as**. Double-click the saved file to open it in a WebGL 2 browser. The model, tour, photos and plan layers are included. |
-| [Google Earth KMZ](https://fraxinus1098.github.io/traffic-intersection-3d/SH249.kmz) | Open in Google Earth Pro. Turn on one layout at a time to explore pavement markings and simplified signal locations. |
-| [Existing GLB](https://fraxinus1098.github.io/traffic-intersection-3d/existing.glb) · [Proposed GLB](https://fraxinus1098.github.io/traffic-intersection-3d/proposed.glb) | Open either static model in a 3D viewer that supports GLB. |
+| [Google Earth KMZ](https://fraxinus1098.github.io/traffic-intersection-3d/SH249.kmz) · 108 KB | Open in Google Earth Pro. Turn on one layout at a time to explore pavement markings and simplified signal locations. |
+| [Existing GLB](https://fraxinus1098.github.io/traffic-intersection-3d/existing.glb) · 15.56 MB · [Proposed GLB](https://fraxinus1098.github.io/traffic-intersection-3d/proposed.glb) · 18.09 MB | Open either static model in a 3D viewer that supports GLB. |
 
 The viewer and all downloads update together after each successful GitHub Pages deployment. For a one-click HTML download, open the viewer and choose **Tools → Download offline viewer**. [Credits and licenses](https://fraxinus1098.github.io/traffic-intersection-3d/credits.txt) accompany the downloads.
 
@@ -60,18 +62,18 @@ This Three.js and React viewer uses [selected plan sheets](data/reference/SH249_
 
 Street views in the web edition load 5.64 MB of optional textures from the same host. Look at Channel and East crossing for the [daylight sky and scanned concrete](SOURCE_DATA.md#crossing-textures), then compare the [trees and storefronts at both junctions](SOURCE_DATA.md#roadside-foliage). At Eastbound stop, look for [reflected daylight under the bridge](SOURCE_DATA.md#bridge-daylight-volume). At Crosswalk, start the traffic demo to see nearby vehicles and walkers cast directional shadows. The web demo loads up to 8.54 MB of [vehicle and pedestrian models by vinish.dev](SOURCE_DATA.md#close-traffic-and-walkers) on demand. Low sun loads a [2.19 MB sky](SOURCE_DATA.md#presentation-sky) on first street use. The standalone demo uses the simpler generated models. Both editions use [Three.js daylight on all 37 shafts](SOURCE_DATA.md#daylight-reference-and-column-lightmap). The offline HTML uses generated sky, surfaces and trees and omits the extra planting, parking, equipment trim, close shadows, light shafts and damp pavement.
 
-For full detail without internet access, run `npm run build` with the optional assets present, then `npm run preview`. The static viewer needs `index.html` and its sibling `assets/` folder together, about 21.1 MB including photos, sheets and all optional packs. Run `npm run export` to include the downloads and credits as well. Use a WebGL 2 browser with hardware acceleration for walking and traffic. See [desktop measurements and limitations](VISUAL_PLAN.md#phase-7-evidence).
+For full detail without internet access, run `npm run build` with the optional assets present, then `npm run preview`. The static viewer needs `index.html` and its sibling `assets/` folder together, about 21.1 MB including photos, sheets and all optional packs. Run `npm run export` to include the downloads and credits as well. Use a WebGL 2 browser with hardware acceleration for walking and traffic. See [desktop measurements and limitations](VISUAL_PLAN.md#desktop-measurements).
 
-Read the [source notes and credits](SOURCE_DATA.md), [modeling assumptions](ASSUMPTIONS.md) and [Three.js photorealism plan](VISUAL_PLAN.md).
+Read the [source notes and credits](SOURCE_DATA.md), [modeling assumptions](ASSUMPTIONS.md) and [visual maintenance guide](VISUAL_PLAN.md).
 
 ## For developers
 
 Use Node 22.17+ and Python 3.10+. Run `npm ci`, then `npm run dev`. Local development requires no publishing credentials or external data services.
 
 - `npm run check` validates the saved data. `npm run build` type-checks and builds the static viewer in `dist/`. Use `npm run preview` to serve it.
-- Run `npx playwright install chromium` once, then `npm test`. Publishing skips the timing-sensitive `tests/movement.spec.ts`, so run the full suite locally after changing movement or the bridge. Screenshots go to `test-results/`. Run `python3 scripts/check.py --pdf` afterward with PyMuPDF 2.2 for plan overlays and residuals.
-- After building, install pyproj and run `npm run export` to add offline HTML, GLB, KMZ and credits to `dist/`. The export checks the offline file with networking disabled. Run `npm run gallery` to refresh the README images.
-- Daylight on the bridge columns uses a local lightmap shared by both layouts. The viewer, tests and exports work without Blender. See the [lightmap dependencies and regeneration procedure](VISUAL_PLAN.md#phase-1-completion) before changing the bridge or lighting.
+- Run `npx playwright install chromium` once, then `npm test`. Publishing skips the timing-sensitive `tests/movement.spec.ts`, so run the full suite locally before merging. Playwright saves screenshots on failure in `test-results/`. Run `python3 scripts/check.py --pdf` afterward with PyMuPDF 2.2 for plan overlays and residuals.
+- After building, install pyproj and run `npm run export` to add offline HTML, GLB, KMZ and credits to `dist/`. The export checks the offline file with networking disabled. Run `npm run gallery` to refresh the 13 README images. Commit the reviewed JPEGs and leave `dist/` out of Git.
+- Daylight on the bridge columns uses a local lightmap shared by both layouts. The viewer, tests and exports work without Blender. See the [lightmap dependencies and regeneration procedure](VISUAL_PLAN.md#regenerate-bridge-lighting) before changing the bridge or lighting.
 - For intentional data revisions, use `python3 scripts/curbs.py` with Shapely 2.2 or `python3 scripts/paint.py` with Shapely 2.2 and PyMuPDF 2.2. Review the PDF drawing indices and test changes before publishing.
 
 [GitHub Actions](.github/workflows/pages.yml) builds and deploys the site from main. See the [project brief](PROJECT_BRIEF.md) and [working conventions](AGENTS.md).
