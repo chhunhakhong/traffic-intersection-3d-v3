@@ -10,6 +10,7 @@ if (
   !/^[a-z0-9_-]+$/i.test(label) ||
   ![
     "bench",
+    "probes",
     "frames",
     "motion",
     "trial",
@@ -20,11 +21,13 @@ if (
   ].includes(task)
 )
   throw new Error(
-    "Usage: node scripts/visual-review.mjs LABEL [bench|frames|motion|trial|details|presentation|cycle]",
+    "Usage: node scripts/visual-review.mjs LABEL [bench|probes|frames|motion|trial|details|presentation|cycle]",
   );
 const dir = "visual-review/" + label;
 await mkdir(dir, { recursive: true });
-const outDir = process.env.REVIEW_BUILD ?? "dist";
+const outDir =
+  process.env.REVIEW_BUILD ??
+  (task === "probes" ? "visual-review/probe-build" : "dist");
 // A native browser can use the host GPU while Vite runs inside WSL.
 const port = Number(process.env.REVIEW_PORT);
 let server;
@@ -473,7 +476,10 @@ async function details(page) {
 
 try {
   if (task === "bench" || task === "all") await bench();
-  if (task !== "bench") {
+  if (task === "probes") {
+    const { reviewProbes } = await import("./probe-review.mjs");
+    await reviewProbes({ open, dir, browser, viewport, tool });
+  } else if (task !== "bench") {
     const page = await open("Channel");
     // Optional local 2 m OpenGL normal map for an isolated road trial.
     if (task === "trial" && process.env.SAMPLE) {

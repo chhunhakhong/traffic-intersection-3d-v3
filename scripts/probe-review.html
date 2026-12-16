@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <title>SH 249 · Bridge daylight</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font: 15px/1.5 system-ui;
+      background: #101e2b;
+      color: #dae7ee;
+    }
+    body {
+      max-width: 1480px;
+      margin: auto;
+      padding: 12px 24px;
+    }
+    nav,
+    header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    h1 {
+      font-size: 18px;
+      font-weight: 600;
+      margin-right: auto;
+    }
+    a,
+    b {
+      color: #ffca69;
+    }
+    button,
+    select {
+      font: inherit;
+      border: 1px solid #476075;
+      border-radius: 6px;
+      background: #1d3448;
+      color: white;
+      padding: 5px 10px;
+      cursor: pointer;
+    }
+    button[aria-pressed="true"] {
+      background: #ffca69;
+      color: #101e2b;
+    }
+    img {
+      display: block;
+      margin: 12px auto;
+      max-width: 100%;
+      max-height: calc(100vh - 200px);
+    }
+    input {
+      accent-color: #ffca69;
+      width: 280px;
+    }
+    [hidden] {
+      display: none;
+    }
+  </style>
+  <header>
+    <h1>
+      <b>SH 249</b> &nbsp; Spring Cypress Road &nbsp; / &nbsp; Daylight between
+      bents C and N
+    </h1>
+    <a href="metrics.json">Timings</a><a href="shots.json">Cameras</a
+    ><a id="full">Full size</a>
+  </header>
+  <nav>
+    <select id="view" aria-label="Camera">
+      <option value="opening">Opening</option>
+      <option value="bridge">Bridge</option>
+      <option value="east">Eastbound stop</option>
+      <option value="car">Westbound traffic</option>
+    </select>
+    <button data-mode="accepted">Current viewer</button>
+    <button data-mode="fallback">Procedural</button>
+    <button data-mode="pass0">0 extra bounces</button>
+    <button data-mode="pass1">1 extra</button>
+    <button data-mode="pass2">2 extra</button>
+    <button data-mode="adjusted">Adjusted probes</button>
+    <button data-mode="hybrid">Probes + shaft map</button>
+    <span id="motion" hidden>
+      <button id="play">Play</button>
+      <input
+        id="seek"
+        aria-label="Demo time"
+        type="range"
+        min="28.5"
+        max="31.5"
+        value="29"
+        step=".5"
+      />
+      <output id="time"></output>
+    </span>
+  </nav>
+  <a id="link"><img id="frame" alt="" /></a>
+  <p id="note"></p>
+  <script>
+    const byId = (id) => document.getElementById(id);
+    const view = byId("view"),
+      seek = byId("seek"),
+      play = byId("play");
+    const buttons = document.querySelectorAll("[data-mode]");
+    let mode = "hybrid",
+      timer;
+    function show() {
+      const car = view.value === "car";
+      byId("motion").hidden = !car;
+      for (const b of buttons) {
+        b.hidden = car && !["accepted", "hybrid"].includes(b.dataset.mode);
+        b.setAttribute("aria-pressed", String(b.dataset.mode === mode));
+      }
+      byId("time").textContent = seek.value + " s";
+      const name = view.value + "-" + mode + (car ? "-" + seek.value : "");
+      byId("link").href = byId("full").href = byId("frame").src = name + ".png";
+      byId("frame").alt = "Proposed daylight · " + name;
+      byId("note").textContent = car
+        ? "Half-second samples of the illustrative demo. Check the red SUV as it approaches the shadow edge."
+        : view.value === "opening"
+          ? "Look for the pavement brightening toward the exit and reflected light on the lower beam faces."
+          : "The trial bay is left of the median. Check contact at the column feet and the separation of caps and beams.";
+    }
+    function stop() {
+      clearInterval(timer);
+      timer = null;
+      play.textContent = "Play";
+    }
+    play.onclick = () => {
+      if (timer) return stop();
+      if (seek.value === seek.max) seek.value = seek.min;
+      show();
+      play.textContent = "Pause";
+      timer = setInterval(() => {
+        seek.stepUp();
+        show();
+        if (seek.value === seek.max) stop();
+      }, 500);
+    };
+    seek.oninput = () => {
+      stop();
+      show();
+    };
+    view.onchange = () => {
+      stop();
+      if (view.value === "car" && mode !== "accepted") mode = "hybrid";
+      show();
+    };
+    for (const b of buttons)
+      b.onclick = () => {
+        mode = b.dataset.mode;
+        show();
+      };
+    show();
+  </script>
+</html>
