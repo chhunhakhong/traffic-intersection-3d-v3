@@ -50,7 +50,8 @@ function form(pine: boolean, distant: boolean) {
     const y = pine ? 0.42 + t * 0.49 : 0.46 + t * 0.34 + random() * 0.12;
     const end = trunk(y).addScaledVector(out, reach);
     const fork = trunk(pine ? y - 0.03 : 0.29 + t * 0.37);
-    limb(fork, end, pine ? 0.009 : 0.016);
+    // The fine upper twigs are subpixel in the background stands.
+    if (!distant || j < 6) limb(fork, end, pine ? 0.009 : 0.016);
     const sprays = distant ? 5 : 10;
     for (let k = 0; k < sprays; k++) {
       const angle = a + (random() - 0.5) * 4.5;
@@ -135,6 +136,19 @@ function westGroves() {
       const north = y + side * (radius + r * 1.4 + 8 + random() * 54);
       if (clearOfRoads(x, north, r)) trees.push({ x, y: north, h, r });
     }
+  // Stagger a few nearer crowns on the outer verge between the parking
+  // areas and the original distant stands. Keep both driveway gaps open.
+  for (const [x, y, h, r] of [
+    [-456, 36, 20, 8],
+    [-572, 33, 28, 11],
+    [-592, 32, 19, 8],
+    [-675, 47, 38, 13],
+    [-694, 36, 24, 11],
+    [-474, -91, 17, 6],
+    [-638, -93, 23, 7],
+    [-763, -117, 31, 13],
+  ])
+    if (clearOfRoads(x, y, r)) trees.push({ x, y, h, r });
   // A skyline beyond the last section, outside the entire road strip.
   for (let i = 0; i < 86; i++) {
     const h = i % 2 ? 12 + random() * 19 : 39 + random() * 38;

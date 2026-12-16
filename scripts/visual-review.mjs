@@ -605,7 +605,7 @@ try {
     const { digest } = await import("./daylight-manifest.mjs");
     const page = await open("EB stop");
     await page.exposeFunction("storePass", async (name, bytes) => {
-      if (!/^pass[012]\.png$/.test(name))
+      if (!/^(?:pass[012]|shafts)\.png$/.test(name))
         throw Error("Unexpected probe filename");
       await writeFile(dir + "/" + name, Buffer.from(bytes, "base64"));
       console.log(name);
@@ -621,7 +621,11 @@ try {
     if (new Set(hashes).size !== 3) throw Error("Repeated pass");
     await writeFile(
       dir + "/bake.json",
-      JSON.stringify({ ...result, hashes }, null, 2),
+      JSON.stringify(
+        { ...result, hashes, shaftHash: digest(dir + "/shafts.png") },
+        null,
+        2,
+      ),
     );
     await page.close();
   } else if (task === "probes") {

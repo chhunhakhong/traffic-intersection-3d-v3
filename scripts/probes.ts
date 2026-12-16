@@ -1,3 +1,4 @@
+import { bakeShafts } from "./prepare-shafts";
 export { saveScreenshot } from "../src/screenshot";
 // Local daylight experiment only. Loaded from Playwright after the first
 // complete frame, never from the viewer or inside the render loop.
@@ -30,78 +31,7 @@ function faces(renderer: T.WebGLRenderer, capture: T.Scene, columns: Standard) {
       .reduce((n, b) => n + b.columns.length, 0);
   const count =
     4 * (profile.bentsFt.C.columns.length + profile.bentsFt.N.columns.length);
-  const width = 6,
-    height = 24,
-    samples = width * height;
-  if (renderer.capabilities.maxTextureSize < samples * count)
-    throw Error("Sample batch exceeds GPU texture height");
-  const positions = columns.geometry.attributes.position;
-  const charts = Array.from({ length: count }, (_, i) => {
-    const offset = (i + first) * 24;
-    const at = (k: number) =>
-      new T.Vector3()
-        .fromBufferAttribute(positions, offset + k)
-        .applyMatrix4(columns.matrixWorld);
-    const uv = columns.geometry.attributes.uv2;
-    if (
-      Math.abs(uv.getX(offset) * 240 - (((i + first) % 20) * 12 + 3)) > 0.001 ||
-      Math.abs(
-        uv.getY(offset) * 240 - (Math.floor((i + first) / 20) * 30 + 3),
-      ) > 0.001
-    )
-      throw Error("Shaft chart no longer matches the viewer UVs");
-    const origin = at(0);
-    const u = at(1).sub(origin),
-      v = at(23).sub(origin);
-    const normal = u.clone().cross(v).normalize();
-    origin.addScaledVector(normal, 0.035);
-    return { origin, u, v, normal };
-  });
-  const points = new LightProbeGridWebGL(1, 1, 1, count, samples, 1);
-  points.getProbePosition = (i, k, _, target) => {
-    const { origin, u, v } = charts[i];
-    return target
-      .copy(origin)
-      .addScaledVector(u, ((k % width) + 0.5) / width)
-      .addScaledVector(v, (Math.floor(k / width) + 0.5) / height);
-  };
-  points.bake(renderer, capture, { cubemapSize: 16, near: 0.015, far: 1000 });
-  const data = flatten(renderer, points);
-  points.dispose();
-  const sh = new T.SphericalHarmonics3();
-  const light = new T.Vector3();
-  const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = 240;
-  const ctx = canvas.getContext("2d")!;
-  const image = ctx.createImageData(240, 240);
-  // One real slice between two pads per SH block. Project to the surface
-  // normal and reuse the existing UV layout at 1.5x resolution. Extend all
-  // four edges independently so adjacent faces never share a filter tap.
-  for (let i = 0; i < count; i++) {
-    const x = ((first + i) % 20) * 12 + 3,
-      y = Math.floor((first + i) / 20) * 30 + 3;
-    for (let v = -3; v < height + 3; v++)
-      for (let u = -3; u < width + 3; u++) {
-        const k =
-          T.MathUtils.clamp(v, 0, height - 1) * width +
-          T.MathUtils.clamp(u, 0, width - 1);
-        for (let c = 0; c < 27; c++) {
-          const layer = Math.floor(c / 4) * 3 + 1;
-          sh.coefficients[Math.floor(c / 3)].setComponent(
-            c % 3,
-            data[((layer * samples + k) * count + i) * 4 + (c % 4)],
-          );
-        }
-        sh.getIrradianceAt(charts[i].normal, light);
-        const idx = ((y + v) * 240 + x + u) * 4;
-        for (let c = 0; c < 3; c++)
-          image.data[idx + c] =
-            255 * Math.sqrt(Math.max(0, light.getComponent(c)) / Math.PI);
-        image.data[idx + 3] = 255;
-      }
-  }
-  ctx.putImageData(image, 0, 0);
-  return canvas.toDataURL().split(",")[1];
+  return bakeShafts(renderer, capture, columns, first, first + count);
 }
 
 export async function bake(

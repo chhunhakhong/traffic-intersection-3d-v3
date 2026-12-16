@@ -32,13 +32,20 @@ export async function context() {
   const { group: trees, woods } = vegetation();
   const street = new T.Group();
   street.add(woods, utilities());
-  group.add(trees, buildings(), street);
-  return { backdrop: group, aerial: plane, street, trees };
+  const { mesh, canopies } = buildings();
+  group.add(trees, mesh, street);
+  return { backdrop: group, aerial: plane, street, trees, canopies };
 }
 
 // Batch all shells, trim and windows into two material batches in plan feet.
 function buildings() {
   const random = randomSequence(413);
+  const canopies: {
+    centre: T.Vector3;
+    along: T.Vector2;
+    width: number;
+    depth: number;
+  }[] = [];
   const panes = randomSequence(405);
   const parts: T.BufferGeometry[] = [];
   const windows: T.BufferGeometry[] = [];
@@ -218,6 +225,19 @@ function buildings() {
           const w = hall ? 5 * step : office ? step * 2.6 : length - 0.9;
           const center = hall || office ? 2 + step * (door + 0.5) : mid;
           const depth = shop ? 4.8 : 3.7;
+          // Share the actual soffit planes with the optional shadow pass.
+          // Local X/Z are east/south in feet, as on the shell mesh.
+          const along = new T.Vector2(a - x, y - b).normalize();
+          canopies.push({
+            centre: new T.Vector3(
+              x + along.x * center + along.y * depth * 0.45,
+              lintel + 0.24,
+              -y + along.y * center - along.x * depth * 0.45,
+            ),
+            along,
+            width: w,
+            depth,
+          });
           face(center, lintel + 0.95, w, 1.14, depth, accent, 1, -depth * 0.45);
           face(
             center,
@@ -313,5 +333,5 @@ function buildings() {
   glazing.name = "shared/buildings/glass";
   mesh.add(glazing);
   mesh.scale.setScalar(0.3048);
-  return mesh;
+  return { mesh, canopies };
 }

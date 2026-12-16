@@ -1,3 +1,4 @@
+import { bakeShafts } from "./prepare-shafts";
 import * as T from "three";
 import { LightProbeGridWebGL } from "three/addons/lighting/LightProbeGridWebGL.js";
 import { captureScene, flatten, skyOf, type Frame } from "./probe-capture";
@@ -113,10 +114,19 @@ export async function bakeDaylight(
     times.push(performance.now() - start);
     await save("pass" + pass + ".png", png);
   }
+  const start = performance.now();
+  const shafts = bakeShafts(
+    renderer,
+    capture,
+    scene.getObjectByName("shared/bridge/column") as T.Mesh,
+  );
+  const shaftMs = performance.now() - start;
+  await save("shafts.png", shafts);
   grid.dispose();
   return {
     resolution: layout.resolution,
     passMs: times,
+    shaftMs,
     inputs: __BAKE_INPUTS__,
   };
 }

@@ -1,0 +1,19 @@
+{
+  "extraBounces": 2,
+  "sha256": {
+    "scripts/prepare-shafts.ts": "469efb712c2f517d623f1cbdf5f7aec6c28d9fc9aba75de58e990030f8bccd40",
+    "src/shaftCharts.ts": "61ec0cc16ddedbbcaad59fd30c1427b9d6bc66ce79fa0b1a51ef432309607f38",
+    "src/bounce.ts": "a795df0794511b645cd896bff44134e1e367a13dedc2592ffb251857d2e373e5",
+    "data/bridge.json": "4e93d11e378ba01b6761e170b5fb00d09aae35172891ef36e68dccc375d76ea2",
+    "data/daylight-grid.json": "d515510eb54ff5a7b8b050f1d11b10ebf86eb583233118db93beea34ae20a09e",
+    "data/crossing/kloofendal.webp": "f1e11e1c3173d3882af4483d62454082e07785667f0ecf7d90fac8adaaf706ac",
+    "src/bridge.ts": "440373c379029e2e967c8e7e30025d534d1175c8e3a5f9ce57d0e0b2b4fd731a",
+    "src/surfaces.ts": "7480ccc4def8bd93de8e0cadc2d5ff811ac0c59511e3a712ac501dc085ce0fee",
+    "src/lighting.ts": "5dfb7eae448247d6e27a8d7e3929df13334127ad7f0ed6d29da6f189a4cf8afd",
+    "src/crossing-sky.glsl": "472e97d35c779b2ce781f63811283a2e6bd7b0d1f606d63f59692138dd4e4a8b",
+    "scripts/probe-capture.ts": "c0854bcdd218b0c455ec5a759a5eff2960d43568708847e7f5dee98b343b634a",
+    "scripts/prepare-daylight.ts": "6f6ae4ffd83289e3ba1b43856f54ef7efb590c4aa1582077047a96c5d8be38cf",
+    "node_modules/three/package.json": "87f2c99a8718e5fdd6f5e51427fde52c6075f2f698ddf8f7b4e162882df93940",
+    "data/shaft-light.png": "2476a016e165e1e6bb6879d53adcce473c7ca414dfb5bc7d54fc10c31ff5576f"
+  }
+}

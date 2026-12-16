@@ -197,7 +197,7 @@ export function crossing(
       const atlas = texture(branches);
       atlas.colorSpace = T.SRGBColorSpace;
       lots = westLots(site, foliage(atlas, site.trees, site.street));
-      maps.push(lots.mask);
+      maps.push(lots.mask, lots.reflection);
       if (!dome || preset !== "day")
         lots.update(preset, sky.uniforms.sunDir.value);
     }

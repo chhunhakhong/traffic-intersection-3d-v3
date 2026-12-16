@@ -986,20 +986,52 @@ test("column lightmap covers each face only in matching daylight", async ({
     // Check horizontal winding, padding and height at every quad seam.
     for (let i = 0; i < position.count; i++) {
       const patch = Math.floor(i / 24);
-      const u = uv2.getX(i) * 160 - 8 * (patch % 20);
-      const v = uv2.getY(i) * 160 - 20 * Math.floor(patch / 20);
+      const u = uv2.getX(i) * 240 - 12 * (patch % 20);
+      const v = uv2.getY(i) * 240 - 30 * Math.floor(patch / 20);
       if (
-        Math.abs(u - (i % 4 === 0 || i % 4 === 3 ? 2 : 6)) > 0.001 ||
+        Math.abs(u - (i % 4 === 0 || i % 4 === 3 ? 3 : 9)) > 0.001 ||
         Math.abs(
-          v - 2 - (16 * position.getY(i)) / position.getY(patch * 24 + 23),
+          v - 3 - (24 * position.getY(i)) / position.getY(patch * 24 + 23),
         ) > 0.001
       )
         throw Error("Column UV " + i);
       patches.add(patch);
     }
-    return [patches.size, map.channel, map.image.width, map.image.height];
+    // The first PNG row lies at the foot. All borders extend their own
+    // face, including faces spanning the two capture batch boundaries.
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 240;
+    const ctx = canvas.getContext("2d")!;
+    ctx.drawImage(map.image as HTMLImageElement, 0, 0);
+    const pixels = new Uint32Array(
+      ctx.getImageData(0, 0, 240, 240).data.buffer,
+    );
+    for (const face of patches) {
+      const start = 30 * Math.floor(face / 20) * 240 + 12 * (face % 20);
+      const values = new Set<number>();
+      for (let y = 0; y < 30; y++)
+        for (let x = 0; x < 12; x++) {
+          const pixel = pixels[start + y * 240 + x];
+          const edge =
+            start +
+            240 * Math.max(3, Math.min(y, 26)) +
+            Math.max(3, Math.min(x, 8));
+          if (!pixel || pixel !== pixels[edge])
+            throw Error("Invalid shaft chart " + face);
+          values.add(pixel);
+        }
+      if (values.size < 2) throw Error("Flat shaft chart " + face);
+    }
+    return [
+      patches.size,
+      map.channel,
+      map.image.width,
+      map.image.height,
+      map.flipY,
+      map.generateMipmaps,
+    ];
   });
-  expect(layout).toEqual([37 * 4, 2, 160, 160]);
+  expect(layout).toEqual([37 * 4, 2, 240, 240, false, false]);
   await click("Site plan");
   expect(await baked()).toEqual([false, true]);
   await click("Driver");
@@ -1121,6 +1153,13 @@ test("the west approach shares one branch atlas and tolerates a missing pack", a
         maps: maps.size,
         count,
         lots: !!scene.getObjectByName("illustrative/west/lots"),
+        reflections: (
+          (scene.getObjectByName("shared/buildings/glass") as Mesh)
+            .material as import("three").Material
+        )
+          .customProgramCacheKey()
+          .includes("west/storefront/"),
+        edges: !!scene.getObjectByName("illustrative/west/lot-edges"),
       };
     });
   const detail = {
@@ -1128,8 +1167,28 @@ test("the west approach shares one branch atlas and tolerates a missing pack", a
     maps: 1,
     count: 80,
     lots: true,
+    reflections: true,
+    edges: true,
   };
   await expect.poll(inspect, { timeout: 25000 }).toEqual(detail);
+  // The new returns, wheel stops and poles must all stay outside the
+  // drawing limit and the gap between the parking rows, in plan feet.
+  expect(
+    await page.evaluate(() => {
+      const edges = window.frame.scene.getObjectByName(
+        "illustrative/west/lot-edges",
+      ) as InstancedMesh;
+      const matrix = edges.matrix.clone();
+      for (let i = 0; i < edges.count; i++) {
+        edges.getMatrixAt(i, matrix);
+        const x = matrix.elements[12],
+          w = matrix.elements[0];
+        if (x + w / 2 >= -400 || (x + w / 2 > -549 && x - w / 2 < -503))
+          return false;
+      }
+      return edges.count > 0 && edges.count <= edges.instanceMatrix.count;
+    }),
+  ).toBe(true);
   await page.getByRole("button", { name: "Compare", exact: true }).click();
   expect(await inspect()).toEqual(detail);
   await page.route("**/foliage/branches.webp", (route) =>
@@ -1145,6 +1204,8 @@ test("the west approach shares one branch atlas and tolerates a missing pack", a
     maps: 1,
     count: 80,
     lots: false,
+    reflections: false,
+    edges: false,
   });
 });
 

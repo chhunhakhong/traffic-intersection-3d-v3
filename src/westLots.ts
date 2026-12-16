@@ -1,3 +1,4 @@
+import { storefronts } from "./storefronts";
 import * as T from "three";
 import { randomSequence } from "./finishes";
 import { corridors } from "./corridors";
@@ -22,8 +23,10 @@ export function shrubs() {
     [-288, -119, 3, 0.35, 12],
     [-225, -156, 2.7, 1.45, 4],
     [-363, -108, 3, 0, 8],
-    [-501, 46, -3, 0, 9],
-    [-547, -103, -3, -0.2, 14],
+    [-494, 43, 3, 0.2, 8],
+    [-452, 45, 3, -0.5, 7],
+    [-616, -96, -3, 0.2, 7],
+    [-553, -96, -3, -0.2, 14],
     [-640, 37, -3, 0.2, 13],
     [-719, -118, -3, 0, 10],
   ]) {
@@ -52,9 +55,10 @@ function forecourts(site: Site) {
   const boxes = new T.InstancedMesh(
     new T.BoxGeometry(),
     new T.MeshLambertMaterial(),
-    80,
+    128,
   );
   const posts: number[][] = [];
+  const edges: number[][] = [];
   const matrix = new T.Matrix4();
   let count = 0;
   function box(
@@ -66,6 +70,7 @@ function forecourts(site: Site) {
     h: number,
     color: number,
   ) {
+    if (z < 0) edges.push([x, y, w, d, h]);
     boxes.setMatrixAt(
       count,
       matrix.makeScale(w, h, d).setPosition(x, z + h / 2, -y),
@@ -93,6 +98,25 @@ function forecourts(site: Site) {
     const pad = new T.Mesh(geo, paving);
     pad.position.set((left + right) / 2, -0.04, -(back + front) / 2);
     group.add(pad);
+    // Break the perimeter at the existing gaps between wheel stops.
+    // Embed the returns below the aerial. All dimensions are in feet.
+    for (const [a, b] of [
+      [left, -549],
+      [-503, right],
+    ]) {
+      box((a + b) / 2, front, -0.26, b - a, 1, 0.87, 0xb8b29f);
+      box(
+        (a + b) / 2,
+        front + sign * 0.92,
+        -0.06,
+        b - a,
+        0.85,
+        0.045,
+        0x908b7f,
+      );
+    }
+    for (const x of [left, right])
+      box(x, front + sign * 13, -0.26, 1, 25, 0.87, 0xb8b29f);
     for (let x = left + 8; x < right - 5; x += 10) {
       if (x > -549 && x < -503) continue;
       box(x, front + sign * 4, -0.06, 6, 0.74, 0.56, 0xaaa494);
@@ -106,9 +130,10 @@ function forecourts(site: Site) {
       box(x, y + sign * 1.45, 20, 1.1, 1.65, 0.12, 0xdad9ce);
     }
   }
+  boxes.name = "illustrative/west/lot-edges";
   boxes.count = count;
   group.add(boxes);
-  return { paving, posts };
+  return { paving, posts, edges };
 }
 
 function grasses(street: T.Group) {
@@ -116,52 +141,79 @@ function grasses(street: T.Group) {
   const west = corridors.find((r) => r.id === "west")!;
   const verts: number[] = [],
     colors: number[] = [];
-  for (let i = 0; i < 15; i++) {
+  // Short, narrow blades with independent lean. Light the stand as a
+  // surface rather than turning every back-facing blade into a black edge.
+  const normals: number[] = [];
+  for (let i = 0; i < 8; i++) {
     const x = random() - 0.5,
-      y = random() - 0.5;
-    const h = 0.4 + random() * 0.6;
-    verts.push(x - 0.048, 0, y, x + 0.048, 0, y + 0.08, x * 1.7, h, y * 1.7);
-    colors.push(0.22, 0.21, 0.14, 0.28, 0.3, 0.2, 1, 1, 0.94);
+      z = random() - 0.5;
+    const lean = random() - 0.5;
+    verts.push(
+      x - 0.014,
+      0,
+      z,
+      x + 0.014,
+      0,
+      z + 0.01,
+      x + lean * 0.38,
+      0.4 + random() * 0.6,
+      z + random() * 0.21,
+    );
+    colors.push(0.32, 0.34, 0.24, 0.48, 0.5, 0.34, 1, 0.96, 0.76);
+    for (let j = 0; j < 3; j++) normals.push(lean, 1, 0.18);
   }
   const geometry = new T.BufferGeometry();
   geometry.setAttribute("position", new T.Float32BufferAttribute(verts, 3));
   geometry.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
-  geometry.computeVertexNormals();
-  const batch = new T.InstancedMesh(
-    geometry,
-    new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }),
-    3200,
-  );
+  geometry.setAttribute("normal", new T.Float32BufferAttribute(normals, 3));
+  const blades = new T.MeshLambertMaterial({
+    vertexColors: true,
+    side: T.DoubleSide,
+  });
+  blades.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      "#include <normal_fragment_begin>",
+      "#include <normal_fragment_begin>\n normal *= faceDirection;",
+    );
+  };
+  const batch = new T.InstancedMesh(geometry, blades, 4800);
   batch.name = "illustrative/west/grass";
   const obj = new T.Object3D();
   let count = 0;
-  function patch(x: number, y: number, base: number) {
-    for (let j = 0; j < 20; j++) {
-      const size = 0.13 + random() * 0.51;
-      obj.position.set((x + random() * 6) * ft, base, (random() * 3 - y) * ft);
-      obj.rotation.y = random() * 6.28;
-      obj.scale.set(0.25, size * ft, 0.25);
-      obj.updateMatrix();
-      batch.setMatrixAt(count, obj.matrix);
-      batch.setColorAt(
-        count++,
-        new T.Color().setHSL(
-          0.15 + random() * 0.085,
-          0.36,
-          0.08 + random() * 0.1,
-        ),
-      );
-    }
+  const tint = new T.Color();
+  function plant(x: number, y: number, base: number) {
+    const growth =
+      0.5 +
+      0.25 * Math.sin(x * 0.27 + y * 0.19) +
+      0.25 * Math.cos(x * 0.12 - y * 0.43);
+    obj.position.set(x * ft, base, -y * ft);
+    obj.rotation.y = random() * Math.PI * 2;
+    obj.scale.set(
+      0.34,
+      (0.11 + growth * 0.24) * (0.4 + random() * 0.6) * ft,
+      0.34,
+    );
+    obj.updateMatrix();
+    batch.setMatrixAt(count, obj.matrix);
+    batch.setColorAt(
+      count++,
+      tint.setHSL(0.16 + growth * 0.066, 0.32, 0.115 + random() * 0.1),
+    );
   }
-  for (let i = 0; i < 48; i++) {
-    patch(-388 + random() * 53, 44 + random() * 32, 0.153);
-    patch(-388 + random() * 162, -96 - random() * 23, 0.153);
+  // Disperse individual instances over shared turf. Keep the south run
+  // inside the diagonal grass boundary and away from the café entrance.
+  for (let i = 0; i < 2000; i++) {
+    plant(-391 + random() * 55, 41 + random() * 42, 0.154);
+    const x = -391 + random() * 158;
+    const span = Math.min(34, -0.68 * x - 130);
+    plant(x, -94 - random() * span, 0.154);
   }
   for (const side of [-1, 1])
-    for (let i = 0; i < 32; i++) {
-      const { x, y, radius } = west.section(18 + random() * 280);
-      patch(x, y + side * (radius + 5 + random() * 6), 0.1);
+    for (let i = 0; i < 400; i++) {
+      const { x, y, radius } = west.section(15 + random() * 325);
+      plant(x, y + side * (radius + 4 + random() * 7), 0.085);
     }
+  batch.count = count;
   street.add(batch);
 }
 
@@ -175,7 +227,8 @@ export function westLots(site: Site, trees: Tree[]) {
   const mask = new T.CanvasTexture(canvas);
   mask.anisotropy = 4;
   grasses(site.street);
-  const { paving, posts } = forecourts(site);
+  const { paving, posts, edges } = forecourts(site);
+  const shops = storefronts(site);
   const surface = (name: string) =>
     (
       site.backdrop.getObjectByName(
@@ -183,17 +236,22 @@ export function westLots(site: Site, trees: Tree[]) {
       ) as T.Mesh<T.BufferGeometry, T.Material>
     ).material;
   const verge = surface("verges");
+  const extension = surface("pavement");
+  const blend = surface("aerial");
   for (const mat of [
     paving,
     site.materials.grass,
     site.aerial.material,
-    surface("aerial"),
+    blend,
+    extension,
     verge,
   ]) {
     const previous = mat.onBeforeCompile;
     const key = mat.customProgramCacheKey();
     const grass = mat === site.materials.grass || mat === verge;
-    mat.customProgramCacheKey = () => key + "/west/" + grass;
+    const road = mat === extension;
+    mat.customProgramCacheKey = () =>
+      key + "/west/" + grass + "/" + road + "/" + (mat === blend);
     mat.onBeforeCompile = (shader, gl) => {
       previous.call(mat, shader, gl);
       shader.uniforms.westShade = { value: mask };
@@ -219,6 +277,30 @@ export function westLots(site: Site, trees: Tree[]) {
           float shade=texture2D(westShade,westUV).r*weight;
           diffuseColor.rgb*=1.-shade*vec3(.68,.62,.54);
           ${
+            mat === blend
+              ? `
+          // Hold turf detail almost to the west limit at street height.
+          float westEdge=smoothstep(-400.,-393.,(westUV.x-1.)*1024.);
+          float northLot=smoothstep(24.,40.,(westUV.y-.5)*512.);
+          diffuseColor.a*=mix(1.,.17+.83*(1.-westEdge),northLot);
+          `
+              : ""
+          }
+          ${
+            road
+              ? `
+          // Subtle longitudinal wear on the unmarked west extension only.
+          vec2 feet=(westUV-vec2(1.,.5))*vec2(1024.,512.);
+          float crown=abs(feet.y+25.-.056*(feet.x+400.));
+          float west=smoothstep(400.,460.,-feet.x)*(1.-smoothstep(42.,47.,crown));
+          float wheel=abs(abs(mod(crown,11.7)-5.85)-2.65);
+          float wear=1.-smoothstep(.25,2.35,wheel);
+          float grain=texture2D(map,vMapUv*vec2(.23,1.36)).r;
+          diffuseColor.rgb*=1.-west*(.11*wear+.13*(.65-grain)+.09*smoothstep(35.,44.,crown));
+          `
+              : ""
+          }
+          ${
             grass
               ? `
           float dry=smoothstep(.32,.75,texture2D(map,vMapUv*1.71).r);
@@ -234,6 +316,7 @@ export function westLots(site: Site, trees: Tree[]) {
     mat.needsUpdate = true;
   }
   function update(preset: Lighting, sun: T.Vector3) {
+    shops.update(preset, sun);
     ctx.setTransform(2, 0, 0, -2, 2048, 512);
     ctx.fillStyle = "black";
     ctx.fillRect(-1024, -256, 1024, 512);
@@ -253,6 +336,18 @@ export function westLots(site: Site, trees: Tree[]) {
         ctx.lineTo(x + dx * h, y + dy * h);
         ctx.fill();
       }
+    }
+    for (const { centre, along, width, depth } of site.canopies) {
+      ctx.save();
+      ctx.translate(centre.x + dx * centre.y, -centre.z + dy * centre.y);
+      ctx.rotate(-Math.atan2(along.y, along.x));
+      ctx.fillRect(-width / 2, -depth / 2, width, depth);
+      ctx.restore();
+    }
+    // Contact and short directional shadows on the paving.
+    for (const [x, y, w, d, h] of edges) {
+      ctx.fillRect(x - w / 2 - 0.25, y - d / 2 - 0.25, w + 0.5, d + 0.5);
+      ctx.fillRect(x + dx * h - w / 2, y + dy * h - d / 2, w, d);
     }
     ctx.strokeStyle = "white";
     ctx.lineWidth = 0.55;
@@ -288,5 +383,5 @@ export function westLots(site: Site, trees: Tree[]) {
       }
     }
   }
-  return { update, mask };
+  return { update, mask, reflection: shops.reflection };
 }

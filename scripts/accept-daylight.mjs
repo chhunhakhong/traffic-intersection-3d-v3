@@ -12,27 +12,33 @@ import {
   manifestPath,
   digest,
   inputs,
+  shaftPath,
+  shaftManifest,
 } from "./daylight-manifest.mjs";
 
 const [, , dir, pass] = process.argv;
 assert(
-  ["0", "1", "2"].includes(pass),
-  "Usage: node scripts/accept-daylight.mjs visual-review/LABEL 0|1|2",
+  ["0", "1", "2", "shafts"].includes(pass),
+  "Usage: node scripts/accept-daylight.mjs visual-review/LABEL 0|1|2|shafts",
 );
 const record = JSON.parse(readFileSync(dir + "/bake.json", "utf8"));
-assert.deepEqual(record.inputs, inputs(), "Inputs changed since baking");
-const source = dir + "/pass" + pass + ".png";
+const shafts = pass === "shafts";
+const required = inputs(shafts);
+for (const [path, hash] of Object.entries(required))
+  assert.equal(record.inputs[path], hash, path + " changed since baking");
+const source = dir + "/" + (shafts ? "shafts" : "pass" + pass) + ".png";
 const hash = digest(source);
-assert.equal(hash, record.hashes[pass]);
-mkdirSync("data/daylight", { recursive: true });
-if (!existsSync(atlasPath) || digest(atlasPath) !== hash)
-  copyFileSync(source, atlasPath);
+assert.equal(hash, shafts ? record.shaftHash : record.hashes[pass]);
+const output = shafts ? shaftPath : atlasPath;
+if (!shafts) mkdirSync("data/daylight", { recursive: true });
+if (!existsSync(output) || digest(output) !== hash)
+  copyFileSync(source, output);
 writeFileSync(
-  manifestPath,
+  shafts ? shaftManifest : manifestPath,
   JSON.stringify(
     {
-      extraBounces: Number(pass),
-      sha256: { ...record.inputs, [atlasPath]: hash },
+      extraBounces: shafts ? 2 : Number(pass),
+      sha256: { ...required, [output]: hash },
     },
     null,
     2,

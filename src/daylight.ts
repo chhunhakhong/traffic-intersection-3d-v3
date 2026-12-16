@@ -59,9 +59,6 @@ export function daylight(
   atlas.needsUpdate = true;
 
   const centres = columnCentres();
-  const column = site.mainlanes.getObjectByName(
-    "shared/bridge/column",
-  ) as T.Mesh<T.BufferGeometry, T.MeshStandardMaterial>;
   const feet = site.base.getObjectByName("shared/shading/columns")!;
   const active = { value: false };
   const uniforms = {
@@ -91,7 +88,7 @@ export function daylight(
   const seen = new Set<T.MeshStandardMaterial>();
   function install(
     material: T.MeshStandardMaterial,
-    kind: "GROUND" | "STRUCTURE" | "OBJECT" | "COLUMN",
+    kind: "GROUND" | "STRUCTURE" | "OBJECT",
   ) {
     if (seen.has(material)) return;
     seen.add(material);
@@ -133,8 +130,6 @@ export function daylight(
     use(on: boolean) {
       active.value = on;
       feet.visible = site.mainlanes.visible && !on;
-      // The column atlas can finish loading before or after street detail.
-      if (on && column.material.lightMap) install(column.material, "COLUMN");
     },
     traffic(group: T.Group) {
       group.traverse((o) => {

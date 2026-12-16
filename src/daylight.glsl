@@ -39,55 +39,45 @@ if (bridgeActive) {
     }
   #endif
   if (weight > 0.) {
-    #ifdef BRIDGE_COLUMN
-      // Retain the direction and variation of the accepted per-face map.
-      // Its uv2 charts run from texel 2 to 18 in each 20-texel row.
-      float h = (mod(vLightMapUv.y*160.,20.)-2.)/16.;
-      float foot = smoothstep(.03,.12,h);
-      float head = 1.-smoothstep(.88,1.,h);
-      vec3 light = vec3(1.,.96,.87)*pow(irradiance,vec3(.74));
-      light *= mix(.39,1.,foot*head);
-    #else
-      vec3 n = transformNormalByInverseViewMatrix(geometryNormal,viewMatrix);
-      vec3 cell = (p-gridCentre)/gridStep + .5*(gridSize+n);
-      // Clamp each stack to texel centres so normals never sample a neighbour
-      // direction. X,Z index a horizontal slice and Y runs through the stack.
-      vec3 uvw = clamp(cell,vec3(.5),gridSize-.5)/gridSize;
-      vec3 layer = (vec3(0.,2.,4.) + step(vec3(0.),n) + uvw.y)/6.;
-      vec3 xLight = texture(bridgeLight,vec3(uvw.xz,layer.x)).rgb;
-      vec3 yLight = texture(bridgeLight,vec3(uvw.xz,layer.y)).rgb;
-      vec3 zLight = texture(bridgeLight,vec3(uvw.xz,layer.z)).rgb;
-      vec3 w = n*n;
-      vec3 light = 4.*(w.x*xLight*xLight + w.y*yLight*yLight + w.z*zLight*zLight);
-      // Keep the pilot's shadow curve at the fixed daylight exposure.
-      light = 1.48*pow(max(light,vec3(.002)),vec3(.36));
-      #ifdef BRIDGE_GROUND
-        // Preserve the lift toward the exit after compressing the HDR sky.
-        // Leave exposed pavement and the sunlit side of the edge alone.
-        light *= 1. + smoothstep(0.,6.,opening)*mix(.13,.36,smoothstep(.42,.93,light.g));
-      #endif
-      #ifdef BRIDGE_STRUCTURE
-        // Pavement bounce warms the sloping banks. Let the abutment
-        // fade to the sky beyond the bank, not through its middle.
-        float bank = smoothstep(29.,36.,abs(station))*smoothstep(.65,.9,n.y);
-        light *= mix(vec3(1.),vec3(1.18,1.07,.96),bank);
-        float gap = 100.;
-        for(int i=0; i<capLines.length(); ++i) gap=min(gap,abs(station-capLines[i]));
-        float seat = 1.-smoothstep(.55,1.65,gap);
-        float slab = smoothstep(5.85,6.95,p.y);
-        light *= (1.-.56*slab)*(1.-.45*seat*smoothstep(5.3,5.85,p.y));
-        light *= mix(.66,1.12,max(0.,-n.y));
-        // Cancel illustrative vertex dimming on indirect light alone.
-        light /= max(vColor.rgb,vec3(.05));
-      #endif
-      #ifndef BRIDGE_OBJECT
-        // Analytic distance to the square shaft where it meets ground or cap.
-        vec2 centre = texture(columnCentres,.5 + p.xz/(2.*vec2(textureSize(columnCentres,0)))).rg;
-        vec2 q = max(abs(p.xz-centre)-vec2(.4572),vec2(0.));
-        float r = length(q);
-        float contact = .51*exp(-r*10.) + .23*(1.-smoothstep(0.,.8,r));
-        light *= 1. - contact*abs(n.y)*(1.-smoothstep(5.,5.55,p.y));
-      #endif
+    vec3 n = transformNormalByInverseViewMatrix(geometryNormal,viewMatrix);
+    vec3 cell = (p-gridCentre)/gridStep + .5*(gridSize+n);
+    // Clamp each stack to texel centres so normals never sample a neighbour
+    // direction. X,Z index a horizontal slice and Y runs through the stack.
+    vec3 uvw = clamp(cell,vec3(.5),gridSize-.5)/gridSize;
+    vec3 layer = (vec3(0.,2.,4.) + step(vec3(0.),n) + uvw.y)/6.;
+    vec3 xLight = texture(bridgeLight,vec3(uvw.xz,layer.x)).rgb;
+    vec3 yLight = texture(bridgeLight,vec3(uvw.xz,layer.y)).rgb;
+    vec3 zLight = texture(bridgeLight,vec3(uvw.xz,layer.z)).rgb;
+    vec3 w = n*n;
+    vec3 light = 4.*(w.x*xLight*xLight + w.y*yLight*yLight + w.z*zLight*zLight);
+    // Keep the pilot's shadow curve at the fixed daylight exposure.
+    light = 1.48*pow(max(light,vec3(.002)),vec3(.36));
+    #ifdef BRIDGE_GROUND
+      // Preserve the lift toward the exit after compressing the HDR sky.
+      // Leave exposed pavement and the sunlit side of the edge alone.
+      light *= 1. + smoothstep(0.,6.,opening)*mix(.13,.36,smoothstep(.42,.93,light.g));
+    #endif
+    #ifdef BRIDGE_STRUCTURE
+      // Pavement bounce warms the sloping banks. Let the abutment
+      // fade to the sky beyond the bank, not through its middle.
+      float bank = smoothstep(29.,36.,abs(station))*smoothstep(.65,.9,n.y);
+      light *= mix(vec3(1.),vec3(1.18,1.07,.96),bank);
+      float gap = 100.;
+      for(int i=0; i<capLines.length(); ++i) gap=min(gap,abs(station-capLines[i]));
+      float seat = 1.-smoothstep(.55,1.65,gap);
+      float slab = smoothstep(5.85,6.95,p.y);
+      light *= (1.-.56*slab)*(1.-.45*seat*smoothstep(5.3,5.85,p.y));
+      light *= mix(.66,1.12,max(0.,-n.y));
+      // Cancel illustrative vertex dimming on indirect light alone.
+      light /= max(vColor.rgb,vec3(.05));
+    #endif
+    #ifndef BRIDGE_OBJECT
+      // Analytic distance to the square shaft where it meets ground or cap.
+      vec2 centre = texture(columnCentres,.5 + p.xz/(2.*vec2(textureSize(columnCentres,0)))).rg;
+      vec2 q = max(abs(p.xz-centre)-vec2(.4572),vec2(0.));
+      float r = length(q);
+      float contact = .51*exp(-r*10.) + .23*(1.-smoothstep(0.,.8,r));
+      light *= 1. - contact*abs(n.y)*(1.-smoothstep(5.,5.55,p.y));
     #endif
     irradiance = mix(irradiance,light,weight);
     iblIrradiance *= 1.-weight;

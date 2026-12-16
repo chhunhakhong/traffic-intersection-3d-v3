@@ -9,7 +9,7 @@
     "src/lighting.ts": "5dfb7eae448247d6e27a8d7e3929df13334127ad7f0ed6d29da6f189a4cf8afd",
     "src/crossing-sky.glsl": "472e97d35c779b2ce781f63811283a2e6bd7b0d1f606d63f59692138dd4e4a8b",
     "scripts/probe-capture.ts": "c0854bcdd218b0c455ec5a759a5eff2960d43568708847e7f5dee98b343b634a",
-    "scripts/prepare-daylight.ts": "cce589bc9ef43f6f5648572311ee396bf763b8632bf3e8799fe826963142bc7f",
+    "scripts/prepare-daylight.ts": "6f6ae4ffd83289e3ba1b43856f54ef7efb590c4aa1582077047a96c5d8be38cf",
     "node_modules/three/package.json": "87f2c99a8718e5fdd6f5e51427fde52c6075f2f698ddf8f7b4e162882df93940",
     "data/daylight/indirect.png": "57fa3caf642d30d53788fbd23863b287d593d62704583e84bd63136dd3cc8464"
   }
