@@ -2,7 +2,7 @@
 
 **Active plan · Three.js and WebGL 2 · Desktop**
 
-**Next chat · Phase 4, test near shadows.** Start with [bridge daylight](#phase-4-evidence) in `visual-review/realism-daylight/index.html`. Compare the mast, curb and footing in Channel and the island walk against a tighter, stable shadow map. Keep the same probe volume, live sun, exposure and independent caches on both sides of Compare. Check for shimmer, missing distant shadows and transitions while walking between junctions. Keep the [Phase 1 shaft replacement](#phase-1-evidence) and [Phase 3 lot refinements](#phase-3-evidence) separate. The [engineering baseline](https://github.com/fraxinus1098/traffic-intersection-3d/tree/b7e197894797b1dedd3e264829b6924ff45d3085) and [previous plan](https://github.com/fraxinus1098/traffic-intersection-3d/blob/b7e197894797b1dedd3e264829b6924ff45d3085/VISUAL_PLAN.md) remain in Git.
+**Next chat · Phase 5, trial one vehicle and one walker.** Phase 4 is complete. Start with the [street comparison](#street-shadows-and-display-trials) in `visual-review/realism-pipeline/index.html`. Check Crosswalk at 36 and 41 s and the westbound demo at 28.5–31.5 s. Use the same paths, eye positions and sun. Verify scale, tyre and shoe contact and reflections through the exit before adding variants. Keep the [Phase 1 shaft replacement](#phase-1-evidence) and [Phase 3 lot refinements](#phase-3-evidence) separate. The [engineering baseline](https://github.com/fraxinus1098/traffic-intersection-3d/tree/b7e197894797b1dedd3e264829b6924ff45d3085) and [previous plan](https://github.com/fraxinus1098/traffic-intersection-3d/blob/b7e197894797b1dedd3e264829b6924ff45d3085/VISUAL_PLAN.md) remain in Git.
 
 [Visual target](#what-should-look-different) · [Decisions](#decisions-and-tradeoffs) · [Free assets](#where-to-find-free-assets) · [Rendering](#rendering-techniques-to-test) · [Blender](#retiring-blender) · [Phases](#implementation-order) · [Checks](#how-to-judge-a-change) · [Handoff](#handoff)
 
@@ -74,10 +74,10 @@ Use [lighting.ts](src/lighting.ts), [bounce.ts](src/bounce.ts) and [finishes.ts]
 | --- | --- | --- |
 | Multi-bounce diffuse light and volumetric light probes | The [bridge volume](#phase-4-evidence) uses two extra passes with [LightProbeGridWebGL](https://threejs.org/docs/pages/LightProbeGridWebGL.html). The original 37-shaft bake remains active. | Check the sloped banks and upper recesses against dedicated surface samples. Keep a separate test for the remaining shaft charts. |
 | Precomputed surface lighting | A 160 × 160 atlas, four by sixteen samples per shaft face | The pilot recaptures 13 shafts at 6 × 24 samples per face. Test higher-detail fixed lighting on caps, beams and pavement if the volume misses their contacts. Preserve the ground's existing `uv1` and avoid overlapping charts, seam bleed or double fill. Three's [LightMapper](https://threejs.org/docs/pages/LightMapper.html) targets WebGPU. Check compatibility before choosing a baker. |
-| Real-time sun and soft shadows | Two cached 2048² maps covering 134 m each at street level, about 6.5 cm per sample | Test tighter, stable near shadows and softer distant edges. Include nearby trees and buildings. Isolate moving shadows from the static cache. Inspect the mast, curb and feet while panning and walking between junctions. |
-| Ambient occlusion | Analytic shaft contacts, other painted contact patches and a broad ground field | Trial [GTAO](https://threejs.org/docs/pages/GTAOPass.html) at curb lips, beam seats and base plates. Reduce overlapping darkening. Reject halos, crawling edges or a seam at the divider. |
-| Material shading and reflections | Generated finishes plus a [scanned crossing and HDR sky](#phase-2-evidence), filtered sky, ground and a projected soffit on selected glossy materials | Check surface response under different sun angles. Compare local reflection captures under the deck and in open sky. Look for the bridge moving across glass and steel as the eye moves. |
-| HDR, exposure and post-processing | Fixed ACES exposure by day, separate night treatment | Test a linear high-dynamic-range render target, highlight roll-off and one display conversion. Keep exposure shared across Compare. Preserve unlit signals, photos, Changes colors, labels and plan overlays. Check Save PNG against the viewer. |
+| Real-time sun and soft shadows | The web viewer keeps the wide 134 m sun map and [a 48 m near map](#street-shadows-and-display-trials) per layout. Traffic has its own depth map. | Recheck wheel and shoe contact with replacement models in Phase 5. |
+| Ambient occlusion | Shaft, footing and cabinet contact shading, decals and the broad ground field | [Full-resolution GTAO](#street-shadows-and-display-trials) added little and changed some stationary pixels on divider drags. Keep local contacts. |
+| Material shading and reflections | Generated finishes, [scanned concrete and HDR sky](#phase-2-evidence) and an approximate soffit with filtered girder spacing | [Two local captures](#street-shadows-and-display-trials) darkened the glass and lost detail. Check side reflections on the replacement car. |
+| HDR, exposure and post-processing | Daylight uses ACES at 0.98 and a single display conversion. Night has a separate treatment. | [Linear target and highlight trials](#street-shadows-and-display-trials) did not justify the extra buffers. Keep direct output. |
 | Volumetric light shafts | Distance fog only | Test short, subtle ray-marched shafts in low sun where the deck occludes the light. Check motion, noise and cost. Keep only where plausible. |
 | Planar reflections | Dry pavement with no reflected camera | For a separate damp-pavement study, compare roughness and local reflections with one restricted reflected pass. Avoid mirror-like dry roads and invented puddles. Retain the simpler version if indistinguishable in motion. |
 | First-person experience | Free walking, flying, collision and a guided walk | Review pace, eye height, shade transitions and foot contact. Keep the inspection cameras stable and respect reduced motion. Consider optional ambient audio only after visual work and a separate licensing review. |
@@ -108,10 +108,10 @@ Use one reviewable change per chat when practical. Each phase should leave a wor
 - [ ] **3 · Finish the approach beyond Pole A.** The [western pilot](#phase-3-evidence) is in the web viewer.
   - [x] Trial two instanced tree forms, a layered skyline, verge plants, irregular ground colour and directional ground shadows. Check all 80 measured envelopes. Differentiate four generic shells, entrances and two parking areas without extending plan markings. Compare WB stop, Pole A, Crosswalk, Overview and the walk.
   - [ ] Refine the lot edges, dark glass, canopy shade and clumped grass at the two close inspection poses. Check the distant road against the local photo for depth and review software rendering cost before using the same treatment elsewhere.
-- [ ] **4 · Complete the custom daylight pipeline.** [Bridge daylight and contact shading](#phase-4-evidence) are in the web viewer.
+- [x] **4 · Complete the custom daylight pipeline.** [Bridge daylight and contact shading](#phase-4-evidence) are in the web viewer.
   - [x] Extend the indirect-light trial across all five support lines and both directions. Compare zero, one and two extra passes, check the Phase 0 poses and test the projected deck against sky reflections on moving cars.
-  - [ ] Test near shadows and separate moving shadows from the static cache. Compare local reflection captures with the projected soffit. Test ambient occlusion, HDR and output conversion individually.
-  - [ ] Review beam connections, cabinets and signal attachments at eye height. Check the cooler bank transition and any new geometry against the plan references.
+  - [x] Test near shadows and separate moving shadows from the static cache. Compare local reflection captures with the projected soffit. Test ambient occlusion, HDR and output conversion individually.
+  - [x] Review beam connections, cabinets and signal attachments at eye height. Check the cooler bank transition and any new geometry against the plan references.
 - [ ] **5 · Put people and vehicles in the scene.** Replace one close vehicle and one walker first. Validate their scale, rolling wheels, contact and directional shadows, planted feet and lighting changes under the deck. Keep the optional 52 s example, paths, static restoration and red H/R left arrows. Inspect the nearest pass and loop boundaries before adding variants.
 - [ ] **6 · Test presentation lighting.** Review low sun, night, shafts and damp-surface reflections separately. Keep presentation effects optional, illustrative and consistent on both sides. Inspect bright openings, dark lenses, sign legibility and credited PNGs.
 - [ ] **7 · Extend and verify.** Apply accepted work to both junctions. Check all driver and pedestrian views, free motion, Compare, fallback quality, offline export, local pack and performance. Document supported hardware, sizes and remaining visual limits. Refresh gallery images from the browser.
@@ -344,6 +344,47 @@ node scripts/visual-review.mjs daylight-review bench
 
 The [runner](scripts/visual-review.mjs) saves the three trial PNGs, hashes and timings in the ignored review folder. Only after reviewing a replacement, run `node scripts/accept-daylight.mjs visual-review/daylight-review 2` to copy the selected pass and update its manifest. Rebuild and recheck the viewer. An input change disables the volume at build time. The Phase 1 column replacement remains independent.
 
+### Street shadows and display trials
+
+**Decision on 2026-12-16 · Keep the near shadows, projected girder shading and street details.** Open `visual-review/realism-pipeline/index.html` locally. The [review](scripts/pipeline-review.mjs) matches eye, rotation, lens, exposure and actor positions across 35 views and times. Before is `1a3ec2a`. Viewer is the direct path. All 125 credited PNGs loaded offline.
+
+**Shadows.** The [near shadow map](src/streetShadows.ts) replaces direct sun visibility on the ground within 14 m of the eye and fades to the existing wide map by 21 m. Each layout caches a 48 m square at 2,048², about 2.34 cm per sample. The sun camera advances in 3 m increments along its image axes, keeping its texels fixed on the ground. The demo projects nearby vehicles and walkers separately at 1,024². The filters combine visibility before shading so the deck shadow cannot blacken twice.
+
+At Channel the mast and sign retain their silhouettes across the curb. At 8 s the pedestrian post shadow reaches its base. At 41 s in Crosswalk the walker casts a directional shadow across the white stripe. Ten eastbound samples span X −62 to +73 m. A separate 83-position check moved the map 48 times in whole 128-texel increments and reproduced the starting PNG after the scene settled. See `alignment.json`. The fixed filter approximates softness and distant edges still use the wider map.
+
+**Bridge and hardware.** [Trim batches](src/streetDetails.ts) follow all 85 girder seats, the existing and proposed cabinet anchors, and each arm-mounted head and clamp. The first cabinet pass left the battery looking unsupported. A pair of returns and contact shading tie it to the box and slab. The side view bank at (455, 348), 160 × 57 px, changed from mean RGB (44, 47, 48) to (42, 41, 37). This is a warmer visual adjustment. The banks still lack dedicated lighting samples. Checked sheets 23–28 and the long mast schedule on 67. See [assumptions](ASSUMPTIONS.md#street-shadows-and-equipment-detail) for the limits of these details.
+
+**Separate trials.** The [study build](scripts/street-study.ts) uses the same web materials. Screen effects render a complete condition before applying the divider scissor. The normal build omits the trial code and targets.
+
+| Comparison | Result and decision |
+| --- | --- |
+| Two local reflection captures | Captured shared road, bridge and sky at X −14 and −39 m, height 1.45 m, Z −5 m using 128² cube faces. At 28.5 s the earlier rear window crop averaged RGB (2, 5, 11) with the cubes and (5, 11, 19) with the projected girders. The captures muted the moving pattern. Keep the reflected hit on the approximate soffit, filtered with the modeled girder pitch and surface roughness. Side glass at grazing angles can still appear too bright. |
+| Linear HDR and display | The 4× multisampled RGBA16F target applied ACES once in the display pass and used alpha to bypass the fit on opaque unlit artwork. Channel changed by 0.78 of 255 levels on average, mostly along edges. The separate highlight curve changed that result by another 0.32 levels and dulled bright cloud detail. Keep the existing conversion and sharper fine edges. |
+| GTAO over linear HDR | Full-resolution depth reconstruction, 0.38 m radius, 16 samples, Poisson denoising and 44% blend. Only 1.36% of the 8 s walk image changed by more than four levels averaged across RGB. At Bridge, 90 pixels outside the moving divider region changed by more than one level between 35% and 65%. Direct output was identical there. Keep analytic contacts and the scanned base finish. |
+
+On the Phase 4 desktop, the 10 s WB pan and divider p95 intervals were 17.9 / 18.1 ms for direct, 18.0 / 18.4 ms for linear HDR and 18.0 / 18.2 ms with GTAO (`effects.json`, before final trim adjustments). All three were display limited. At 1480 × 735 drawing pixels the resolved and multisampled colour and depth surfaces budget about 62 MiB, plus 17 MiB for the two GTAO buffers. The retained near maps budget 20 MiB per used layout and 5 MiB for demo depth including R8 attachments and 32-bit depth. These estimates exclude driver overhead. The web viewer reuses existing assets and credits.
+
+**Production timing.** On the same GTX 1060, i7-9700K and Chrome 159 at 1480 × 860, Overview transferred 682,908 bytes. Three new contexts reached controls in a median 1.52 s and submitted the lit frame in 1.56 s. Each 10 s sample had 599–601 displayed intervals at 16.6–16.7 ms median. All five idle checks passed. See `metrics.json`.
+
+| p95 interval | WB pan | Divider | Island walk | WB demo | Opening demo |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Earlier daylight | 17.8 ms | 16.8 ms | 18.0 ms | 18.1 ms | 18.3 ms |
+| Completed pipeline | 17.7 ms | 17.5 ms | 17.3 ms | 17.4 ms | 17.7 ms |
+
+WB stop took a median 1.97 s to controls and 2.58 s to full detail, up from 1.55 and 2.00 s. To check that increase I alternated the saved and current builds in eight fresh contexts on the same browser. Medians were 1.63 / 2.07 s before and 1.53 / 2.01 s after. See `first.json` for the two ports, 5196 before and 5194 after, and the three times in ms for controls, first aggregate frame and full detail. The median slowdown did not repeat. First use is still variable. The slowest production WB opening took 5.16 s to submit full detail.
+
+**Verification.** The data and PDF audits, type checks, build, export and all 24 hardware Chrome tests passed. An initial Compare test caught different stages of the asynchronous load. Delaying the field reproduced it. The test now waits for the street materials before checking the same 160 × 60 pixels at 35% and 65%. A separate build without the sky, crossing, foliage or daylight packs retained the near shadows and shaft map on both sides. Channel Save PNG matched the displayed 1480 × 735 image exactly above the credits in both builds. The standalone file opened with networking disabled at 5,612,120 bytes. Both GLBs kept identical geometry and images with new names for the concrete and painted batches. The KMZ checks passed.
+
+**Reproduce.** Use the regular build and export for `bench`. Optionally run `node scripts/visual-review.mjs LABEL pipeline --before` against the earlier production build first. Reuse the label with the study build. Hardware Chrome can use the [local preview setup](#repeat-on-this-gpu) on each build. The optional `--frames-only` flag repeats the images without replacing trial timings.
+
+```sh
+npm run build
+npm run export
+node scripts/visual-review.mjs LABEL bench
+npx vite build --base=./ --mode study --outDir visual-review/study
+REVIEW_BUILD=visual-review/study node scripts/visual-review.mjs LABEL pipeline
+```
+
 ## Handoff
 
 Update the next chat at the top and check off only work accepted against the comparison. Add a short entry here with the revision, views, local evidence, measured cost, tradeoffs and next action.
@@ -356,3 +397,4 @@ Update the next chat at the top and check off only work accepted against the com
 | Phase 2 on `0f414ba` | `visual-review/realism-crossing/` compares four treatments across both layouts and the 16 s walk. The combined web treatment adds 5.34 MB on first street use. The walk recorded 17.8 ms p95. Bright aggregate remains visible up close and the pole footing still lacks contact detail. | Trial Phase 3 tree forms and roadside depth at Pole A. Keep the unfinished Phase 1 replacement isolated. |
 | Phase 3 pilot on `2becd0a` | `visual-review/realism-approach/` compares two tree forms, planting, shadows and four revised shells in seven views. The branch atlas adds 217 kB on first street use. The close views still expose dark glass and repeated clumps. | Refine the two lot views and recheck WB stop in motion. Keep the Phase 1 replacement separate. |
 | Phase 4 daylight on `d8b3aef` | `visual-review/realism-daylight/` compares six poses and the westbound demo. The two-bounce field adds 84 kB and covers both carriageways. The side windows still catch bright sky. | Test tighter near shadows in Channel and the walk. Compare actual local reflections at the opening. Keep the existing shaft bake until Phase 1 passes. |
+| Phase 4 completion on `1a3ec2a` | `visual-review/realism-pipeline/` compares near and moving shadows, cabinet and signal trim, the banks, reflections and display trials. Keep direct output. Near depth adds up to 45 MiB. | Phase 5 · Replace one close car and one walker, then recheck contact, scale, reflections, motion and timing. |

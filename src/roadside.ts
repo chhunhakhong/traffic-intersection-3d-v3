@@ -310,6 +310,7 @@ export function roadside(phase: Phase, steel: T.MeshStandardMaterial) {
             })
           : graphic(key);
     const mesh = new T.Mesh(mergeGeometries(list), mat);
+    if (key === "slab") mesh.name = phase + "/concrete/bases";
     if (key === "crossing") mesh.name = "proposed/pedestrian/demo-crossings";
     mesh.castShadow = mesh.receiveShadow = key === "steel" || key in colors;
     group.add(mesh);

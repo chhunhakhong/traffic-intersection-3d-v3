@@ -13,6 +13,7 @@ if (
     "probes",
     "bake",
     "daylight",
+    "pipeline",
     "crossing",
     "frames",
     "motion",
@@ -25,7 +26,7 @@ if (
   ].includes(task)
 )
   throw new Error(
-    "Usage: node scripts/visual-review.mjs LABEL [bench|probes|bake|daylight|crossing|frames|motion|trial|details|approach|presentation|cycle]",
+    "Usage: node scripts/visual-review.mjs LABEL [bench|probes|bake|daylight|pipeline|crossing|frames|motion|trial|details|approach|presentation|cycle]",
   );
 const dir = "visual-review/" + label;
 await mkdir(dir, { recursive: true });
@@ -248,48 +249,7 @@ async function bench() {
         performance.now = () => now() + 25000;
       });
     if (mode === "walk") await tool(page, "Walk to island");
-    report[mode] = await page.evaluate(async (mode) => {
-      const slider = document.querySelector(".splitter input");
-      const set = Object.getOwnPropertyDescriptor(
-        HTMLInputElement.prototype,
-        "value",
-      ).set;
-      const next = () =>
-        new Promise((resolve) =>
-          requestAnimationFrame(() => resolve(performance.now())),
-        );
-      const start = await next();
-      let previous = start,
-        count = window.framesDrawn,
-        step = 0;
-      const intervals = [];
-      while (previous - start < 10000) {
-        if (mode === "pan")
-          window.dispatchEvent(
-            new KeyboardEvent("keydown", {
-              key: Math.floor(step++ / 6) % 2 ? "ArrowLeft" : "ArrowRight",
-            }),
-          );
-        if (slider) {
-          set.call(slider, 20 + Math.abs(((step++ * 3) % 120) - 60));
-          slider.dispatchEvent(new Event("input", { bubbles: true }));
-        }
-        const now = await next();
-        if (count !== window.framesDrawn) {
-          intervals.push(now - previous);
-          previous = now;
-          count = window.framesDrawn;
-        } else if (now - start > 11000) throw Error("Motion stopped");
-      }
-      intervals.sort((a, b) => a - b);
-      const percentile = (p) => intervals[Math.ceil(intervals.length * p) - 1];
-      return {
-        samples: intervals.length,
-        elapsedMs: previous - start,
-        medianMs: percentile(0.5),
-        p95Ms: percentile(0.95),
-      };
-    }, mode);
+    report[mode] = await sampleMotion(page, mode);
     console.log(mode, report[mode]);
     await page.close();
   }
@@ -297,6 +257,50 @@ async function bench() {
     dir + "/metrics.json",
     JSON.stringify(report, null, 2) + "\n",
   );
+}
+async function sampleMotion(page, mode) {
+  return await page.evaluate(async (mode) => {
+    const slider = document.querySelector(".splitter input");
+    const set = Object.getOwnPropertyDescriptor(
+      HTMLInputElement.prototype,
+      "value",
+    ).set;
+    const next = () =>
+      new Promise((resolve) =>
+        requestAnimationFrame(() => resolve(performance.now())),
+      );
+    const start = await next();
+    let previous = start,
+      count = window.framesDrawn,
+      step = 0;
+    const intervals = [];
+    while (previous - start < 10000) {
+      if (mode === "pan")
+        window.dispatchEvent(
+          new KeyboardEvent("keydown", {
+            key: Math.floor(step++ / 6) % 2 ? "ArrowLeft" : "ArrowRight",
+          }),
+        );
+      if (slider) {
+        set.call(slider, 20 + Math.abs(((step++ * 3) % 120) - 60));
+        slider.dispatchEvent(new Event("input", { bubbles: true }));
+      }
+      const now = await next();
+      if (count !== window.framesDrawn) {
+        intervals.push(now - previous);
+        previous = now;
+        count = window.framesDrawn;
+      } else if (now - start > 11000) throw Error("Motion stopped");
+    }
+    intervals.sort((a, b) => a - b);
+    const percentile = (p) => intervals[Math.ceil(intervals.length * p) - 1];
+    return {
+      samples: intervals.length,
+      elapsedMs: previous - start,
+      medianMs: percentile(0.5),
+      p95Ms: percentile(0.95),
+    };
+  }, mode);
 }
 const click = (page, name) =>
   page.getByRole("button", { name, exact: true }).click();
@@ -591,6 +595,9 @@ try {
   if (task === "crossing") {
     const { reviewCrossing } = await import("./crossing-review.mjs");
     await reviewCrossing({ open, dir, click, tool });
+  } else if (task === "pipeline") {
+    const { reviewPipeline } = await import("./pipeline-review.mjs");
+    await reviewPipeline({ open, dir, click, tool, sampleMotion });
   } else if (task === "daylight") {
     const { reviewDaylight } = await import("./daylight-review.mjs");
     await reviewDaylight({ open, dir, click, tool });

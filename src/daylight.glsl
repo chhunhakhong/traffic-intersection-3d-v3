@@ -5,7 +5,7 @@ if (bridgeActive) {
   float station = -p.z - .045*p.x;
   float opening = halfSpan - abs(dot(p.xz - bridgeOrigin, bridgeAcross));
   float weight = smoothstep(-8., -2., opening)
-               * (1.-smoothstep(35., 49., abs(station)))
+               * (1.-smoothstep(45., 56., abs(station)))
                * (1.-smoothstep(6.85, 7.12, p.y));
   #if defined(BRIDGE_OBJECT) && defined(USE_ENVMAP) && defined(ENVMAP_TYPE_PMREM)
     // Project the glossy reflection onto the underside. The filtered sky
@@ -26,6 +26,14 @@ if (bridgeActive) {
         vec2 uv = .5 + (hit-gridCentre.xz)/(gridStep.xz*gridSize.xz);
         vec3 beam = texture(bridgeLight,vec3(uv,(3.-.5/gridSize.y)/6.)).rgb;
         vec3 reflected = .43*RECIPROCAL_PI*1.48*pow(max(4.*beam*beam,vec3(.002)),vec3(.36));
+        // Resolve the repeated lower flanges at the reflected hit. Filter
+        // toward the mean as the roughness cone covers a complete bay.
+        float q = dot(hit-bridgeOrigin,bridgeAcross);
+        float across = abs(mod(q+.5*girderPitch,girderPitch)-.5*girderPitch);
+        float spread = clamp(blur*.62,.08,.9);
+        float flange = 1.-smoothstep(.405-spread,.405+spread,across);
+        float detail = 1.-smoothstep(.5,1.6,blur);
+        reflected *= mix(1.,.58+1.38*flange,detail);
         radiance = mix(radiance,envMapIntensity*reflected,cover);
       }
     }
@@ -59,6 +67,10 @@ if (bridgeActive) {
         light *= 1. + smoothstep(0.,6.,opening)*mix(.13,.36,smoothstep(.42,.93,light.g));
       #endif
       #ifdef BRIDGE_STRUCTURE
+        // Pavement bounce warms the sloping banks. Let the abutment
+        // fade to the sky beyond the bank, not through its middle.
+        float bank = smoothstep(29.,36.,abs(station))*smoothstep(.65,.9,n.y);
+        light *= mix(vec3(1.),vec3(1.18,1.07,.96),bank);
         float gap = 100.;
         for(int i=0; i<capLines.length(); ++i) gap=min(gap,abs(station-capLines[i]));
         float seat = 1.-smoothstep(.55,1.65,gap);

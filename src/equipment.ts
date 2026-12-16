@@ -583,6 +583,7 @@ export function equipment(
   }
   for (const [mat, parts] of batches) {
     const mesh = new T.Mesh(mergeGeometries(parts), mat);
+    if (mat === matte) mesh.name = mode + "/matte/" + pole.id;
     const index = lenses.indexOf(mat as T.MeshBasicMaterial);
     if (proposed && index >= 0) {
       mesh.name = mode + "/lenses/" + pole.id + "/" + index;

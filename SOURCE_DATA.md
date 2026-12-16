@@ -93,7 +93,7 @@ The local Phase 1 trial used Rob Tuytel’s [Concrete Floor 01](https://polyhave
 
 ## Southbound crossing textures
 
-The web edition uses [Kloofendal 38d Partly Cloudy (Pure Sky)](https://polyhaven.com/a/kloofendal_38d_partly_cloudy_puresky) by Greg Zaal, with sky edits by Jarod Guest, and [Concrete Floor 01](https://polyhaven.com/a/concrete_floor_01) by Rob Tuytel. Both are [Poly Haven CC0 assets](https://polyhaven.com/license). These are illustrative materials, unrelated to site measurements. The sky appears in daylight and filtered reflections. The pavement trial covers Channel and Crosswalk. PNGs saved with the pack credit the artists. The standalone HTML, both GLBs and KMZ exclude the pack.
+The web edition uses [Kloofendal 38d Partly Cloudy (Pure Sky)](https://polyhaven.com/a/kloofendal_38d_partly_cloudy_puresky) by Greg Zaal, with sky edits by Jarod Guest, and [Concrete Floor 01](https://polyhaven.com/a/concrete_floor_01) by Rob Tuytel. Both are [Poly Haven CC0 assets](https://polyhaven.com/license). These are illustrative materials, unrelated to site measurements. The sky appears in daylight and filtered reflections. The pavement trial covers Channel and Crosswalk. [Street detail](src/streetDetails.ts) also uses the same colour image on mast foundations, pedestal bases and cabinet slabs at both junctions. Cabinet trims, cable loops and joint bands are generated locally from the existing anchors and bridge profile. See [modeling assumptions](ASSUMPTIONS.md#street-shadows-and-equipment-detail). PNGs saved with the pack credit the artists. The standalone HTML, both GLBs and KMZ exclude the pack.
 
 | Original input | Download bytes | Local derivative in [data/crossing/](data/crossing/) | Bytes |
 | --- | ---: | --- | ---: |

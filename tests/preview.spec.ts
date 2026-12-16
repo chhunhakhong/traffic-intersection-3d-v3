@@ -227,6 +227,14 @@ test("curb texture follows height and shared pavement stays fixed in Compare", a
   const select = (name: string) =>
     page.getByRole("button", { name, exact: true }).click();
   await select("Driver");
+  // The optional images settle together before street shadows are installed.
+  // Compare the same treatment even when the first decode is slow.
+  await page.waitForFunction(() => {
+    const road = window.frame.scene.getObjectByName("shared/road") as Mesh;
+    return (road.material as import("three").Material)
+      .customProgramCacheKey()
+      .includes("/streetSun");
+  });
   // Unpainted foreground across a panel joint, clear of equipment shadows.
   const pavement = () =>
     page.screenshot({ clip: { x: 620, y: 680, width: 160, height: 60 } });
@@ -1242,4 +1250,90 @@ test("bridge daylight is shared in Compare and falls back without the field", as
     decal: true,
     crossing: full.crossing,
   });
+});
+
+test("near shadows cache each layout and isolate moving traffic", async ({
+  page,
+}) => {
+  test.setTimeout(120000);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const click = (name: string) =>
+    page.getByRole("button", { name, exact: true }).click();
+  const state = () =>
+    page.evaluate(() => {
+      const { renderer, scene } = window.frame;
+      const road = scene.getObjectByName("shared/road") as Mesh;
+      const u = (
+        renderer.properties.get(road.material as import("three").Material) as {
+          uniforms?: Record<string, import("three").IUniform>;
+        }
+      ).uniforms;
+      if (!u?.streetDepth) return;
+      const parts: string[] = [];
+      scene.traverseVisible((o) => {
+        if (o.name.endsWith("/trim")) parts.push(o.name);
+      });
+      return {
+        active: u.streetEnabled.value,
+        moving: u.trafficEnabled.value,
+        sun: u.streetDepth.value.uuid,
+        actors: u.trafficDepth.value.uuid,
+        resolution: u.streetDepth.value.image.width,
+        trafficResolution: u.trafficDepth.value.image.width,
+        matrix: u.streetMatrix.value.toArray(),
+        parts: parts.sort(),
+        draws: scene.userData.nearDraws,
+      };
+    });
+  await click("Pedestrian");
+  await expect.poll(state, { timeout: 30000 }).toMatchObject({
+    active: true,
+    moving: false,
+    resolution: 2048,
+    parts: ["illustrative/proposed/trim", "illustrative/shared/trim"],
+  });
+  const proposed = (await state())!;
+  await click("existing");
+  const existing = (await state())!;
+  expect(existing.sun).not.toBe(proposed.sun);
+  expect(existing.matrix).toEqual(proposed.matrix);
+  expect(existing.parts).toEqual([
+    "illustrative/existing/trim",
+    "illustrative/shared/trim",
+  ]);
+  await page.evaluate(() => {
+    const { renderer, scene } = window.frame;
+    const set = renderer.setRenderTarget.bind(renderer);
+    scene.userData.nearDraws = {};
+    renderer.setRenderTarget = (target, ...args) => {
+      const id = target?.depthTexture?.uuid;
+      if (id)
+        scene.userData.nearDraws[id] = (scene.userData.nearDraws[id] ?? 0) + 1;
+      set(target, ...args);
+    };
+  });
+  await click("Compare");
+  await page.getByLabel("Comparison divider").fill("65");
+  await click("proposed");
+  expect(await state()).toMatchObject({ sun: proposed.sun, draws: {} });
+  expect(Object.keys((await state())!.draws)).not.toContain(proposed.sun);
+  expect(Object.keys((await state())!.draws)).not.toContain(existing.sun);
+  await click("Tools");
+  await click("Traffic demo");
+  const demo = (await state())!;
+  expect(demo.moving).toBe(true);
+  expect(demo.trafficResolution).toBe(1024);
+  expect(demo.actors).not.toBe(proposed.sun);
+  expect(demo.draws[demo.actors]).toBeGreaterThan(0);
+  expect(demo.draws[proposed.sun]).toBeUndefined();
+  await click("Stop demo");
+  expect(await state()).toMatchObject({
+    sun: proposed.sun,
+    moving: false,
+    actors: proposed.sun,
+  });
+  await click("changes");
+  expect(await state()).toMatchObject({ active: false, parts: [] });
+  await click("Overview");
+  expect(await state()).toMatchObject({ active: false, parts: [] });
 });

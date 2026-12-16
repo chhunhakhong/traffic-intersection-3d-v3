@@ -80,6 +80,9 @@ export function daylight(
         -profile.originFt[1],
       ).multiplyScalar(0.3048),
     },
+    girderPitch: {
+      value: ((profile.widthFt - 6) * 0.3048) / (profile.girders - 1),
+    },
     halfSpan: { value: profile.widthFt * 0.3048 * 0.5 },
     capLines: {
       value: Object.values(profile.bentsFt).map((b) => b.v * 0.3048),
@@ -105,7 +108,7 @@ export function daylight(
         uniform highp sampler3D bridgeLight;
         uniform vec3 gridCentre,gridStep,gridSize;
         uniform vec2 bridgeAcross, bridgeOrigin;
-        uniform float halfSpan,capLines[${uniforms.capLines.value.length}];
+        uniform float girderPitch,halfSpan,capLines[${uniforms.capLines.value.length}];
       ` +
         shader.fragmentShader.replace(
           "#include <lights_fragment_end>",

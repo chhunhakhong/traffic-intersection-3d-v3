@@ -1,7 +1,9 @@
+import { streetDetails, footings } from "./streetDetails";
+import { streetShadows } from "./streetShadows";
 import { daylight, nx, ny, nz } from "./daylight";
 import { westLots } from "./westLots";
 import { foliage } from "./foliage";
-import type { loadSite } from "./site";
+import type { Condition, loadSite } from "./site";
 import * as T from "three";
 import type { lighting, Lighting } from "./lighting";
 import { roadFt, type Finishes } from "./finishes";
@@ -131,11 +133,13 @@ function concrete(m: Finishes, color: T.Texture, relief: T.Texture) {
 }
 
 export function crossing(
+  renderer: T.WebGLRenderer,
   lights: ReturnType<typeof lighting>,
   site: Awaited<ReturnType<typeof loadSite>>,
   draw: () => void,
 ) {
   const sky = lights.sky.material;
+  const finishBases = footings(site);
   const original = sky.fragmentShader;
   let preset: Lighting = "day";
   let started = false,
@@ -144,6 +148,8 @@ export function crossing(
   let field: ReturnType<typeof daylight> | undefined;
   let actors: T.Group | undefined;
   let lots: ReturnType<typeof westLots> | undefined;
+  let trim: ReturnType<typeof streetDetails> | undefined;
+  let shadows: ReturnType<typeof streetShadows> | undefined;
   const maps: T.Texture[] = [];
   function texture(source: HTMLImageElement) {
     const t = new T.Texture(source);
@@ -184,6 +190,7 @@ export function crossing(
       a.wrapT = b.wrapT = T.RepeatWrapping;
       a.anisotropy = b.anisotropy = 4;
       concrete(site.materials, a, b);
+      finishBases(a);
       hasConcrete = true;
     }
     if (branches) {
@@ -206,11 +213,19 @@ export function crossing(
       sky.uniforms.radiance = { value: map };
       if (preset === "day") set(preset);
     }
-    if (maps.length) draw();
+    trim = streetDetails(site);
+    shadows = streetShadows(renderer, site, sky.uniforms.sunDir.value);
+    draw();
   }
   return {
-    focus(street: boolean) {
-      field?.use(street && preset === "day" && site.mainlanes.visible);
+    layout(condition: Condition) {
+      shadows?.layout(condition);
+    },
+    focus(street: boolean, eye: T.Vector3, changes: boolean) {
+      trim?.(street && !changes);
+      const day = street && preset === "day" && site.mainlanes.visible;
+      shadows?.prepare(eye, day && !changes, actors);
+      field?.use(day);
     },
     traffic(group: T.Group) {
       actors = group;
@@ -233,6 +248,7 @@ export function crossing(
     },
     dispose() {
       disposed = true;
+      shadows?.dispose();
       for (const map of maps) map.dispose();
     },
   };
