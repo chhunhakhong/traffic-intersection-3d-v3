@@ -4,6 +4,7 @@ import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import assert from "node:assert/strict";
+import { original, source } from "./repo.mjs";
 
 await mkdir("dist", { recursive: true });
 const attribution = await readFile("data/reference/LICENSE", "utf8");
@@ -15,9 +16,9 @@ const licenses = await Promise.all(
       (await readFile("node_modules/" + name + "/LICENSE", "utf8")),
   ),
 );
-const source = "https://github.com/fraxinus1098/traffic-intersection-3d";
 const notes = [
   "SH 249 × Spring Cypress Road • independent illustration • " + source,
+  ...(source === original ? [] : ["Originally based on " + original]),
   "TxDOT plan excerpts · CSJ 0720-03-153. USGS 3DEP and USDA NAIP via TxGIO.",
   "Base textures, procedural sky and contact shading generated locally by this project. Illustrative approaches use the registered USDA NAIP backdrop.",
   "Daylight and optional web textures from Poly Haven (CC0, https://polyhaven.com/license). Kloofendal 38d Partly Cloudy (Pure Sky) by Greg Zaal and Jarod Guest, upper sky used to bake shaft lighting in both viewers and compressed for web daylight, night clouds, reflections and the optional Three.js bridge irradiance volume. https://polyhaven.com/a/kloofendal_38d_partly_cloudy_puresky",

@@ -137,7 +137,9 @@ const tour: [View, Display, string][] = [
     "Look across Spring Cypress Road from the island. The median divides the walk into two parts.",
   ],
 ];
-const live = "https://fraxinus1098.github.io/traffic-intersection-3d/";
+declare const __SOURCE_URL__: string;
+declare const __SITE_URL__: string;
+const live = __SITE_URL__;
 const initialPhoto = Object.keys(photos).find(
   (k) => k === query.get("photo"),
 ) as Photo | undefined;
@@ -1107,7 +1109,7 @@ function App() {
             <a
               target="_blank"
               rel="noreferrer"
-              href="https://github.com/fraxinus1098/traffic-intersection-3d#downloads"
+              href={__SOURCE_URL__ + "#downloads"}
             >
               Downloads &amp; sources ↗
             </a>
@@ -1115,7 +1117,7 @@ function App() {
               href={
                 location.protocol === "file:"
                   ? "#credits"
-                  : live + "credits.txt"
+                  : (import.meta.env.DEV ? live : "./") + "credits.txt"
               }
               onClick={(e) => {
                 if (location.protocol === "file:") {

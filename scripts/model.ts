@@ -3,6 +3,8 @@ import { GLTFExporter } from "three/addons/exporters/GLTFExporter.js";
 import { mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
 import { loadSite, type Condition } from "../src/site";
 
+declare const __SOURCE_URL__: string;
+
 export async function exportScene(
   mode: Condition,
   save: (chunk: string) => Promise<void>,
@@ -13,7 +15,7 @@ export async function exportScene(
   scene.userData = {
     mode,
     units: "metres",
-    source: "https://github.com/fraxinus1098/traffic-intersection-3d",
+    source: __SOURCE_URL__,
     note: "Illustrative only. TxDOT CSJ 0720-03-153. See credits.txt.",
   };
   scene.add(site.base, site[mode]);

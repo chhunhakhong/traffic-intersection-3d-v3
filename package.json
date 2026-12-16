@@ -29,6 +29,11 @@
     "typescript": "^7.0.2",
     "vite": "^8.4.2"
   },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/fraxinus1098/traffic-intersection-3d.git"
+  },
   "type": "module",
   "private": true
 }

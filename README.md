@@ -1,6 +1,6 @@
 # SH 249 at Spring Cypress Road
 
-**[Open the interactive 3D viewer](https://fraxinus1098.github.io/traffic-intersection-3d/)**  ·  [Take the guided tour](https://fraxinus1098.github.io/traffic-intersection-3d/?tour=1)  ·  [Offline HTML viewer](https://fraxinus1098.github.io/traffic-intersection-3d/SH249.html)
+**[Open the interactive 3D viewer](https://fraxinus1098.github.io/traffic-intersection-3d/)**  ·  [Take the guided tour](https://fraxinus1098.github.io/traffic-intersection-3d/?tour=1)  ·  [Download for offline use](#downloads)
 
 See how a proposed traffic signal upgrade would change two intersections in Harris County, Texas. SH 249 crosses over Spring Cypress Road on a bridge. Its two frontage roads meet Spring Cypress Road at street level, one on each side of the bridge.
 
@@ -34,17 +34,15 @@ Try **Compare** and drag the divider across the road. Hold **V** for a quick loo
 
 ## How to explore
 
-1. Choose **Tour** and press **Play** for a seven-stop walkthrough. Use **Next** to go at your own pace.
-2. Choose **Driver** for the westbound stop or **Pedestrian** for the west crossing. **More** groups all four driving directions and three crossings. The **Location** map shows your position and facing direction. Click the map to jump to a spot, or select its title to collapse or expand it.
-3. Move with **W A S D** and drag to look around. Hold **Shift** to go faster. Press **F** to fly, with **Space** for up and **C** for down, and **F** again to walk. **R** returns you to the starting point. From an overhead view, W A S D takes you down to a sidewalk. The controls list stays on screen. Press **H** to hide or show it. Pinch, scroll or use **+** and **−** to zoom. Arrow keys turn your gaze at street level and pan overhead. Overhead, you can also pan with two fingers or the right mouse button. Select the same view again to reset it.
-4. Choose **Tools → Walk to island** for a 16-second walk across the turn lane. Drag to stop along the way. For the moving example above, choose **Pedestrian**, then **Tools → Traffic demo**. Traffic starts only on request. Select **×** to restore static signals.
-5. Choose **Tools → Low sun** for longer shadows or **Night** for illustrative street lighting. In a street view, try **Damp pavement** under either light in Existing, Proposed or Compare. Select the active light again to return to dry daylight. **Share** copies a link to your camera position. **Tools → Save PNG** downloads the scene with credits. In fullscreen, move the pointer or press **Tab** to bring back the controls.
+1. **Take the tour.** Choose **Tour**, then **Play** for a seven-stop walkthrough or **Next** to go at your own pace.
+2. **Pick a viewpoint.** Choose **Driver** or **Pedestrian**. **More** lists all four driving directions and three crossings. You can also click the **Location** map to jump to a spot.
+3. **Move around.** Drag to look and use **W A S D** to move. **F** switches between walking and flying, and **R** returns you to the start. Scroll or pinch to zoom. The full list of controls stays on screen. Press **H** to hide or show it.
+4. **Try the tools.** **Tools** has a 16-second walk to the island, a traffic demo, low sun and night lighting, plan overlays, a distance tool and a sight-line check. Low sun and Night also offer damp pavement in street views.
+5. **Save or share.** **Share** copies a link to your exact view. **Tools → Save PNG** downloads the picture with credits.
 
-For a closer review, **Site plan** hides the bridge. Tap a pole label for its plan details. **Tools** also lets you inspect individual signals, adjust a plan overlay, measure a horizontal distance between two points, or check the view toward the signals from four driver positions.
+**Site plan** hides the bridge for a closer look. Tap a pole label for its plan details.
 
-The plan overlay follows the selected junction and switches to the matching sheet when you change between **Existing** and **Proposed**. **Compare** and **Changes** clear the overlay.
-
-> **Independent illustration for learning and review.** The demo uses a 52-second example cycle with through traffic only. The H and R left arrows stay red. Sun angles, night lighting, walking paths, measurements, visibility results and street-photo alignment are approximate. This model cannot establish construction dimensions, traffic performance or compliance.
+> **Independent illustration for learning and review.** The traffic demo uses an invented 52-second cycle with through traffic only. Lighting, walking paths, measurements, visibility results and street-photo alignment are approximate. This model cannot establish construction dimensions, traffic performance or compliance.
 
 ## Downloads
 
@@ -58,22 +56,45 @@ The viewer and all downloads update together after each successful GitHub Pages 
 
 ## Background and sources
 
-This Three.js and React viewer uses [selected plan sheets](data/reference/SH249_Select_Sheets.pdf) from TxDOT project **0720-03-153**, USGS elevation summaries, USDA aerial imagery, [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) and two Mapillary photos by graharg.
+This Three.js and React viewer uses [selected plan sheets](data/reference/SH249_Select_Sheets.pdf) from TxDOT project **0720-03-153**, USGS elevation summaries, USDA aerial imagery, [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), two Mapillary photos by graharg, textures from Poly Haven and [vehicle and pedestrian models by vinish.dev](SOURCE_DATA.md#close-traffic-and-walkers).
 
-Street views in the web edition load 5.64 MB of optional textures from the same host. Look at Channel and East crossing for the [daylight sky and scanned concrete](SOURCE_DATA.md#crossing-textures), then compare the [trees and storefronts at both junctions](SOURCE_DATA.md#roadside-foliage). At Eastbound stop, look for [reflected daylight under the bridge](SOURCE_DATA.md#bridge-daylight-volume). At Crosswalk, start the traffic demo to see nearby vehicles and walkers cast directional shadows. The web demo loads up to 8.54 MB of [vehicle and pedestrian models by vinish.dev](SOURCE_DATA.md#close-traffic-and-walkers) on demand. Low sun loads a [2.19 MB sky](SOURCE_DATA.md#presentation-sky) on first street use. The standalone demo uses the simpler generated models. Both editions use [Three.js daylight on all 37 shafts](SOURCE_DATA.md#daylight-reference-and-column-lightmap). The offline HTML uses generated sky, surfaces and trees and omits the extra planting, parking, equipment trim, close shadows, light shafts and damp pavement.
+The web viewer loads extra textures, trees and detailed traffic as you need them. The offline HTML uses simpler generated versions so it fits in one file, and leaves out some planting, parking, shadows and damp pavement. Walking and traffic need a WebGL 2 browser with hardware acceleration.
 
-For full detail without internet access, run `npm run build` with the optional assets present, then `npm run preview`. The static viewer needs `index.html` and its sibling `assets/` folder together, about 21.1 MB including photos, sheets and all optional packs. Run `npm run export` to include the downloads and credits as well. Use a WebGL 2 browser with hardware acceleration for walking and traffic. See [desktop measurements and limitations](VISUAL_PLAN.md#desktop-measurements).
+See the [sources and credits](SOURCE_DATA.md) and [modeling assumptions](ASSUMPTIONS.md).
 
-Read the [source notes and credits](SOURCE_DATA.md), [modeling assumptions](ASSUMPTIONS.md) and [visual maintenance guide](VISUAL_PLAN.md).
+## Make your own version
+
+You're welcome to copy this project and change it. Select **Fork** on GitHub, then publish your copy:
+
+1. In your copy, open **Settings → Pages** and set **Source** to **GitHub Actions**.
+2. Open the **Actions** tab and enable workflows if asked.
+3. Clone your copy. From its folder, run this command with your GitHub username and repository name in place of `YOUR-NAME` and `YOUR-REPO`. It points the README links and local builds to your copy. On Windows, use Git Bash.
+
+   ```sh
+   perl -pi -e 's#fraxinus1098\.github\.io/traffic-intersection-3d#YOUR-NAME.github.io/YOUR-REPO#g; s#fraxinus1098/traffic-intersection-3d\.git#YOUR-NAME/YOUR-REPO.git#g' README.md package.json
+   ```
+
+4. Commit and push to `main`. Your site appears at `https://YOUR-NAME.github.io/YOUR-REPO/` once the **Publish viewer** workflow finishes.
+
+Published builds detect your repository, so links inside the viewer and downloads point to your copy. The credits also link back to the [original project](https://github.com/fraxinus1098/traffic-intersection-3d).
+
+The project's own code and documentation use the [MIT license](LICENSE). Keep its copyright notice in copies. Photos, map data, textures and vehicle and pedestrian models have [their own terms](SOURCE_DATA.md), and some require attribution or sharing under the same license.
 
 ## For developers
 
-Use Node 22.17+ and Python 3.10+. Run `npm ci`, then `npm run dev`. Local development requires no publishing credentials or external data services.
+Use Node 22.17+ and Python 3.10+. Run `npm ci`, then `npm run dev`. No credentials or external data services are needed.
 
-- `npm run check` validates the saved data. `npm run build` type-checks and builds the static viewer in `dist/`. Use `npm run preview` to serve it.
-- Run `npx playwright install chromium` once, then `npm test`. Publishing skips the timing-sensitive `tests/movement.spec.ts`, so run the full suite locally before merging. Playwright saves screenshots on failure in `test-results/`. Run `python3 scripts/check.py --pdf` afterward with PyMuPDF 2.2 for plan overlays and residuals.
-- After building, install pyproj and run `npm run export` to add offline HTML, GLB, KMZ and credits to `dist/`. The export checks the offline file with networking disabled. Run `npm run gallery` to refresh the 13 README images. Commit the reviewed JPEGs and leave `dist/` out of Git.
-- Daylight on the bridge columns uses a local lightmap shared by both layouts. The viewer, tests and exports work without Blender. See the [lightmap dependencies and regeneration procedure](VISUAL_PLAN.md#regenerate-bridge-lighting) before changing the bridge or lighting.
-- For intentional data revisions, use `python3 scripts/curbs.py` with Shapely 2.2 or `python3 scripts/paint.py` with Shapely 2.2 and PyMuPDF 2.2. Review the PDF drawing indices and test changes before publishing.
+| Command | What it does |
+|---|---|
+| `npm run check` | Validates the saved plan data |
+| `npm run build` | Type-checks and builds the viewer in `dist/` |
+| `npm run preview` | Serves the build, with full detail and no internet connection needed |
+| `npm test` | Runs the browser tests. Run `npx playwright install chromium` once first |
+| `npm run export` | Adds the offline HTML, GLB, KMZ and credits to an existing build. Needs `pip install pyproj` |
+| `npm run gallery` | Refreshes the 13 README images from an existing build |
 
-[GitHub Actions](.github/workflows/pages.yml) builds and deploys the site from main. See the [project brief](PROJECT_BRIEF.md) and [working conventions](AGENTS.md).
+Run the full test suite before merging. Publishing skips the timing-sensitive `tests/movement.spec.ts`. Leave `dist/` out of Git.
+
+Before changing the bridge or its lighting, read [how to regenerate the lightmaps](VISUAL_PLAN.md#regenerate-bridge-lighting). Before changing plan data, read the [source notes](SOURCE_DATA.md).
+
+[GitHub Actions](.github/workflows/pages.yml) builds and deploys the site from main. See the [project brief](PROJECT_BRIEF.md), [visual maintenance guide](VISUAL_PLAN.md) and [working conventions](AGENTS.md).

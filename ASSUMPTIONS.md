@@ -54,7 +54,7 @@ The daylight panorama rotates to the live sun and maps its photographed elevatio
 
 ## Daylight under the bridge
 
-The historical Channel stills used Cycles and AgX with a separate sky treatment. See [provenance](SOURCE_DATA.md#daylight-reference-and-column-lightmap). All current lighting is generated in Three.js.
+All lighting is generated in Three.js. See the [column lightmap](SOURCE_DATA.md#column-lightmap).
 
 The shared [capture](scripts/probe-capture.ts) assumes a level 300 m square with linear reflectance 0.21, banks at 0.20, structural concrete at 0.43 and shafts at 0.64. After the [volume passes](#bridge-daylight-volume), the shaft bake captures 16² cube faces at 6 × 24 locations per vertical face, offset outward by 35 mm. The surface normal selects irradiance from the spherical harmonics. The PNG has three replicated texels around each face to prevent filtering across seams. The viewer replaces hemisphere fill and shaft vertex shading with this irradiance, applies a power of 0.67 and a mild warm tint, then softens contact toward 44% intensity at the extreme ends. This is a visual approximation of occlusion at the cap and pavement.
 
@@ -100,3 +100,39 @@ For glossy steel and demo vehicles, a reflected ray meeting an approximate horiz
 - The low sun uses the close and wide shadow maps with a larger depth offset at grazing incidence. Under the bridge a 20-step march integrates visible sunlight along up to 28 m of each eye ray on structural materials, surfaces and demo actors. A fixed screen-space sample offset breaks up bands. The effect fades at the deck edges, toward the banks and above the girders. No air-density data or multiple scattering is modeled.
 - At night each layout projects the nearest fixture’s shadow onto ground materials. A downward 138° camera starts 1 m beneath the lamp. As the two closest fixtures approach equal distance from the eye, the shadow of the nearer one fades over the last 4 m of difference. At the handoff neither casts a mapped shadow. Other lamps add light without shadow maps. The traffic layer uses the same projection and two existing depth buffers separate static and moving silhouettes. The detailed vehicles brighten their front LEDs, rear LEDs and red lenses at night. Braking brightens the rear lights further without changing timing.
 - Damp pavement is optional in web street views under Low sun and Night. The shader darkens the surface and reduces roughness according to existing road grain and the shared roughness field. It compresses bright direct highlights in proportion to the film strength before blending a blurred, grazing-angle reflection from the road plane onto the road and its paint, fading between 24 and 56 m. One half-resolution camera per visible condition clips at 20 mm above the road and reuses a single target. The 12 mm markings use the same plane. This approximation omits standing water, raised walks and sloped drainage. The daylight, Changes, overhead, photo and standalone views omit the reflected pass.
+
+## How the source extracts were made
+
+These notes explain choices already built into `data/source/` and the records derived from it.
+
+### Registration and ground
+
+- The plans give no coordinate datum. The origin is the center of the mainlane corridor on the Spring Cypress midline. Sheets are treated as exactly 1 in = 40 ft, in State Plane South Central grid distances at scale 1.0.
+- The plans were fitted to ground-level grass edges in the 2022 aerial, accurate to about 1 m. The KMZ has the same limit.
+- The plans show no east curb on the southbound frontage road south of Spring Cypress, so pavement runs to the west deck edge.
+- The plans give no marking colors. Existing markings are white. Proposed lines within 3 ft of a median island are yellow and the rest white. Raised markers follow the same pattern with amber near medians.
+- The November 2026 street photos show jointed concrete on the frontage roads, Spring Cypress and mainlanes. The actual joint layout was not recorded.
+- The ramp at pad 2, on the northwest corner across the southbound right-turn channel, falls where the source pavement boundary was not closed. The northbound east crosswalk has no new ramp pad at its north end.
+- Conduit, bores, ground boxes and other underground items on sheets 26–27 were left out of the source model, apart from the ITS ground boxes.
+
+### Equipment
+
+- Existing poles have no schedule. Their arm lengths were measured from the plan wedges as 55 and 32 ft for C and H and 44 ft for E and K.
+- Existing heads E and M have four vertical sections and sit at the pole. Heads B, G, J and P carry ONE WAY signs, with the arrow left for G and P and right for B and J.
+- Proposed heads N on pole C and D on pole M have five sections. From top to bottom they are red, yellow, green, yellow right arrow and green right arrow on sheet 28. The plans give no height for pole-mounted heads.
+- A street photo shows "SH 249" on the sign at pole K. The other existing street-name legends were inferred from the direction each sign faces.
+- Retained lane-control signs stand at the plan leader arrowheads. Their facing was inferred from the approach each one serves.
+- Sheet 25 draws two electrical service poles with the note "verify and remove if not in service". The source model includes both.
+- The battery back-up cabinet at controller U is listed in the plans without a drawn location.
+- Existing equipment stays at its plan position where street photos disagree.
+
+### Trees, buildings and bridge
+
+- Tree positions, heights and crowns come from 2024 USGS lidar returns above 4 m. Crowns under 4 ft in radius and solid objects were dropped, as were trees inside buildings or near the deck. Species were not identified. The lidar was shifted by (−4.6, −0.3) ft to match the plans, which brings the deck edges within 0.5 ft.
+- Building heights are the median lidar roof height above local ground within each footprint. Parapets, sloped roofs and rooftop units are not represented. Buildings missing from OpenStreetMap are not modeled.
+- The bridge deck ends and height profile come from the same lidar. The abutments are about 172 ft north and 177 ft south of Spring Cypress. Deck edges come from sheets 38–39. The square 3 ft columns and general structure follow street photos.
+
+### Cameras
+
+- Driver cameras sit 8 ft behind the upstream edge of the proposed stop bar, in the second lane from the left. Lane centers come from the lane lines on sheets 40–41.
+- The two photo positions and directions were solved from existing poles, curb lines and the bridge barrier, using Mapillary's lens calibration.

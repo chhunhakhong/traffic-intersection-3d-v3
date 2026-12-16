@@ -1,14 +1,6 @@
 # Visual maintenance for SH 249 and Spring Cypress Road
 
-**Phases 0–7 complete.** Both junctions use the same Three.js and WebGL 2 viewer. Start with the [east crossing](docs/images/northbound.jpg), the [westbound stop in damp Low sun](docs/images/sunset.jpg) and [Channel](docs/images/channel.jpg). The [phase record at 6f54fcc](https://github.com/fraxinus1098/traffic-intersection-3d/blob/6f54fcc358880811e3c217dc0391e5619f8ee999/VISUAL_PLAN.md) preserves the original comparisons, measurements, rejected experiments and decisions. The [engineering baseline](https://github.com/fraxinus1098/traffic-intersection-3d/tree/b7e197894797b1dedd3e264829b6924ff45d3085) predates the visual work.
-
-## Handoff
-
-The final geometry revision cleared the pavement in front of ramps 0, 3, 8, 9, 12, 13 and 17. Switching layouts keeps the matching sheet and opacity. Changing junctions selects the corresponding sheet. Outside Site plan the overlay sits 30 mm above the road, with depth testing. Compare and Changes clear it.
-
-Keep the gallery and downloads in sync with these changes. The [README](README.md) uses 13 desktop views. On a push to main, [Pages](.github/workflows/pages.yml) publishes the static viewer, offline HTML, both GLBs, the KMZ and credits from a fresh build. Commit the gallery and source assets. Leave builds, downloaded originals and review output out of Git.
-
-**Next work.** Profile the first traffic playback before adding model detail. Check the angular banks, sparse distant scenery, low contrast of guide dashes on damp pavement and brief loss of mapped shadows between lamps. The southbound photo eye is about 3.24 ft outside the modeled deck edge. Keep plan geometry fixed while investigating calibration.
+Both junctions use the same Three.js and WebGL 2 viewer. Keep the gallery and downloads in sync with visual changes. Commit the gallery and source assets. Leave builds, downloaded originals and review output out of Git.
 
 ## What ships
 
@@ -32,16 +24,7 @@ node scripts/visual-review.mjs review-name traffic
 
 Use a fresh label in place of `review-name`. The [review runner](scripts/visual-review.mjs) writes to ignored `visual-review/` folders. With no task it records benchmarks, frames and motion. Other tasks include `details`, `approach`, `lighting`, `presentation` and `cycle`. For selected README views use `npm run gallery -- northbound sunset traffic`.
 
-For hardware Chrome on Windows with the repository in WSL, serve the current build using `npm run preview -- --host 127.0.0.1 --port 5188 --strictPort`. In a second WSL terminal run the following from the repository root.
-
-```sh
-export REVIEW_CHANNEL=chrome REVIEW_PORT=5188
-export WSLENV="REVIEW_CHANNEL:REVIEW_PORT:${WSLENV}"
-node.exe scripts/gallery.mjs
-node.exe scripts/visual-review.mjs review-name bench
-```
-
-Keep the original `realism-baseline/` locally. Preserve the final Phase 7 comparisons and metrics, and the original inputs listed in [SOURCE_DATA.md](SOURCE_DATA.md) if preparing assets again. Intermediate builds and trial images are disposable. Never include third-party design references in the gallery or downloads.
+The scripts use Playwright's Chromium by default. To measure with your own GPU, serve the build with `npm run preview -- --host 127.0.0.1 --port 5188 --strictPort` and set `REVIEW_CHANNEL=chrome REVIEW_PORT=5188` when running the gallery or review script. Compare results only on the same hardware.
 
 ## Regenerate bridge lighting
 
@@ -61,14 +44,9 @@ node scripts/accept-daylight.mjs visual-review/daylight-review 2
 node scripts/accept-daylight.mjs visual-review/daylight-review shafts
 ```
 
-## Desktop measurements
+## Known limits
 
-Phase 7 used Chrome 159 on Windows, ANGLE Direct3D 11, a GTX 1060 6 GB and an i7-9700K. Three local opens gave median times to controls of 1.59 s at Overview and 1.60 s at WB stop. Full WB detail took 2.18 s at the median. These figures include browser startup and compilation on loopback.
-
-| Ten-second sample | WB pan | WB divider | Island walk | WB traffic | Opening traffic |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| Median interval, ms | 16.7 | 16.7 | 16.7 | 16.8 | 16.8 |
-| 95th percentile, ms | 17.6 | 17.1 | 18.1 | 18.9 | 18.7 |
-| Maximum, ms | 19.3 | 18.6 | 20.2 | 303.7 | 123.0 |
-
-A separate first playback peaked at 317 ms at WB stop and 89 ms at Opening. Replays peaked at 20 and 23 ms. All five one-second idle checks passed. Compare on the same hardware and investigate increases above 15%. The trial targets are 33 ms at the 95th percentile for normal street views and 50 ms for Compare. Display pacing limits these measurements. Software rendering was slow and no minimum GPU has been established.
+- The first traffic playback can pause briefly while models load.
+- Mapped night shadows disappear briefly when the eye is midway between two lamps.
+- The southbound photo camera sits about 3.24 ft outside the modeled deck edge. Keep plan geometry fixed when investigating this.
+- Software rendering is slow. No minimum GPU has been established.
