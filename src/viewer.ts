@@ -795,7 +795,7 @@ export function createViewer(
       draw();
     },
     sheet(id: Sheet | "", opacity: number) {
-      overlay.sheet(id, opacity);
+      overlay.sheet(id, opacity, view !== "Plan");
       draw();
     },
     clearMeasure() {

@@ -10,6 +10,7 @@ DATA = Path(__file__).resolve().parents[1] / 'data'
 road = json.loads((DATA/'source/p3_rd_mesh.json').read_text())['E_RD_Pavement']
 pads = json.loads((DATA/'source/p5b_pads.json').read_text())
 site = json.loads((DATA/'southbound.json').read_text())
+FRONT = 12  # ft from the pad center, past the farthest diagonal curb edge
 extent = box(-399, -239, 559, 209)
 paving = union_all([Polygon([(road['v'][i][0]/.3048, road['v'][i][1]/.3048)
                             for i in f]) for f in road['f']])
@@ -78,7 +79,9 @@ for i in (0, 2, 3, 8, 9, 11, 12, 13, 17):
     run = rect(pad, direction, 7*direction)
     landing = rect(pad, 7*direction, 11*direction)
     landings.append(landing)
-    cuts.append(rect(pad, -2*direction, 7*direction))
+    # The curb can cross a pad at an angle. Clear the full width out to the
+    # pavement so no raised wedge is left in front of the opening.
+    cuts.append(rect(pad, -FRONT*direction, 7*direction))
     walks.append(rect(pad, -direction, direction))
     slopes.append(dict(id=i, type=5 if i in (8, 9, 17) else 1,
                        cornersFt=rings(run)[0][0]))
@@ -109,5 +112,10 @@ for pad in pads:
     assert (plate - paths).area < .01, pad['id']
 for ramp in slopes:
     assert (Polygon(ramp['cornersFt']) & raised_surface).area < .01, ramp['id']
+    a, b, c, d = ramp['cornersFt']
+    # Project the lower edge across the pad and out to the pavement.
+    dx, dy = ((a[i]-d[i])/6*(FRONT+1) for i in (0, 1))
+    front = Polygon([a, b, (b[0]+dx, b[1]+dy), (a[0]+dx, a[1]+dy)])
+    assert (front & raised_surface).area < .05, ramp['id']
 
 (DATA/'curbs.json').write_text(json.dumps(output, separators=(',', ':'))+'\n')

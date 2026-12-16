@@ -144,6 +144,35 @@ const initialPhoto = Object.keys(photos).find(
 const initialSheet = Object.keys(layers).find(
   (k) => k === query.get("sheet"),
 ) as Sheet | undefined;
+// Each junction has one existing and one proposed sheet per subject.
+const sheetPairs: [Sheet, Sheet][] = [
+  ["24", "26"],
+  ["25", "27"],
+  ["38", "40"],
+  ["39", "41"],
+];
+function sheetCondition(id: Sheet): Condition {
+  return sheetPairs.some(([existing]) => existing === id)
+    ? "existing"
+    : "proposed";
+}
+// Compare and Changes mix both layouts, so neither sheet applies there.
+function matchingSheet(id: Sheet, mode: Display): Sheet | "" {
+  if (mode !== "existing" && mode !== "proposed") return "";
+  const pair = sheetPairs.find((ids) => ids.includes(id))!;
+  return pair[mode === "existing" ? 0 : 1];
+}
+function junction(v: View) {
+  if (v === "Plan" || v === "Overview") return;
+  return ["NB stop", "NB walk", "Northbound"].includes(v) ? "north" : "south";
+}
+// Northbound sheets are odd and follow their southbound counterpart.
+function sheetFor(v: View, id: Sheet): Sheet {
+  const place = junction(v);
+  if (!place) return id;
+  const south = +id - (+id % 2);
+  return String(place === "north" ? south + 1 : south) as Sheet;
+}
 const groups: [string, View[]][] = [
   ["Driver approaches", ["WB stop", "EB stop", "SB stop", "NB stop"]],
   ["Pedestrian crossings", ["Channel", "Crosswalk", "NB walk"]],
@@ -327,7 +356,7 @@ function App() {
         if (phase === "split" && split !== 0.5) scene.divide(split);
         if (light !== "day") scene.setLighting(light, damp);
         if (sheet) {
-          if (!query.has("pose"))
+          if (!query.has("pose") && initial === "Plan")
             scene.locate(
               +sheet % 2 ? "north" : "south",
               window.innerWidth < 600 ? 3.5 : 2.15,
@@ -551,6 +580,36 @@ function App() {
     viewer.current?.show(m, false);
     viewer.current?.goto(v, smooth);
   }
+  // Camera changes keep an active sheet, using the one for that junction.
+  function goWithSheet(v: View) {
+    const next = sheet && sheetFor(v, sheet);
+    go(v);
+    if (next) {
+      setSheet(next);
+      viewer.current?.sheet(next, opacity);
+    }
+  }
+  // Street views stay where they are when the sheet covers that junction.
+  function openSheet(id: Sheet) {
+    const layout = sheetCondition(id);
+    if (!close || photo) {
+      go("Plan", layout);
+      viewer.current?.locate(
+        +id % 2 ? "north" : "south",
+        window.innerWidth < 600 ? 3.5 : 2.15,
+      );
+    } else if (sheetFor(view, id) !== id) {
+      go(+id % 2 ? "NB stop" : "SB stop", layout);
+    } else if (layout !== mode) {
+      if (demo) {
+        viewer.current?.traffic(false);
+        setDemo(false);
+      }
+      setResult([]);
+      setMode(layout);
+      viewer.current?.show(layout);
+    }
+  }
   function visit(i: number) {
     if (i >= tour.length || i < 0) {
       stopTour();
@@ -576,7 +635,7 @@ function App() {
         onClick={() => {
           stopTour();
           openTools(false);
-          go(v);
+          goWithSheet(v);
         }}
       >
         {grouped
@@ -644,8 +703,9 @@ function App() {
                   setDemo(false);
                 }
                 if (sheet) {
-                  viewer.current?.sheet("", 0);
-                  setSheet("");
+                  const next = matchingSheet(sheet, m);
+                  viewer.current?.sheet(next, opacity);
+                  setSheet(next);
                 }
                 setMode(m);
                 select(null);
@@ -887,7 +947,7 @@ function App() {
                 openTools(false);
                 if (walking) viewer.current?.stopMotion();
                 else {
-                  go("Crosswalk");
+                  goWithSheet("Crosswalk");
                   setWalking(true);
                   viewer.current?.walk(() => setWalking(false));
                 }
@@ -926,26 +986,24 @@ function App() {
                 value={sheet}
                 onChange={(e) => {
                   const id = e.target.value as Sheet | "";
-                  if (id) {
-                    go(
-                      "Plan",
-                      [24, 25, 38, 39].includes(+id) ? "existing" : "proposed",
-                    );
-                    viewer.current?.locate(
-                      +id % 2 ? "north" : "south",
-                      window.innerWidth < 600 ? 3.5 : 2.15,
-                    );
-                  }
+                  if (id) openSheet(id);
                   setSheet(id);
                   viewer.current?.sheet(id, opacity);
                 }}
               >
                 <option value="">No sheet</option>
-                {Object.keys(layers).map((id) => (
-                  <option key={id} value={id}>
-                    {id} · {+id < 30 ? "Signals" : "Paint"} ·{" "}
-                    {+id % 2 ? "Northbound" : "Southbound"}
-                  </option>
+                {(["existing", "proposed"] as const).map((layout, i) => (
+                  <optgroup
+                    key={layout}
+                    label={layout === "existing" ? "Existing" : "Proposed"}
+                  >
+                    {sheetPairs.map((pair) => (
+                      <option key={pair[i]} value={pair[i]}>
+                        {pair[i]} · {+pair[i] < 30 ? "Signals" : "Paint"} ·{" "}
+                        {+pair[i] % 2 ? "Northbound" : "Southbound"}
+                      </option>
+                    ))}
+                  </optgroup>
                 ))}
               </select>
             </label>

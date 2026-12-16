@@ -22,7 +22,9 @@ export function review(redraw: () => void) {
     Sheet,
     T.Mesh<T.PlaneGeometry, T.MeshBasicMaterial>
   >();
-  function sheet(id: Sheet | "", opacity: number) {
+  // Site plan floats the sheet over the model. Other views lay it just above
+  // the paint so curbs, poles and the bridge hide it naturally.
+  function sheet(id: Sheet | "", opacity: number, grounded = false) {
     for (const layer of layersById.values()) layer.visible = false;
     if (!id) return;
     let layer = layersById.get(id);
@@ -38,15 +40,16 @@ export function review(redraw: () => void) {
           map,
           transparent: true,
           depthWrite: false,
-          depthTest: false,
         }),
       );
-      layer.position.copy(point([x + w / 2, y - h / 2], 0.65));
+      layer.position.copy(point([x + w / 2, y - h / 2], 0));
       layer.renderOrder = 5;
       layer.name = "review/sheet/" + id;
       layersById.set(id, layer);
       group.add(layer);
     }
+    layer.position.y = grounded ? 0.03 : 0.65;
+    layer.material.depthTest = grounded;
     layer.material.opacity = opacity;
     layer.visible = true;
   }

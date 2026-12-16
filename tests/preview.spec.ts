@@ -659,6 +659,42 @@ test("street photos preserve the crop and register to visible pole landmarks", a
   }
 });
 
+test("plan overlay follows the existing and proposed layouts", async ({
+  page,
+}) => {
+  test.setTimeout(180000);
+  const layout = (name: string) =>
+    page
+      .getByRole("navigation", { name: "Condition" })
+      .getByRole("button", { name, exact: true });
+  const tools = page.getByRole("button", { name: "Tools", exact: true });
+  const overlay = page.getByLabel("Plan overlay");
+  await page.goto("/?view=Plan&layout=existing&labels=off");
+  await expect(tools).toBeEnabled({ timeout: 60000 });
+  for (const [existing, proposed] of [
+    ["24", "26"],
+    ["25", "27"],
+    ["38", "40"],
+    ["39", "41"],
+  ]) {
+    await tools.click();
+    await overlay.selectOption(existing);
+    await page.getByLabel(/Opacity/).fill("0.46");
+    for (const [name, id] of [
+      ["proposed", proposed],
+      ["existing", existing],
+    ]) {
+      await layout(name).click();
+      await expect(layout(name)).toHaveAttribute("aria-pressed", "true");
+      await expect(page).toHaveURL(new RegExp("sheet=" + id + "&opacity=0.46"));
+      await expect(page.locator("aside")).toContainText("Sheet " + id);
+    }
+  }
+  // Compare shows both layouts, so a single sheet would mislabel one side.
+  await layout("Compare").click();
+  await expect(page).not.toHaveURL(/sheet=/);
+});
+
 test("sheet, measurements, equipment, visibility and demo isolation", async ({
   page,
 }, info) => {
