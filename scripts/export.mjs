@@ -21,7 +21,8 @@ const notes = [
   "TxDOT plan excerpts · CSJ 0720-03-153. USGS 3DEP and USDA NAIP via TxGIO.",
   "Base textures, procedural sky and contact shading generated locally by this project. Illustrative approaches use the registered USDA NAIP backdrop.",
   "Optional web viewer textures from Poly Haven (CC0, https://polyhaven.com/license). Kloofendal 38d Partly Cloudy (Pure Sky) by Greg Zaal and Jarod Guest, upper sky compressed for daylight and reflections. https://polyhaven.com/a/kloofendal_38d_partly_cloudy_puresky",
-  "Concrete Floor 01 by Rob Tuytel, filtered and packed for the southbound crossing. https://polyhaven.com/a/concrete_floor_01. Both assets are omitted from the standalone HTML, GLB and KMZ.",
+  "Concrete Floor 01 by Rob Tuytel, filtered and packed for the southbound crossing. https://polyhaven.com/a/concrete_floor_01",
+  "Tree Small 02 by Rico Cilliers and Pine Tree 01 by Rob Tuytel and Rico Cilliers. Leaf and twig textures assembled into branch cards. https://polyhaven.com/a/tree_small_02 and https://polyhaven.com/a/pine_tree_01. All Poly Haven textures are omitted from the standalone HTML, GLB and KMZ.",
   "Viewer-only location map, night lighting, vehicles, pedestrians and island walk generated locally. Motion and timing are illustrative. No field timing or illumination measurements.",
   "Building data © OpenStreetMap contributors, ODbL 1.0. https://www.openstreetmap.org/copyright",
   "Street photos by graharg on Mapillary, cropped and undistorted, CC BY-SA 4.0. https://creativecommons.org/licenses/by-sa/4.0/",
@@ -45,7 +46,9 @@ const output = result.output ?? result[0].output;
 assert.equal(output.length, 3, "Offline build must only emit HTML, JS and CSS");
 const script = output.find((o) => o.type === "chunk").code;
 assert(
-  !script.includes("aggregateColor") && !script.includes("kloofendal.webp"),
+  !script.includes("aggregateColor") &&
+    !script.includes("kloofendal.webp") &&
+    !script.includes("branches.webp"),
   "Standalone must use procedural finishes",
 );
 const css = output.find((o) => o.fileName.endsWith(".css")).source;
@@ -133,8 +136,11 @@ try {
         doc.nodes.some((n) => n.name === mode + "/curb"),
     );
     assert(
-      !doc.nodes.some((n) =>
-        n.name?.startsWith(mode === "existing" ? "proposed/" : "existing/"),
+      !doc.nodes.some(
+        (n) =>
+          n.name?.startsWith("illustrative/west/") ||
+          n.name?.includes("/trees/") ||
+          n.name?.startsWith(mode === "existing" ? "proposed/" : "existing/"),
       ),
     );
     await writeFile("dist/" + mode + ".glb", bytes);

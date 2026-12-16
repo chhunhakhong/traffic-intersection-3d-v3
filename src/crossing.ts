@@ -1,3 +1,6 @@
+import { westLots } from "./westLots";
+import { foliage } from "./foliage";
+import type { loadSite } from "./site";
 import * as T from "three";
 import type { lighting, Lighting } from "./lighting";
 import { roadFt, type Finishes } from "./finishes";
@@ -6,14 +9,17 @@ import concreteShader from "./crossing-concrete.glsl?raw";
 
 // Vite fingerprints local files, but a checkout without the optional pack
 // must build too. The standalone export and probe study skip this module.
-const urls = import.meta.glob<string>("../data/crossing/*.{webp,png}", {
-  query: "?url",
-  import: "default",
-  eager: true,
-});
+const urls = import.meta.glob<string>(
+  "../data/{crossing,foliage}/*.{webp,png}",
+  {
+    query: "?url",
+    import: "default",
+    eager: true,
+  },
+);
 
 async function image(name: string, width: number, height = width) {
-  const url = urls["../data/crossing/" + name];
+  const url = urls["../data/" + name];
   if (!url) return;
   const source = new Image();
   source.src = url;
@@ -124,7 +130,7 @@ function concrete(m: Finishes, color: T.Texture, relief: T.Texture) {
 
 export function crossing(
   lights: ReturnType<typeof lighting>,
-  materials: Finishes,
+  site: Awaited<ReturnType<typeof loadSite>>,
   draw: () => void,
 ) {
   const sky = lights.sky.material;
@@ -133,6 +139,7 @@ export function crossing(
   let started = false,
     disposed = false,
     hasConcrete = false;
+  let lots: ReturnType<typeof westLots> | undefined;
   const maps: T.Texture[] = [];
   function texture(source: HTMLImageElement) {
     const t = new T.Texture(source);
@@ -151,14 +158,16 @@ export function crossing(
     }
     // The existing PMREM capture sees the same shader as the camera.
     lights.set(next);
+    lots?.update(next, sky.uniforms.sunDir.value);
   }
   async function load() {
     if (started || disposed) return;
     started = true;
-    const [dome, color, relief] = await Promise.all([
-      image("kloofendal.webp", 4096, 1024),
-      image("aggregate.webp", 1024),
-      image("relief.png", 1024),
+    const [dome, color, relief, branches] = await Promise.all([
+      image("crossing/kloofendal.webp", 4096, 1024),
+      image("crossing/aggregate.webp", 1024),
+      image("crossing/relief.png", 1024),
+      image("foliage/branches.webp", 1024, 512),
     ]);
     if (disposed) return;
     if (color && relief) {
@@ -167,8 +176,16 @@ export function crossing(
       a.colorSpace = T.SRGBColorSpace;
       a.wrapT = b.wrapT = T.RepeatWrapping;
       a.anisotropy = b.anisotropy = 4;
-      concrete(materials, a, b);
+      concrete(site.materials, a, b);
       hasConcrete = true;
+    }
+    if (branches) {
+      const atlas = texture(branches);
+      atlas.colorSpace = T.SRGBColorSpace;
+      lots = westLots(site, foliage(atlas, site.trees, site.street));
+      maps.push(lots.mask);
+      if (!dome || preset !== "day")
+        lots.update(preset, sky.uniforms.sunDir.value);
     }
     if (dome) {
       const map = texture(dome);
@@ -188,6 +205,9 @@ export function crossing(
       return [
         ...(sky.fragmentShader === skyShader
           ? ["Sky · Greg Zaal and Jarod Guest"]
+          : []),
+        ...(lots && site.backdrop.visible
+          ? ["Trees · Rico Cilliers and Rob Tuytel"]
           : []),
         ...(hasConcrete ? ["Concrete · Rob Tuytel"] : []),
       ];

@@ -2,7 +2,7 @@
 
 **Active plan · Three.js and WebGL 2 · Desktop**
 
-**Next chat · Phase 3, the approach beyond Pole A.** Start with the [Phase 2 crossing](#phase-2-evidence) and open `visual-review/realism-crossing/index.html`. Compare the combined treatment at WB stop with the northbound street photo and the [Phase 0 baseline](#phase-0-evidence). Trial a small number of locally plausible tree forms within measured envelopes before revising verge transitions and the distant lots. Keep the [Phase 1 bridge replacement](#phase-1-evidence) open as a separate task. Compare adjusted bounce counts and validate all 37 shafts before switching the production map, manifest and tests together. The [engineering model](https://github.com/fraxinus1098/traffic-intersection-3d/tree/b7e197894797b1dedd3e264829b6924ff45d3085) and accepted column lighting are unchanged. The [previous plan](https://github.com/fraxinus1098/traffic-intersection-3d/blob/b7e197894797b1dedd3e264829b6924ff45d3085/VISUAL_PLAN.md) survives in Git history.
+**Next chat · Phase 3, refine the western lots at eye height.** Start with the [approach comparison](#phase-3-evidence) in `visual-review/realism-approach/index.html`. Switch between Before and Phase 3 at Pole A and WB stop. Inspect the North lot and South lot at full size. Break up the repeated grass clumps, ground the awnings and window bays in shade and soften the transition from the north parking lot to the aerial. Keep the road open at its vanishing point. Check the result during the pan and the 16 s walk. Keep the [Phase 1 bridge replacement](#phase-1-evidence) open as a separate task. Compare adjusted bounce counts and validate all 37 shafts before switching the production map, manifest and tests together. The [engineering model](https://github.com/fraxinus1098/traffic-intersection-3d/tree/b7e197894797b1dedd3e264829b6924ff45d3085) and accepted column lighting are unchanged. The [previous plan](https://github.com/fraxinus1098/traffic-intersection-3d/blob/b7e197894797b1dedd3e264829b6924ff45d3085/VISUAL_PLAN.md) survives in Git history.
 
 [Visual target](#what-should-look-different) · [Decisions](#decisions-and-tradeoffs) · [Free assets](#where-to-find-free-assets) · [Rendering](#rendering-techniques-to-test) · [Blender](#retiring-blender) · [Phases](#implementation-order) · [Checks](#how-to-judge-a-change) · [Handoff](#handoff)
 
@@ -48,7 +48,7 @@ Compare the [original Channel browser frame](https://github.com/fraxinus1098/tra
 
 ## Where to find free assets
 
-Phase 2 uses [two CC0 assets](SOURCE_DATA.md#southbound-crossing-textures) from this list. Other entries remain candidates. Match local scale and appearance before adopting anything.
+Phase 2 uses [two CC0 assets](SOURCE_DATA.md#southbound-crossing-textures) from this list. Phase 3 uses [the leaf and twig textures from both tree examples](SOURCE_DATA.md#west-approach-foliage). Other entries remain candidates. Match local scale and appearance before adopting anything.
 
 | Need | First places to look | What to check |
 | --- | --- | --- |
@@ -105,7 +105,9 @@ Use one reviewable change per chat when practical. Each phase should leave a wor
   - [x] Preserve and retire the gallery stills. Test one bridge bay, moving traffic, three bounce counts, saved data and a higher-resolution shaft bake. Record matched frames, startup, bake time and memory.
   - [ ] Validate the remaining shafts, compare both layouts, address first-use compilation, migrate the manifest and tests, then retire the old baker and map. Leave full bridge lighting for Phase 4.
 - [x] **2 · Finish one crossing.** [Compared four treatments](#phase-2-evidence) and retained the local HDR sky with a matched concrete scan, directional grooves, shared-edge grit, curb shading, paint sheen and warning plate contact. The previous [normal-only sample](SOURCE_DATA.md#material-comparison-only) remains available for historical context. Limit the scanned finish to this pilot until Phase 7.
-- [ ] **3 · Finish the approach beyond Pole A.** Trial two or three optimized tree forms, verge plants, irregular ground transitions and directional shadows. Use the recorded envelopes. Vary generic rooflines, facade depth, entrances, glazing and parking context within the existing footprints and surroundings. Resolve the blank horizon without implying extra plan markings. Review WB stop, Crosswalk and Overview.
+- [ ] **3 · Finish the approach beyond Pole A.** The [western pilot](#phase-3-evidence) is in the web viewer.
+  - [x] Trial two instanced tree forms, a layered skyline, verge plants, irregular ground colour and directional ground shadows. Check all 80 measured envelopes. Differentiate four generic shells, entrances and two parking areas without extending plan markings. Compare WB stop, Pole A, Crosswalk, Overview and the walk.
+  - [ ] Refine the lot edges, dark glass, canopy shade and clumped grass at the two close inspection poses. Check the distant road against the local photo for depth and review software rendering cost before using the same treatment elsewhere.
 - [ ] **4 · Complete the custom daylight pipeline.** Extend proven indirect lighting across the bridge. Test near shadows, local reflections, ambient occlusion, HDR and output conversion individually. Add visible details at beam connections, cabinet edges and signal attachments where warranted. Compare daylight against Phase 0 before expanding beyond the pilot.
 - [ ] **5 · Put people and vehicles in the scene.** Replace one close vehicle and one walker first. Validate their scale, rolling wheels, contact and directional shadows, planted feet and lighting changes under the deck. Keep the optional 52 s example, paths, static restoration and red H/R left arrows. Inspect the nearest pass and loop boundaries before adding variants.
 - [ ] **6 · Test presentation lighting.** Review low sun, night, shafts and damp-surface reflections separately. Keep presentation effects optional, illustrative and consistent on both sides. Inspect bright openings, dark lenses, sign legibility and credited PNGs.
@@ -257,6 +259,44 @@ node scripts/visual-review.mjs crossing-review bench
 node scripts/visual-review.mjs crossing-review crossing
 ```
 
+## Phase 3 evidence
+
+**Decision on 2026-12-15 · Keep the first western approach treatment.** With traffic off at Pole A, short shrubs and two parking areas now separate the grass from the storefronts. The utility run passes in front of taller trees and the road recedes into a lighter layer of crowns. WB stop still shows a broad, evenly coloured strip beyond the median. The [northbound street photo](data/reference/28581715364843976_photo.jpg) has more overlap between utilities, vegetation and the roadside. It is a different junction and viewing direction.
+
+Open `visual-review/realism-approach/index.html` locally. The page switches among four sets of seven credited PNGs. The folders `approach-original`, `approach-trees`, `approach-lots` and `realism-approach` sit beside one another in the ignored review directory. Their `shots.json` records match exactly, including lens, position, rotation, exposure and column map state. All 28 frames, 33 walk samples and 13 WB pan samples loaded offline. The two lot poses use the Pole A caption and custom eye positions in metres.
+
+| View or trial | Observation and decision |
+| --- | --- |
+| Before and first tree trial | The original generated crowns looked nearly circular. The first branch cards left conspicuous gaps, strong green highlights and too many exposed trunks. Keep the second layer of low growth and varied branch angles. The west skyline sits beyond the last unmarked approach section. |
+| Pole A and WB stop Compare | The long south wall and green-trimmed north entrance are distinguishable behind the signal heads. The far tree line is visible under both skies. At the edge of the pan, some older round cutouts and blue window bands still appear. |
+| Close lot views | The first grass tufts looked pale and a hedge crossed an entrance. Lower, lit blades and a shorter planting bed help. Clumps are still conspicuous. The raised trim and door hardware read better than the earlier stripe of windows. Canopies need more shade below them. The aerial transition beside the north lot remains soft. |
+| Crosswalk, walk and Overview | The brick-coloured shell becomes visible toward the end of the walk. Glass looks almost black on its shaded side. The crossing stays legible. Overview retains the aerial and measured trees and hides the additional parking areas, skyline and planting. |
+
+**Implementation.** [Branch preparation](scripts/prepare-foliage.mjs) uses the RGBA maps from [two CC0 assets](SOURCE_DATA.md#west-approach-foliage). Their glTF geometry buffers alone were listed at about 95 and 949 MB, so only the leafy stem and pine twig became local texture inputs. [Instanced branches](src/foliage.ts) use a common atlas, outward canopy normals and coverage from alpha. Distant trees use fewer sprays. [Western ground shading](src/westLots.ts) projects the tree and building envelopes and lot lights into one shared texture when the sun changes. It covers the verge and lots beyond the main shadow cameras and excludes plan pavement. See [assumptions](ASSUMPTIONS.md#western-roadside-detail). No signals, plan geometry, OSM rings, USGS measurements, collision inputs or bridge lighting files changed.
+
+**Desktop cost.** Windows Chrome 159.0.8154.59 on the i7-9700K and GTX 1060 6GB, ANGLE D3D11, 1480 × 860 at scale 1, labels off. Vite preview transferred 677,518 bytes on the initial Overview. Median time to controls over three fresh contexts was 1,619 ms, with the first column and reflection frame at 1,670 ms. A separate uncompressed HTTP server transferred 1,654,321 bytes. Use the Vite run in `metrics.json` for comparison with earlier phases.
+
+| Fresh WB stop contexts | First | Second | Third |
+| --- | ---: | ---: | ---: |
+| Controls enabled | 2,846 ms | 1,639 ms | 1,545 ms |
+| Detail frame submitted with both packs, reflections and column map | 4,256 ms | 2,079 ms | 1,942 ms |
+
+The first WB stop took another 1.41 s after controls were enabled. Later contexts needed about 0.4 s. Over 10 s each, the pan, divider, walk and demo recorded 601, 600, 601 and 601 displayed frames. All four had a 16.7 ms median. Their p95 intervals were 17.6, 16.9, 17.7 and 17.7 ms. No idle redraws. These intervals include display pacing and cannot establish GPU headroom.
+
+The extra branch download is 216,804 bytes, bringing all first-street textures to 5,551,978 bytes. At RGBA8 with mipmaps, budget 2.67 MiB for the atlas and 10.67 MiB for the generated projection mask beyond Phase 2. The initial estimate remains 52.23 MiB. No new render targets. Estimates exclude the canvas backing store, mesh buffers, CPU copies and driver allocations.
+
+**Verification.** The data checks, PDF vector audit, production build and export passed. Reviewed sheets 26, 38 and 40 against the west crossing. The two-worker SwiftShader run timed out on aerial and tree registration. Stopped that run and repeated those tests and the foliage fallback with one worker. All three passed. Hardware Chrome passed 17 checks before the local server stopped and the last five passed after restart. Coverage includes both mobile checks, the 35% and 65% Compare patch, the 80 visible tree dimensions, the accepted column lighting and the shared atlas. A separate production build without `data/foliage/` retained the generated trees, scanned crossing and column map at both divider positions. Offline HTML opened with networking disabled at 5,611,903 bytes. Both GLBs, KMZ and export credits were checked.
+
+### Repeat the approach study
+
+Build and export as in [the desktop procedure](#how-to-judge-a-change). Use one fresh label across the following commands. The [hardware setup](#repeat-on-this-gpu) uses `node.exe` with Vite serving the build. The script recreates the current frames, pose records, motion samples and measurements. The four-way page and earlier trials are local review aids.
+
+```sh
+node scripts/visual-review.mjs approach-review approach
+node scripts/visual-review.mjs approach-review motion
+node scripts/visual-review.mjs approach-review bench
+```
+
 ## Handoff
 
 Update the next chat at the top and check off only work accepted against the comparison. Add a short entry here with the revision, views, local evidence, measured cost, tradeoffs and next action.
@@ -267,3 +307,4 @@ Update the next chat at the top and check off only work accepted against the com
 | Phase 0 on `4940bf0` | `visual-review/realism-baseline/` holds both junctions, matched lighting pairs, both photo poses, Compare and the walk. GTX 1060 median time to controls was 1.50 s. Live p95 intervals were 16.8–18.2 ms. Sampling the walk every 0.5 s preserves framing but cannot establish smoothness. | Phase 1 · Retire the gallery stills and trial WebGL probes in one bay. Compare the current map, procedural fallback and probes in the same daylight before editing hashed inputs. |
 | Phase 1 pilot on `19f2936` | `visual-review/realism-bay/` compares `opening`, `bridge`, EB stop and traffic. Adjusted probes plus a shaft map improved separation in shade. Preparation took 5.33 s and the first hybrid frame added 722 ms. The shipped viewer still uses the original map. | Compare adjusted bounce counts, batch the remaining shafts, verify neighbouring bays and both layouts, then decide on the replacement. |
 | Phase 2 on `0f414ba` | `visual-review/realism-crossing/` compares four treatments across both layouts and the 16 s walk. The combined web treatment adds 5.34 MB on first street use. The walk recorded 17.8 ms p95. Bright aggregate remains visible up close and the pole footing still lacks contact detail. | Trial Phase 3 tree forms and roadside depth at Pole A. Keep the unfinished Phase 1 replacement isolated. |
+| Phase 3 pilot on `2becd0a` | `visual-review/realism-approach/` compares two tree forms, planting, shadows and four revised shells in seven views. The branch atlas adds 217 kB on first street use. The close views still expose dark glass and repeated clumps. | Refine the two lot views and recheck WB stop in motion. Keep the Phase 1 replacement separate. |

@@ -53,7 +53,7 @@ export function createViewer(
   const detailPack =
     import.meta.env.MODE === "procedural"
       ? undefined
-      : crossing(lights, site.materials, draw);
+      : crossing(lights, site, draw);
   lights.set("day");
   const ortho = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 1300);
   const perspective = new T.PerspectiveCamera(45, 1, 0.05, 1000);

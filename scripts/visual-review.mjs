@@ -16,13 +16,14 @@ if (
     "motion",
     "trial",
     "details",
+    "approach",
     "presentation",
     "cycle",
     "all",
   ].includes(task)
 )
   throw new Error(
-    "Usage: node scripts/visual-review.mjs LABEL [bench|probes|crossing|frames|motion|trial|details|presentation|cycle]",
+    "Usage: node scripts/visual-review.mjs LABEL [bench|probes|crossing|frames|motion|trial|details|approach|presentation|cycle]",
   );
 const dir = "visual-review/" + label;
 await mkdir(dir, { recursive: true });
@@ -74,6 +75,10 @@ async function open(view, options = "", treatment) {
   });
   if (task === "trial" && process.env.SAMPLE)
     await page.route("**/relief-*.png", (route) => route.fulfill({ body: "" }));
+  if (task === "crossing")
+    await page.route("**/branches-*.webp", (route) =>
+      route.fulfill({ body: "" }),
+    );
   if (task === "crossing" && treatment !== "both") {
     // An undecodable response exercises the actual fallback. Allow the
     // colour image through alone to check that relief is required too.
@@ -181,11 +186,27 @@ async function bench() {
     report.cold.push(sample);
     await page.close();
   }
+  report.street = [];
+  for (let i = 0; i < 3; i++) {
+    const page = await open("WB stop", "", streetDetail);
+    const sample = await page.evaluate(() => ({
+      readyMs: window.readyMs,
+      detailMs: window.detailMs,
+      foliage: !!window.frame.scene.getObjectByName("shared/trees/crowns/pine"),
+      lighting: window.lighting,
+    }));
+    console.log("WB stop", sample);
+    report.street.push(sample);
+    await page.close();
+  }
   report.optionalImageBytes = 0;
   report.crossingBytes = 0;
+  report.foliageBytes = 0;
   for (const file of assets) {
     if (/^(aggregate|relief|kloofendal)-/.test(file))
       report.crossingBytes += (await stat(outDir + "/assets/" + file)).size;
+    else if (file.startsWith("branches-"))
+      report.foliageBytes += (await stat(outDir + "/assets/" + file)).size;
     else if (/\.(png|jpg)$/.test(file))
       report.optionalImageBytes += (
         await stat(outDir + "/assets/" + file)
@@ -459,6 +480,25 @@ async function details(page) {
         ),
     );
   };
+  if (task === "approach") {
+    await click(page, "Pole A");
+    await save("pole");
+    await save("north-lot", [-103, 1.6, -9, -137, 3, -28, 1]);
+    await save("south-lot", [-94, 1.6, 18, -68, 3, 52, 1]);
+    await click(page, "Pedestrian");
+    await save("crosswalk");
+    await click(page, "Driver");
+    await click(page, "Compare");
+    await save("compare");
+    await light("Low sun");
+    await save("compare-low");
+    await light("Low sun");
+    await click(page, "proposed");
+    await click(page, "Overview");
+    await save("overview");
+    await writeFile(dir + "/shots.json", JSON.stringify(shots, null, 2) + "\n");
+    return;
+  }
   if (task === "presentation") {
     await click(page, "Pole A");
     await save("pole");
@@ -563,7 +603,8 @@ try {
       }, src);
     }
     if (task === "cycle") await cycle(page);
-    else if (task === "details" || task === "presentation") await details(page);
+    else if (["details", "approach", "presentation"].includes(task))
+      await details(page);
     else if (task !== "motion") await frames(page);
     if (task === "all") await click(page, "proposed");
     if (["all", "trial", "motion"].includes(task)) await motion(page);

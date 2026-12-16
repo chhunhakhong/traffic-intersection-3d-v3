@@ -94,6 +94,10 @@ test("NAIP pixels register to the plan origin and both junctions", async ({
 test("tree dimensions follow the survey and the margin uses registered aerial pixels", async ({
   page,
 }) => {
+  if (existsSync("data/foliage/branches.webp"))
+    await page.waitForFunction(
+      () => !!window.frame?.scene.getObjectByName("shared/trees/crowns/pine"),
+    );
   const { trees, maxDriftM } = await page.evaluate(() => {
     const { scene } = window.frame;
     const trees: number[][] = [];
@@ -1062,4 +1066,66 @@ test("the crossing shares one scan and falls back if its relief is missing", asy
   await expect
     .poll(inspect, { timeout: 30000 })
     .toEqual({ ...full, scan: Array(5).fill(false) });
+});
+
+test("the west approach shares one branch atlas and tolerates a missing pack", async ({
+  page,
+}) => {
+  test.setTimeout(90000);
+  test.skip(
+    !existsSync("data/foliage/branches.webp"),
+    "Optional foliage absent",
+  );
+  const inspect = () =>
+    page.evaluate(() => {
+      const { scene } = window.frame;
+      const names: string[] = [];
+      const maps = new Set();
+      let count = 0;
+      scene.traverseVisible((obj) => {
+        if (obj.name.startsWith("shared/trees/crowns/")) {
+          count += (obj as InstancedMesh).count;
+          names.push(obj.name.split("/").at(-1)!);
+        }
+        if (obj.name.includes("/crowns/")) {
+          maps.add(
+            (
+              obj as Mesh<
+                import("three").BufferGeometry,
+                import("three").MeshLambertMaterial
+              >
+            ).material.map,
+          );
+        }
+      });
+      return {
+        names: names.sort(),
+        maps: maps.size,
+        count,
+        lots: !!scene.getObjectByName("illustrative/west/lots"),
+      };
+    });
+  const detail = {
+    names: ["broadleaf", "pine"],
+    maps: 1,
+    count: 80,
+    lots: true,
+  };
+  await expect.poll(inspect, { timeout: 25000 }).toEqual(detail);
+  await page.getByRole("button", { name: "Compare", exact: true }).click();
+  expect(await inspect()).toEqual(detail);
+  await page.route("**/foliage/branches.webp", (route) =>
+    route.fulfill({ body: "" }),
+  );
+  await page.goto("/?view=WB+stop&layout=split");
+  await page.waitForFunction(() =>
+    window.frame?.scene.getObjectByName("proposed/pole/A"),
+  );
+  await page.waitForLoadState("networkidle");
+  expect(await inspect()).toEqual({
+    names: ["0", "1", "2"],
+    maps: 1,
+    count: 80,
+    lots: false,
+  });
 });

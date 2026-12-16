@@ -103,6 +103,19 @@ The web edition uses [Kloofendal 38d Partly Cloudy (Pure Sky)](https://polyhaven
 
 [Preparation script](scripts/prepare-crossing.mjs) pins all four source SHA-256 hashes. To regenerate, save the linked files with their original names in the ignored `visual-review/crossing-inputs/` directory. With the project dependencies and Playwright Chromium installed, run `node scripts/prepare-crossing.mjs visual-review/crossing-inputs`. It checks the inputs before writing the derivatives and prints output hashes. No original downloads are required for normal builds. See [shading assumptions](ASSUMPTIONS.md#southbound-crossing-materials).
 
+## West approach foliage
+
+The web edition uses two [Poly Haven CC0 assets](https://polyhaven.com/license). [Tree Small 02](https://polyhaven.com/a/tree_small_02) is by Rico Cilliers. [Pine Tree 01](https://polyhaven.com/a/pine_tree_01) is by Rob Tuytel (photography) and Rico Cilliers (modeling). We use only the following RGBA textures. Tree forms and dimensions are separate from the source meshes.
+
+| Input, 1024² PNG | Download bytes | SHA-256 |
+| --- | ---: | --- |
+| [Tree Small 02 leaves](https://dl.polyhaven.org/file/ph-assets/Models/png/1k/tree_small_02/tree_small_02_leaves_diff_1k.png) | 2,338,424 | `d3fc48522c76aa1f91076c6b86f302669822ebe4e2acabd67d42c4d57eaa5ba0` |
+| [Pine Tree 01 twig](https://dl.polyhaven.org/file/ph-assets/Models/png/1k/pine_tree_01/pine_tree_01_twig_diff_1k.png) | 3,208,228 | `d02c031de64b8ad671f3dd0da19870fa4783d912ae6674aeab0702871deeaeaa` |
+
+Save both originals under their linked names in the ignored `visual-review/tree-inputs/` folder. Run `node scripts/prepare-foliage.mjs visual-review/tree-inputs` with Playwright Chromium to check the hashes, isolate a leafy stem and a pine twig, and assemble two branching sprays. The [1024 × 512 WebP atlas](data/foliage/branches.webp) uses quality 0.95 and occupies 216,804 bytes. Its SHA-256 is `d93887ceca4eb2e9766ddd80da2e430488b260a83a86e2350285f9b791c52d86`.
+
+The atlas loads on first street use. Both layouts and subsequent Overview views share it. The original generated trees remain available without the atlas. Neither the standalone HTML, GLBs nor KMZ include the atlas or the extra planting and parking detail. Saved PNGs with the new trees credit both artists. The four revised shells still use the same ODbL footprints and USGS heights. See [placement and shading assumptions](ASSUMPTIONS.md#western-roadside-detail).
+
 ## Navigation and movement
 
 - The location map draws the shared grass boundaries from `data/curbs.json` and the deck axis and width from `data/bridge.json`. The camera marker converts Three.js X and Z metres to east and downward screen feet with plan north up. The equipment summaries use `data/signals.json`, grouped by sheets 24–27.

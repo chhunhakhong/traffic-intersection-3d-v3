@@ -33,12 +33,13 @@ export async function context() {
   const street = new T.Group();
   street.add(woods, utilities());
   group.add(trees, buildings(), street);
-  return { backdrop: group, aerial: plane, street };
+  return { backdrop: group, aerial: plane, street, trees };
 }
 
 // Batch all shells, trim and windows into two material batches in plan feet.
 function buildings() {
   const random = randomSequence(413);
+  const panes = randomSequence(405);
   const parts: T.BufferGeometry[] = [];
   const windows: T.BufferGeometry[] = [];
   function add(
@@ -73,9 +74,26 @@ function buildings() {
       0.32 + random() * 0.19,
     );
     const glass = new T.Color("#526876").multiplyScalar(0.76 + random() * 0.45);
+    // Four western shells seen from Pole A and the crosswalk. The recorded
+    // wall lines and maximum roof elevations remain the reference planes.
+    const shop = block.osmId === 254607811,
+      hall = block.osmId === 254607808;
+    const cafe = block.osmId === 254607807,
+      office = block.osmId === 254607812;
+    const west = shop || hall || cafe || office;
+    const accent = new T.Color(
+      shop ? "#37534d" : cafe ? "#803d2a" : office ? "#615246" : "#41434a",
+    );
+    if (west) {
+      stone.set(
+        shop ? "#d2b998" : cafe ? "#a66f55" : office ? "#e8ddc2" : "#bcb5a7",
+      );
+      glass.set(shop ? "#455350" : cafe ? "#394445" : "#525960");
+    }
+    const roof = h - (shop ? 2.2 : cafe ? 1.6 : office ? 2.7 : 0);
     add(
       new T.ExtrudeGeometry(shape, {
-        depth: h - 0.55,
+        depth: roof - 0.55,
         bevelEnabled: false,
       }).rotateX(-Math.PI / 2),
       stone,
@@ -85,7 +103,7 @@ function buildings() {
     add(
       new T.ExtrudeGeometry(shape, { depth: 0.48, bevelEnabled: false })
         .rotateX(-Math.PI / 2)
-        .translate(0, h - 1, 0),
+        .translate(0, roof - 1, 0),
       new T.Color("#9c9890").multiplyScalar(0.76 + random() * 0.26),
     );
     for (let i = 0; i < block.ringFt.length; i++) {
@@ -99,14 +117,145 @@ function buildings() {
         w: number,
         height: number,
         depth: number,
+        offset = 0,
       ) =>
         new T.BoxGeometry(w, height, depth)
+          .translate(0, 0, offset)
           .rotateY(Math.atan2(b - y, a - x))
           .translate(
             x + ((a - x) * s) / length,
             z,
             -y - ((b - y) * s) / length,
           );
+      if (west) {
+        // Advance the original pane sequence so other blocks keep their colours.
+        if (length >= 14)
+          for (let j = 1; j <= Math.floor((length - 5) / 7); j++)
+            if (j % 5) random();
+        // These rings run clockwise. Outward is local negative Z.
+        const face = (
+          s: number,
+          y: number,
+          w: number,
+          height: number,
+          depth: number,
+          color: T.Color,
+          shade = 1,
+          offset = 0,
+        ) =>
+          add(
+            panel(s, y, w, height, depth, offset),
+            color,
+            shade,
+            shade * 0.73,
+          );
+        const mid = length / 2;
+        const front = shop
+          ? i === 8
+          : cafe
+            ? i === 0
+            : office
+              ? i === 3
+              : i === 0;
+        const entry = front || (shop && i === 7);
+        const top = entry ? h : roof;
+        if (top > roof)
+          face(mid, (top + roof - 1) / 2, length, top - roof + 1, 1.05, stone);
+        face(mid, top - 0.36, length + 0.24, 0.72, 1.23, accent);
+        face(mid, top - 1, length, 0.54, 0.84, stone, 0.52);
+        if (!entry) face(mid, 0.64, length, 1.28, 0.7, accent, 0.62);
+        if (cafe || shop)
+          face(mid, top - 1.55, length, 0.25, 1.14, stone, 1.28);
+        if (length < 13) continue;
+        if (hall && !front) {
+          // Service wall with recessed joints facing the lot.
+          for (let s = 5; s < length; s += 17)
+            face(s, roof / 2, 0.62, roof - 2, 0.68, stone, 0.78);
+          continue;
+        }
+        const bays = Math.max(1, Math.floor((length - 4) / (hall ? 14 : 6)));
+        const step = (length - 4) / bays;
+        const door = entry ? Math.floor(bays * 0.45) : -1;
+        const lintel = hall ? 12 : 8.5;
+        for (let j = 0; j < bays; j++) {
+          const s = 2 + step * (j + 0.5);
+          if (hall && Math.abs(j - door) > 2) {
+            face(s, roof / 2, 0.8, roof - 2, 1.4, stone, 0.85);
+            continue;
+          }
+          if (!entry && ((j + 1) % 4 === 0 || j === 0)) continue;
+          const opening = j === door,
+            sill = opening ? 0.28 : 1.75;
+          const width = step - (office ? 1.65 : 0.65);
+          add(
+            panel(s, (sill + lintel) / 2, width, lintel - sill, 0.36),
+            glass.clone().multiplyScalar(0.63 + panes() * 0.86),
+            1.14,
+            0.19,
+            windows,
+          );
+          for (const sign of [-1, 1]) {
+            face(
+              s + (sign * width) / 2,
+              lintel / 2,
+              0.32,
+              lintel,
+              1.03,
+              stone,
+              0.9,
+            );
+            if (opening)
+              face(s + sign * 0.38, 3.7, 0.09, 1.9, 0.6, trim, 2.2, -0.34);
+          }
+          face(s, lintel - 1.25, width, 0.15, 0.52, accent);
+          if (opening) {
+            face(s, lintel / 2, 0.18, lintel, 0.6, accent);
+            face(s, 0.51, width, 0.42, 0.6, trim);
+          } else face(s, sill, width, 0.26, 0.97, stone);
+        }
+        face(mid, lintel + 0.32, length, 0.64, 0.98, stone, 0.68);
+        if (entry) {
+          const w = hall ? 5 * step : office ? step * 2.6 : length - 0.9;
+          const center = hall || office ? 2 + step * (door + 0.5) : mid;
+          const depth = shop ? 4.8 : 3.7;
+          face(center, lintel + 0.95, w, 1.14, depth, accent, 1, -depth * 0.45);
+          face(
+            center,
+            lintel + 1.56,
+            w + 0.15,
+            0.13,
+            depth + 0.25,
+            trim,
+            1.4,
+            -depth * 0.45,
+          );
+          face(
+            center,
+            lintel + 0.32,
+            w,
+            0.16,
+            depth,
+            accent,
+            0.3,
+            -depth * 0.45,
+          );
+          for (const sign of [-1, 1]) {
+            const x = center + sign * (w / 2 - 0.68);
+            face(
+              x,
+              lintel / 2,
+              0.64,
+              lintel + 0.72,
+              0.65,
+              accent,
+              0.75,
+              -depth * 0.82,
+            );
+            face(x, 1.5, 1.44, 3, 1.42, stone, 0.85, -depth * 0.82);
+          }
+        }
+        continue;
+      }
       add(
         panel(length / 2, h - 0.41, length + 0.35, 0.82, 0.88),
         trim,
