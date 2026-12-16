@@ -44,6 +44,7 @@ export async function loadSite() {
   const scenery = await surroundings;
   scenery.backdrop.add(approaches(scenery.aerial, materials));
   return {
+    materials,
     steel: materials.steel,
     paint: materials.white,
     base,

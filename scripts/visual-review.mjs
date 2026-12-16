@@ -11,6 +11,7 @@ if (
   ![
     "bench",
     "probes",
+    "crossing",
     "frames",
     "motion",
     "trial",
@@ -21,7 +22,7 @@ if (
   ].includes(task)
 )
   throw new Error(
-    "Usage: node scripts/visual-review.mjs LABEL [bench|probes|frames|motion|trial|details|presentation|cycle]",
+    "Usage: node scripts/visual-review.mjs LABEL [bench|probes|crossing|frames|motion|trial|details|presentation|cycle]",
   );
 const dir = "visual-review/" + label;
 await mkdir(dir, { recursive: true });
@@ -46,7 +47,22 @@ const browser = await chromium.launch(
 );
 const viewport = { width: 1480, height: 860 };
 const errors = [];
-async function open(view, options = "") {
+const assets = await readdir(outDir + "/assets");
+const hasSky = assets.some((file) => file.startsWith("kloofendal-"));
+const hasScan = ["aggregate-", "relief-"].every((prefix) =>
+  assets.some((file) => file.startsWith(prefix)),
+);
+const streetDetail =
+  task === "probes"
+    ? undefined
+    : hasSky
+      ? hasScan
+        ? "both"
+        : "sky"
+      : hasScan
+        ? "pavement"
+        : undefined;
+async function open(view, options = "", treatment) {
   const page = await browser.newPage({ viewport, deviceScaleFactor: 1 });
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (msg) => {
@@ -56,7 +72,21 @@ async function open(view, options = "") {
     if (source === url + "favicon.ico" && msg.text().includes("404")) return;
     errors.push(source + " " + msg.text());
   });
-  await page.addInitScript(() => {
+  if (task === "trial" && process.env.SAMPLE)
+    await page.route("**/relief-*.png", (route) => route.fulfill({ body: "" }));
+  if (task === "crossing" && treatment !== "both") {
+    // An undecodable response exercises the actual fallback. Allow the
+    // colour image through alone to check that relief is required too.
+    if (treatment !== "sky")
+      await page.route("**/kloofendal-*.webp", (route) =>
+        route.fulfill({ body: "" }),
+      );
+    if (treatment !== "pavement")
+      await page.route("**/relief-*.png", (route) =>
+        route.fulfill({ body: "" }),
+      );
+  }
+  await page.addInitScript((treatment) => {
     window.framesDrawn = 0;
     window.__THREE_DEVTOOLS__ = new EventTarget();
     window.__THREE_DEVTOOLS__.addEventListener("observe", ({ detail }) => {
@@ -72,6 +102,19 @@ async function open(view, options = "") {
           pole ??= scene.getObjectByName("proposed/pole/A");
           const reflections = pole.children.some((o) => o.material?.envMap);
           const atlas = !!column.material.lightMap;
+          if (treatment) {
+            const sky = scene.children.find(
+              (o) => o.material?.uniforms?.sunDir,
+            );
+            const road = scene.getObjectByName("shared/road").material;
+            if (
+              !!sky.material.uniforms.radiance !==
+                ["sky", "both"].includes(treatment) ||
+              road.customProgramCacheKey().includes("/aggregate/") !==
+                ["pavement", "both"].includes(treatment)
+            )
+              return;
+          }
           if (
             (atlas || !column.geometry.attributes.uv2) &&
             (reflections || !renderer.extensions.has("EXT_color_buffer_float"))
@@ -88,7 +131,7 @@ async function open(view, options = "") {
         obs.disconnect();
       }
     }).observe(document, { subtree: true, attributes: true, childList: true });
-  });
+  }, treatment);
   await page.goto(
     url + "?view=" + encodeURIComponent(view) + "&labels=off" + options,
   );
@@ -138,15 +181,22 @@ async function bench() {
     report.cold.push(sample);
     await page.close();
   }
-  const assets = await readdir(outDir + "/assets");
   report.optionalImageBytes = 0;
-  for (const file of assets.filter((f) => /\.(png|jpg)$/.test(f)))
-    report.optionalImageBytes += (await stat(outDir + "/assets/" + file)).size;
+  report.crossingBytes = 0;
+  for (const file of assets) {
+    if (/^(aggregate|relief|kloofendal)-/.test(file))
+      report.crossingBytes += (await stat(outDir + "/assets/" + file)).size;
+    else if (/\.(png|jpg)$/.test(file))
+      report.optionalImageBytes += (
+        await stat(outDir + "/assets/" + file)
+      ).size;
+  }
   report.offlineBytes = (await stat(outDir + "/SH249.html")).size;
   for (const mode of ["pan", "divider", "walk", "demo"]) {
     const page = await open(
       mode === "walk" ? "Channel" : "WB stop",
       mode === "divider" ? "&layout=split" : "",
+      streetDetail,
     );
     await page.waitForTimeout(1000);
     const count = await page.evaluate(() => window.framesDrawn);
@@ -476,11 +526,22 @@ async function details(page) {
 
 try {
   if (task === "bench" || task === "all") await bench();
-  if (task === "probes") {
+  if (task === "crossing") {
+    const { reviewCrossing } = await import("./crossing-review.mjs");
+    await reviewCrossing({ open, dir, click, tool });
+  } else if (task === "probes") {
     const { reviewProbes } = await import("./probe-review.mjs");
     await reviewProbes({ open, dir, browser, viewport, tool });
   } else if (task !== "bench") {
-    const page = await open("Channel");
+    const page = await open(
+      "Channel",
+      "",
+      task === "trial" && process.env.SAMPLE
+        ? hasSky
+          ? "sky"
+          : undefined
+        : streetDetail,
+    );
     // Optional local 2 m OpenGL normal map for an isolated road trial.
     if (task === "trial" && process.env.SAMPLE) {
       const src =

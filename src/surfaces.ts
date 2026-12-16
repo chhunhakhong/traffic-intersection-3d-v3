@@ -63,8 +63,7 @@ function uvWorld(mesh: T.Mesh, curb = false, angle = skew) {
   if (curb) geo.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
 }
 
-function warnings(group: T.Group) {
-  const mat = new T.MeshStandardMaterial({ color: "#edaf29", roughness: 0.75 });
+function warnings(group: T.Group, mat: T.MeshStandardMaterial) {
   const stud = new T.CylinderGeometry(0.006, 0.011, 0.005, 8);
   const total = pads.reduce(
     (n, p) => n + Math.floor(p.len * 6) * Math.floor(p.dep * 6),
@@ -175,7 +174,7 @@ export function ground(
     uvWorld(mesh, false, -Math.atan2(b[1] - a[1], b[0] - a[0]));
     proposed.add(mesh);
   }
-  warnings(proposed);
+  warnings(proposed, materials.pad);
 }
 
 // Preserve inner contours (including counters in O, A, D and R) during triangulation.

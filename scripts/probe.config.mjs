@@ -4,6 +4,7 @@ import { mergeConfig } from "vite";
 import config from "../vite.config.js";
 
 export default mergeConfig(config, {
+  mode: "procedural",
   base: "./",
   build: {
     outDir: "visual-review/probe-build",

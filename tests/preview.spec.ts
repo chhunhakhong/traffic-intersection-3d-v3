@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { test, expect } from "@playwright/test";
 import survey from "../data/trees.json" with { type: "json" };
 import type { Scene, Camera, InstancedMesh, Mesh, WebGLRenderer } from "three";
@@ -988,4 +989,77 @@ test("column lightmap covers each face only in matching daylight", async ({
   expect(await baked()).toEqual([false, true]);
   await click("Low sun");
   expect(await baked()).toEqual([true, false]);
+});
+
+test("the crossing shares one scan and falls back if its relief is missing", async ({
+  page,
+}) => {
+  test.setTimeout(120000);
+  test.skip(
+    !["aggregate.webp", "relief.png", "kloofendal.webp"].every((file) =>
+      existsSync("data/crossing/" + file),
+    ),
+    "Optional crossing pack absent",
+  );
+  const inspect = () =>
+    page.evaluate(() => {
+      if (!window.frame) return;
+      const { scene } = window.frame;
+      const sky = scene.children.find(
+        (o) =>
+          (
+            o as Mesh<
+              import("three").BufferGeometry,
+              import("three").ShaderMaterial
+            >
+          ).material?.uniforms?.sunDir,
+      ) as Mesh<import("three").BufferGeometry, import("three").ShaderMaterial>;
+      const surface = (id: string) =>
+        (
+          scene.getObjectByName(id) as Mesh<
+            import("three").BufferGeometry,
+            import("three").MeshStandardMaterial
+          >
+        ).material;
+      const scan = [
+        "shared/road",
+        "existing/curb",
+        "proposed/curb",
+        "existing/paint/white",
+        "proposed/paint/white",
+      ].map((id) =>
+        surface(id).customProgramCacheKey().includes("/aggregate/"),
+      );
+      return {
+        sky: sky.material.fragmentShader.includes("sampler2D radiance"),
+        width: sky.material.uniforms.radiance?.value.image.width,
+        scan,
+        shared:
+          surface("proposed/curb") === surface("existing/curb") &&
+          surface("proposed/paint/white") === surface("existing/paint/white"),
+        atlas: !!surface("shared/bridge/column").lightMap,
+      };
+    });
+  const full = {
+    sky: true,
+    width: 4096,
+    scan: Array(5).fill(true),
+    shared: true,
+    atlas: true,
+  };
+  await expect.poll(inspect, { timeout: 25000 }).toEqual(full);
+  const click = (name: string) =>
+    page.getByRole("button", { name, exact: true }).click();
+  await click("Tools");
+  await click("Low sun");
+  expect(await inspect()).toEqual({ ...full, sky: false, atlas: false });
+  await click("Low sun");
+  expect(await inspect()).toEqual(full);
+  await page.route("**/crossing/relief.png", (route) =>
+    route.fulfill({ body: "" }),
+  );
+  await page.goto("/?view=Channel&layout=split");
+  await expect
+    .poll(inspect, { timeout: 30000 })
+    .toEqual({ ...full, scan: Array(5).fill(false) });
 });

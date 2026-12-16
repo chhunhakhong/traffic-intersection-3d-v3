@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import south from "../data/southbound.json";
 import north from "../data/northbound.json";
@@ -418,7 +418,9 @@ function App() {
       viewer.current?.show(preview ? "existing" : mode);
     wasPreviewing.current = preview;
   }, [preview, mode]);
-  useEffect(() => {
+  // Accept movement keys in the same commit that enables the controls.
+  // A late texture upload can delay passive effects past the first keydown.
+  useLayoutEffect(() => {
     function release() {
       setPreview(false);
       viewer.current?.release();

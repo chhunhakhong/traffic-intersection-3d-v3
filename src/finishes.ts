@@ -279,6 +279,7 @@ export function finishes() {
   curb.vertexColors = true;
   return {
     steel: galvanized(),
+    pad: new T.MeshStandardMaterial({ color: "#edaf29", roughness: 0.75 }),
     road,
     grass: material(detail("grass"), "#819f5f", 1),
     curb,

@@ -1,3 +1,4 @@
+import { crossing } from "./crossing";
 import * as T from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { contacts, lighting, type Lighting } from "./lighting";
@@ -49,6 +50,10 @@ export function createViewer(
   scene.add(site.backdrop, site.base, site.existing, site.proposed, horizon);
   const lights = lighting(renderer, scene, site, draw);
   const { sky } = lights;
+  const detailPack =
+    import.meta.env.MODE === "procedural"
+      ? undefined
+      : crossing(lights, site.materials, draw);
   lights.set("day");
   const ortho = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 1300);
   const perspective = new T.PerspectiveCamera(45, 1, 0.05, 1000);
@@ -118,7 +123,8 @@ export function createViewer(
     animation = 0,
     transition = 0;
   function setLighting(preset: Lighting) {
-    lights.set(preset);
+    if (detailPack) detailPack.set(preset);
+    else lights.set(preset);
     simulation?.night(preset === "night");
     draw();
   }
@@ -162,6 +168,7 @@ export function createViewer(
     }
     for (const mesh of shading.foundations) mesh.visible = !photo;
     const street = camera === perspective && !photo;
+    if (street) detailPack?.load();
     lights.focus(street ? camera.position.x : undefined);
     if (mode === "split") {
       renderer.setScissorTest(true);
@@ -693,6 +700,7 @@ export function createViewer(
     }
     highlights.existing.dispose();
     highlights.proposed.dispose();
+    detailPack?.dispose();
     lights.dispose();
     renderer.dispose();
     host.replaceChildren();
@@ -726,7 +734,14 @@ export function createViewer(
     },
     screenshot(caption: string) {
       render();
-      saveScreenshot(renderer.domElement, mode, split, photo, caption);
+      saveScreenshot(
+        renderer.domElement,
+        mode,
+        split,
+        photo,
+        caption,
+        detailPack?.credits(),
+      );
     },
     show,
     toggleLabels,

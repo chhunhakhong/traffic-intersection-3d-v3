@@ -1,0 +1,200 @@
+import * as T from "three";
+import type { lighting, Lighting } from "./lighting";
+import { roadFt, type Finishes } from "./finishes";
+import skyShader from "./crossing-sky.glsl?raw";
+import concreteShader from "./crossing-concrete.glsl?raw";
+
+// Vite fingerprints local files, but a checkout without the optional pack
+// must build too. The standalone export and probe study skip this module.
+const urls = import.meta.glob<string>("../data/crossing/*.{webp,png}", {
+  query: "?url",
+  import: "default",
+  eager: true,
+});
+
+async function image(name: string, width: number, height = width) {
+  const url = urls["../data/crossing/" + name];
+  if (!url) return;
+  const source = new Image();
+  source.src = url;
+  try {
+    await source.decode();
+    if (source.naturalWidth === width && source.naturalHeight === height)
+      return source;
+  } catch {
+    // A partial deployment should still have the generated finishes.
+  }
+}
+
+// East and north in metres, centred on the southbound island.
+const crossingM = new T.Vector2(-78, 15);
+
+// Match the instanced warning domes in surfaces.ts. Shade their contact
+// on the plate only, fading before an individual stud becomes subpixel.
+function warnings(mat: T.MeshStandardMaterial, color: T.Texture) {
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.aggregateColor = { value: color };
+    shader.uniforms.crossingM = { value: crossingM };
+    shader.vertexShader =
+      `
+      uniform vec2 crossingM;
+      varying vec4 plate;
+      varying float weight;
+    ` +
+      shader.vertexShader.replace(
+        "#include <begin_vertex>",
+        `
+      #include <begin_vertex>
+      vec2 centre = instanceMatrix[3].xz * vec2(1.,-1.);
+      weight = 1. - smoothstep(17.,37.,distance(centre,crossingM));
+      // The unit box is scaled per pad. Dome instances have unit scale.
+      vec2 size = vec2(length(instanceMatrix[0].xyz),length(instanceMatrix[2].xyz));
+      plate = vec4(position.xz * size,size);
+      if (length(instanceMatrix[1].xyz) > .05) weight = 0.;
+    `,
+      );
+    shader.fragmentShader =
+      `
+      uniform sampler2D aggregateColor;
+      varying vec4 plate;
+      varying float weight;
+    ` +
+      shader.fragmentShader.replace(
+        "#include <roughnessmap_fragment>",
+        `
+      #include <roughnessmap_fragment>
+      float pitch = .3048 / 6.;
+      vec2 count = floor(plate.zw / pitch);
+      vec2 cell = plate.xy / pitch + .5 * (count - 1.);
+      vec2 nearest = clamp(floor(cell + .5),vec2(0.),count - 1.);
+      float radius = length(cell - nearest) * pitch;
+      vec2 edgeM = plate.zw * .5 - abs(plate.xy);
+      float rim = 1. - smoothstep(.0,.014,min(edgeM.x,edgeM.y));
+      float contact = 1. - smoothstep(.009,.019,radius);
+      float strength = weight * (1. - smoothstep(5.,12.,length(vViewPosition)));
+      float grain = texture2D(aggregateColor,plate.xy*.5).g;
+      diffuseColor.rgb *= 1. + strength * (clamp(grain-.23,-.2,.12) - .46*contact - .24*rim);
+      roughnessFactor = mix(roughnessFactor,.55 + .4*grain,strength);
+    `,
+      );
+  };
+  mat.needsUpdate = true;
+}
+
+// Extend the existing deck and shared gutter treatments. All conditions use
+// the same uniforms. Neither geometry nor the GLB materials need extra UVs.
+function concrete(m: Finishes, color: T.Texture, relief: T.Texture) {
+  warnings(m.pad, color);
+  const { west, south, width, height } = roadFt;
+  const bounds = new T.Vector4(west, south, width, height).multiplyScalar(
+    0.3048,
+  );
+  for (const [key, kind] of [
+    ["road", "ROAD"],
+    ["walk", "WALK"],
+    ["ramp", "WALK"],
+    ["curb", "CURB"],
+    ["white", "PAINT"],
+    ["contrast", "PAINT"],
+  ] as const) {
+    const mat = m[key];
+    const previous = mat.onBeforeCompile;
+    const cache = mat.customProgramCacheKey();
+    mat.customProgramCacheKey = () => cache + "/aggregate/" + kind;
+    mat.onBeforeCompile = (shader, renderer) => {
+      previous.call(mat, shader, renderer);
+      shader.uniforms.aggregateColor = { value: color };
+      shader.uniforms.siteBoundsM = { value: bounds };
+      shader.uniforms.crossingM = { value: crossingM };
+      shader.uniforms.aggregateRelief = { value: relief };
+      shader.fragmentShader =
+        `#define CROSSING_${kind}
+         uniform sampler2D aggregateColor, aggregateRelief;
+         uniform vec4 siteBoundsM;
+         uniform vec2 crossingM;
+        ` +
+        shader.fragmentShader.replace(
+          "#include <normal_fragment_maps>",
+          concreteShader,
+        );
+    };
+    mat.needsUpdate = true;
+  }
+}
+
+export function crossing(
+  lights: ReturnType<typeof lighting>,
+  materials: Finishes,
+  draw: () => void,
+) {
+  const sky = lights.sky.material;
+  const original = sky.fragmentShader;
+  let preset: Lighting = "day";
+  let started = false,
+    disposed = false,
+    hasConcrete = false;
+  const maps: T.Texture[] = [];
+  function texture(source: HTMLImageElement) {
+    const t = new T.Texture(source);
+    t.wrapS = T.RepeatWrapping;
+    t.needsUpdate = true;
+    maps.push(t);
+    return t;
+  }
+  function set(next: Lighting) {
+    preset = next;
+    const fragment =
+      next === "day" && sky.uniforms.radiance ? skyShader : original;
+    if (sky.fragmentShader !== fragment) {
+      sky.fragmentShader = fragment;
+      sky.needsUpdate = true;
+    }
+    // The existing PMREM capture sees the same shader as the camera.
+    lights.set(next);
+  }
+  async function load() {
+    if (started || disposed) return;
+    started = true;
+    const [dome, color, relief] = await Promise.all([
+      image("kloofendal.webp", 4096, 1024),
+      image("aggregate.webp", 1024),
+      image("relief.png", 1024),
+    ]);
+    if (disposed) return;
+    if (color && relief) {
+      const a = texture(color),
+        b = texture(relief);
+      a.colorSpace = T.SRGBColorSpace;
+      a.wrapT = b.wrapT = T.RepeatWrapping;
+      a.anisotropy = b.anisotropy = 4;
+      concrete(materials, a, b);
+      hasConcrete = true;
+    }
+    if (dome) {
+      const map = texture(dome);
+      map.minFilter = T.LinearFilter;
+      map.generateMipmaps = false;
+      sky.uniforms.radiance = { value: map };
+      if (preset === "day") set(preset);
+    }
+    if (maps.length) draw();
+  }
+  return {
+    load() {
+      if (!started) void load();
+    },
+    set,
+    credits() {
+      return [
+        ...(sky.fragmentShader === skyShader
+          ? ["Sky · Greg Zaal and Jarod Guest"]
+          : []),
+        ...(hasConcrete ? ["Concrete · Rob Tuytel"] : []),
+      ];
+    },
+    dispose() {
+      disposed = true;
+      for (const map of maps) map.dispose();
+    },
+  };
+}

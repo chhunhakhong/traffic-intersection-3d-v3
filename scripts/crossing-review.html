@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <title>SH 249 · Crossing study</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      background: #101e2b;
+      color: #e4edf4;
+      font: 15px/1.4 system-ui;
+    }
+    body {
+      max-width: 1480px;
+      margin: 16px auto;
+      padding: 0 24px;
+    }
+    h1 {
+      font-size: 20px;
+    }
+    nav {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    a,
+    b {
+      color: #ffca69;
+    }
+    button,
+    select {
+      background: #1d3448;
+      border: 1px solid #476075;
+      border-radius: 6px;
+      padding: 6px 12px;
+      font: inherit;
+      color: inherit;
+      cursor: pointer;
+    }
+    button[aria-pressed="true"] {
+      background: #ffca69;
+      color: #101e2b;
+    }
+    img {
+      display: block;
+      max-width: 100%;
+      width: min(1480px, calc((100vh - 210px) * 1480 / 829));
+      margin: 16px auto;
+    }
+    input {
+      width: 220px;
+      accent-color: #ffca69;
+    }
+    footer {
+      font-size: 13px;
+      color: #bbcfdd;
+    }
+  </style>
+  <h1><b>SH 249</b> &nbsp; Southbound crossing in daylight</h1>
+  <nav>
+    <select aria-label="Camera">
+      <option value="channel">Channel</option>
+      <option value="existing">Channel · Existing</option>
+      <option value="crosswalk">Crosswalk</option>
+      <option value="compare">WB stop · Compare</option>
+      <option value="walk">Walk to island</option>
+    </select>
+    <button data-mode="fallback">Procedural</button>
+    <button data-mode="sky">Sky only</button>
+    <button data-mode="pavement">Pavement only</button>
+    <button data-mode="both">Combined</button>
+    <span hidden>
+      <button id="play">Play</button>
+      <input aria-label="Walk time" type="range" min="0" max="32" value="16" />
+      <output></output>
+    </span>
+    <a href="shots.json">Cameras and startup</a>
+  </nav>
+  <a id="full"><img alt="Crossing comparison" /></a>
+  <footer>
+    Open the image at full size to inspect the curb, groove direction and paint
+    finish. Walk samples are spaced half a second apart. <br />Independent
+    illustration · TxDOT 0720-03-153 · ©
+    <a href="https://www.openstreetmap.org/copyright"
+      >OpenStreetMap contributors</a
+    >
+    · USGS · USDA · Poly Haven CC0 · Greg Zaal, Jarod Guest and Rob Tuytel
+  </footer>
+  <script>
+    const view = document.querySelector("select"),
+      seek = document.querySelector("input"),
+      play = document.querySelector("#play"),
+      buttons = document.querySelectorAll("[data-mode]");
+    let mode = "both",
+      timer;
+    function show() {
+      const walk = view.value === "walk";
+      document.querySelector("span").hidden = !walk;
+      if (walk && !["both", "fallback"].includes(mode)) mode = "both";
+      for (const b of buttons) {
+        b.hidden = walk && !["both", "fallback"].includes(b.dataset.mode);
+        b.setAttribute("aria-pressed", String(b.dataset.mode === mode));
+      }
+      document.querySelector("output").textContent = seek.value / 2 + " s";
+      const file = walk
+        ? "walk-" + seek.value + "-" + mode + ".jpg"
+        : view.value + "-" + mode + ".png";
+      document.querySelector("#full").href = document.querySelector("img").src =
+        file;
+    }
+    function stop() {
+      clearInterval(timer);
+      timer = null;
+      play.textContent = "Play";
+    }
+    view.onchange = seek.oninput = () => {
+      stop();
+      show();
+    };
+    play.onclick = () => {
+      if (timer) return stop();
+      if (seek.value === seek.max) seek.value = 0;
+      show();
+      play.textContent = "Pause";
+      timer = setInterval(() => {
+        seek.stepUp();
+        show();
+        if (seek.value === seek.max) stop();
+      }, 500);
+    };
+    for (const b of buttons)
+      b.onclick = () => {
+        mode = b.dataset.mode;
+        show();
+      };
+    show();
+  </script>
+</html>

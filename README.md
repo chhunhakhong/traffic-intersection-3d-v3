@@ -56,6 +56,8 @@ The viewer and all downloads update together after each successful GitHub Pages 
 
 This Three.js and React viewer uses [selected plan sheets](data/reference/SH249_Select_Sheets.pdf) from TxDOT project **0720-03-153**, USGS elevation summaries, USDA aerial imagery, [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) and two Mapillary photos by graharg.
 
+Street views in the web edition load an optional 5.34 MB [Poly Haven texture pack](SOURCE_DATA.md#southbound-crossing-textures) from the same host. Look at Channel and Crosswalk for the daylight sky and scanned concrete. The offline HTML uses the generated sky and surfaces. To see the additional detail offline, serve the entire built `dist/` folder locally with `npm run preview`.
+
 Read the [source notes and credits](SOURCE_DATA.md), [modeling assumptions](ASSUMPTIONS.md) and [Three.js photorealism plan](VISUAL_PLAN.md).
 
 ## For developers
