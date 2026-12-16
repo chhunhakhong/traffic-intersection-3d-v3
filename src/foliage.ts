@@ -1,4 +1,4 @@
-import { shrubs } from "./westLots";
+import { shrubs } from "./roadsideLots";
 import * as T from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import survey from "../data/trees.json";
@@ -162,6 +162,46 @@ function westGroves() {
   return trees;
 }
 
+// Street-only layers behind the two northbound corners. The nearby
+// groups stay on shared turf. The stands beyond the drawing avoid the
+// approaches, the bridge banks and the recorded building envelopes.
+const planted = corridors.filter(
+  (r) => r.id.endsWith("-nb") || r.id === "east",
+);
+function eastGroves() {
+  const trees: Tree[] = [
+    { x: 214, y: 124, h: 25, r: 10 },
+    { x: 302, y: 146, h: 34, r: 13 },
+    { x: 332, y: 131, h: 21, r: 9 },
+    { x: 411, y: 151, h: 42, r: 13 },
+    { x: 480, y: 108, h: 25, r: 10 },
+    { x: 502, y: 118, h: 22, r: 9 },
+    { x: 361, y: -83, h: 21, r: 9 },
+    { x: 388, y: -123, h: 29, r: 11 },
+    { x: 402, y: -143, h: 19, r: 9 },
+    { x: 464, y: -84, h: 32, r: 11 },
+    { x: 515, y: -63, h: 24, r: 8 },
+  ];
+  const random = randomSequence(973);
+  for (const road of planted) {
+    const start = road.horizontal ? 410 : 290;
+    for (let i = 0; i < 86; i++) {
+      const { x, y, radius } = road.section(
+        start + random() * (road.length - start),
+      );
+      const h = i % 3 === 0 ? 8 + random() * 13 : 24 + random() * 45;
+      const r = h * (0.25 + random() * 0.28);
+      const offset =
+        (i % 2 ? 1 : -1) * (radius + 20 + r * 1.4 + random() * 101);
+      const east = road.horizontal ? x : x + offset;
+      const north = road.horizontal ? y + offset : y;
+      if (clearOfRoads(east, north, r + 10))
+        trees.push({ x: east, y: north, r, h });
+    }
+  }
+  return trees;
+}
+
 export function foliage(map: T.Texture, fallback: T.Group, street: T.Group) {
   const random = randomSequence(99);
   const leaves = new T.MeshLambertMaterial({
@@ -203,8 +243,8 @@ export function foliage(map: T.Texture, fallback: T.Group, street: T.Group) {
   const measured = new T.Group();
   fallback.visible = false;
   fallback.parent!.add(measured);
-  // Keep the existing horizon elsewhere. Remove its west-facing cutouts
-  // where the new three-dimensional stands would overlap them.
+  // Keep the fallback horizon outside the new stands, clearing the
+  // foreground along the northbound frontage and Spring Cypress.
   const horizon = street.getObjectByName(
     "illustrative/trees/horizon",
   ) as T.InstancedMesh;
@@ -215,6 +255,7 @@ export function foliage(map: T.Texture, fallback: T.Group, street: T.Group) {
     horizon.getMatrixAt(i, matrix);
     const { x, z } = new T.Vector3().setFromMatrixPosition(matrix);
     if (x < -180 && Math.abs(z) < 108) continue;
+    if (planted.some((r) => r.clearance(x / ft, -z / ft) < 290)) continue;
     horizon.getColorAt(i, color);
     horizon.setColorAt(count, color);
     horizon.setMatrixAt(count++, matrix);
@@ -222,16 +263,24 @@ export function foliage(map: T.Texture, fallback: T.Group, street: T.Group) {
   horizon.count = count;
   horizon.instanceColor!.needsUpdate =
     horizon.instanceMatrix.needsUpdate = true;
-  const groves = [...westGroves(), ...shrubs()];
-  for (const distant of [false, true])
+  const beds = shrubs();
+  const west = [...westGroves(), ...beds.filter((t) => t.x < 0)];
+  const east = [...eastGroves(), ...beds.filter((t) => t.x > 0)];
+  const distantForms = [form(false, true), form(true, true)];
+  // Keep opposite stands in separate batches for frustum culling.
+  for (const [prefix, group] of [
+    ["shared/trees/", survey.trees],
+    ["illustrative/trees/west/", west],
+    ["illustrative/trees/east/", east],
+  ] as const)
     for (const pine of [false, true]) {
-      const trees = (distant ? groves : survey.trees).filter(
-        (t) => t.h / t.r > 2.85 === pine,
-      );
-      const { crown, trunkMesh } = form(pine, distant);
+      const distant = group !== survey.trees;
+      const trees = group.filter((t) => t.h / t.r > 2.85 === pine);
+      const { crown, trunkMesh } = distant
+        ? distantForms[Number(pine)]
+        : form(pine, false);
       const crowns = new T.InstancedMesh(crown, leaves, trees.length);
       const trunks = new T.InstancedMesh(trunkMesh, bark, trees.length);
-      const prefix = distant ? "illustrative/trees/west/" : "shared/trees/";
       const kind = pine ? "pine" : "broadleaf";
       crowns.name = prefix + "crowns/" + kind;
       trunks.name = prefix + "wood/" + kind;
@@ -254,5 +303,5 @@ export function foliage(map: T.Texture, fallback: T.Group, street: T.Group) {
       }
       (distant ? street : measured).add(crowns, trunks);
     }
-  return [...survey.trees, ...groves];
+  return [...survey.trees, ...west, ...east];
 }

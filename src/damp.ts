@@ -61,7 +61,11 @@ export function dampPavement(renderer: T.WebGLRenderer, m: Finishes) {
           // Compress the solar peak already represented by direct sun.
           reflected *= min(1.,1.18/max(.001,max(reflected.r,max(reflected.g,reflected.b))));
           float fresnel=.02+${paint ? ".13" : ".4"}*pow(grazing,4.);
-          outgoingLight-=.54*film*reflectedLight.directSpecular;
+          // Roll off the sun lobe before mixing in the sky. A fixed
+          // reduction still clips across dashed guides at the WB stop.
+          vec3 spec=reflectedLight.directSpecular;
+          float peak=max(spec.r,max(spec.g,spec.b));
+          outgoingLight-=spec*(1.-(1.-.54*film)/(1.+peak*film*1.28));
           outgoingLight=mix(outgoingLight,reflected,film*fresnel);
         }
         #include <opaque_fragment>

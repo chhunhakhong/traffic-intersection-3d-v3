@@ -29,6 +29,15 @@ export function shrubs() {
     [-553, -96, -3, -0.2, 14],
     [-640, 37, -3, 0.2, 13],
     [-719, -118, -3, 0, 10],
+    // Northbound lots. Break the low beds at the storefronts.
+    [236, 112, 2.8, -0.2, 9],
+    [278, 98, 3, 0.6, 6],
+    [355, 101, 3, 0.2, 8],
+    [436, 132, 3, 0, 11],
+    [354, -110, 1.4, -2.2, 7],
+    [404, -181, 1.5, -2.4, 10],
+    [467, -120, 2.8, 0.4, 8],
+    [388, -57, 3, 0.35, 8],
   ]) {
     for (let i = 0; i < count; i++) {
       const h = 2 + random() * 2.7;
@@ -176,8 +185,8 @@ function grasses(street: T.Group) {
       "#include <normal_fragment_begin>\n normal *= faceDirection;",
     );
   };
-  const batch = new T.InstancedMesh(geometry, blades, 4800);
-  batch.name = "illustrative/west/grass";
+  const batch = new T.InstancedMesh(geometry, blades, 8000);
+  batch.name = "illustrative/lots/grass";
   const obj = new T.Object3D();
   let count = 0;
   const tint = new T.Color();
@@ -213,15 +222,20 @@ function grasses(street: T.Group) {
       const { x, y, radius } = west.section(15 + random() * 325);
       plant(x, y + side * (radius + 4 + random() * 7), 0.085);
     }
+  for (let i = 0; i < 1600; i++) {
+    plant(229 + random() * 66, 95 + random() * 28, 0.154);
+    const x = 344 + random() * 113;
+    plant(x, -76 - random() * Math.min(90, 39 + (x - 344) * 1.5), 0.154);
+  }
   batch.count = count;
   street.add(batch);
 }
 
-// Cache a directional projection for the western ground outside the main
+// Cache a directional projection for the ground on both approaches outside the main
 // shadow cameras. Never add equipment, paint or either pavement to this map.
-export function westLots(site: Site, trees: Tree[]) {
+export function roadsideLots(site: Site, trees: Tree[]) {
   const canvas = document.createElement("canvas");
-  canvas.width = 2048;
+  canvas.width = 4096;
   canvas.height = 1024;
   const ctx = canvas.getContext("2d")!;
   const mask = new T.CanvasTexture(canvas);
@@ -251,37 +265,37 @@ export function westLots(site: Site, trees: Tree[]) {
     const grass = mat === site.materials.grass || mat === verge;
     const road = mat === extension;
     mat.customProgramCacheKey = () =>
-      key + "/west/" + grass + "/" + road + "/" + (mat === blend);
+      key + "/lots/" + grass + "/" + road + "/" + (mat === blend);
     mat.onBeforeCompile = (shader, gl) => {
       previous.call(mat, shader, gl);
-      shader.uniforms.westShade = { value: mask };
+      shader.uniforms.lotShade = { value: mask };
       shader.vertexShader =
-        "varying vec2 westUV;\n" +
+        "varying vec2 lotUV;\n" +
         shader.vertexShader.replace(
           "#include <begin_vertex>",
           `
         #include <begin_vertex>
-        vec3 pWest=(modelMatrix*vec4(position,1.)).xyz/.3048;
-        westUV=vec2(1.+pWest.x/1024.,.5-pWest.z/512.);
+        vec3 lotPosition=(modelMatrix*vec4(position,1.)).xyz/.3048;
+        lotUV=vec2(.5+lotPosition.x/2048.,.5-lotPosition.z/512.);
       `,
         );
       shader.fragmentShader =
-        "varying vec2 westUV; uniform sampler2D westShade;\n" +
+        "varying vec2 lotUV; uniform sampler2D lotShade;\n" +
         shader.fragmentShader.replace(
           "#include <map_fragment>",
           `
         #include <map_fragment>
         #ifdef USE_FOG
-          vec2 border=min(westUV,1.-westUV);
+          vec2 border=min(lotUV,1.-lotUV);
           float weight=smoothstep(.0,.055,min(border.x,border.y));
-          float shade=texture2D(westShade,westUV).r*weight;
+          float shade=texture2D(lotShade,lotUV).r*weight;
           diffuseColor.rgb*=1.-shade*vec3(.68,.62,.54);
           ${
             mat === blend
               ? `
           // Hold turf detail almost to the west limit at street height.
-          float westEdge=smoothstep(-400.,-393.,(westUV.x-1.)*1024.);
-          float northLot=smoothstep(24.,40.,(westUV.y-.5)*512.);
+          float westEdge=smoothstep(-400.,-393.,(lotUV.x-.5)*2048.);
+          float northLot=smoothstep(24.,40.,(lotUV.y-.5)*512.);
           diffuseColor.a*=mix(1.,.17+.83*(1.-westEdge),northLot);
           `
               : ""
@@ -290,7 +304,7 @@ export function westLots(site: Site, trees: Tree[]) {
             road
               ? `
           // Subtle longitudinal wear on the unmarked west extension only.
-          vec2 feet=(westUV-vec2(1.,.5))*vec2(1024.,512.);
+          vec2 feet=(lotUV-.5)*vec2(2048.,512.);
           float crown=abs(feet.y+25.-.056*(feet.x+400.));
           float west=smoothstep(400.,460.,-feet.x)*(1.-smoothstep(42.,47.,crown));
           float wheel=abs(abs(mod(crown,11.7)-5.85)-2.65);
@@ -319,14 +333,13 @@ export function westLots(site: Site, trees: Tree[]) {
     shops.update(preset, sun);
     ctx.setTransform(2, 0, 0, -2, 2048, 512);
     ctx.fillStyle = "black";
-    ctx.fillRect(-1024, -256, 1024, 512);
+    ctx.fillRect(-1024, -256, 2048, 512);
     mask.needsUpdate = true;
     if (preset === "night") return;
     const dx = -sun.x / sun.y,
       dy = sun.z / sun.y;
     ctx.fillStyle = "white";
     for (const { ringFt: ring, heightFt: h } of blocks.buildings) {
-      if (ring[0][0] > 0) continue;
       for (const [i, [x, y]] of ring.entries()) {
         const [a, b] = ring[(i + 1) % ring.length];
         ctx.beginPath();
@@ -361,7 +374,7 @@ export function westLots(site: Site, trees: Tree[]) {
     const random = randomSequence(691);
     ctx.strokeStyle = "#bbb";
     for (const { x, y, r, h } of trees) {
-      if (x > 0 || x < -1080) continue;
+      if (Math.abs(x) > 1080 || Math.abs(y) > 360) continue;
       ctx.lineWidth = r * 0.085;
       ctx.beginPath();
       ctx.moveTo(x, y);

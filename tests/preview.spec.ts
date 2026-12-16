@@ -1124,7 +1124,84 @@ test("the crossing shares one scan and falls back if its relief is missing", asy
     .toEqual({ ...full, scan: Array(5).fill(false) });
 });
 
-test("the west approach shares one branch atlas and tolerates a missing pack", async ({
+test("the northbound median shows aggregate and tactile contacts only in street review", async ({
+  page,
+}) => {
+  test.setTimeout(90000);
+  test.skip(
+    !["aggregate.webp", "relief.png"].every((name) =>
+      existsSync("data/crossing/" + name),
+    ),
+    "Optional scan absent",
+  );
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  // Look down the sheet 41 walk at pad 18. Sample the shadowed interior
+  // separately from the surrounding ramp so a missing stud pattern fails.
+  await page.goto("/?view=NB+walk&pose=76,1.65,-6,76.7,0,-4.14,1&labels=off");
+  await page.waitForFunction(() =>
+    window.frame?.scene.getObjectByName("illustrative/shared/trim"),
+  );
+  const sample = await page.evaluate(() => {
+    const { scene, camera, renderer } = window.frame;
+    const road = scene.getObjectByName("shared/road") as Mesh;
+    const uniforms = (
+      renderer.properties.get(road.material as import("three").Material) as {
+        uniforms: Record<string, import("three").IUniform>;
+      }
+    ).uniforms;
+    const active = uniforms.streetFinish;
+    const centre = scene
+      .getObjectByName("proposed/pad/18")!
+      .position.clone()
+      .project(camera);
+    const gl = renderer.getContext();
+    const read = (x: number, y: number) => {
+      const data = new Uint8Array(64 * 24 * 4);
+      gl.readPixels(
+        Math.round(((1 + x) * gl.drawingBufferWidth) / 2) - 32,
+        Math.round(((1 + y) * gl.drawingBufferHeight) / 2) - 12,
+        64,
+        24,
+        gl.RGBA,
+        gl.UNSIGNED_BYTE,
+        data,
+      );
+      return data;
+    };
+    const render = () => {
+      renderer.render(scene, camera);
+      return [read(centre.x, centre.y), read(0, 0.48)];
+    };
+    const enabled = active.value;
+    active.value = 0;
+    const before = render();
+    active.value = enabled;
+    const change = render().map(
+      (pixels, i) =>
+        pixels.reduce((sum, v, j) => sum + Math.abs(v - before[i][j]), 0) /
+        (64 * 24 * 3),
+    );
+    return { enabled, change };
+  });
+  expect(sample.enabled).toBe(1);
+  for (const delta of sample.change) expect(delta).toBeGreaterThan(1);
+  for (const name of ["changes", "Overview"]) {
+    await page.getByRole("button", { name, exact: true }).click();
+    expect(
+      await page.evaluate(() => {
+        const { scene, renderer } = window.frame;
+        const road = scene.getObjectByName("shared/road") as Mesh;
+        return (
+          renderer.properties.get(
+            road.material as import("three").Material,
+          ) as { uniforms: Record<string, import("three").IUniform> }
+        ).uniforms.streetFinish.value;
+      }),
+    ).toBe(0);
+  }
+});
+
+test("both approaches share one branch atlas and tolerate a missing pack", async ({
   page,
 }) => {
   test.setTimeout(90000);
@@ -1159,6 +1236,9 @@ test("the west approach shares one branch atlas and tolerates a missing pack", a
         maps: maps.size,
         count,
         lots: !!scene.getObjectByName("illustrative/west/lots"),
+        east: !!scene.getObjectByName(
+          "illustrative/trees/east/crowns/broadleaf",
+        ),
         reflections: (
           (scene.getObjectByName("shared/buildings/glass") as Mesh)
             .material as import("three").Material
@@ -1173,6 +1253,7 @@ test("the west approach shares one branch atlas and tolerates a missing pack", a
     maps: 1,
     count: 80,
     lots: true,
+    east: true,
     reflections: true,
     edges: true,
   };
@@ -1210,6 +1291,7 @@ test("the west approach shares one branch atlas and tolerates a missing pack", a
     maps: 1,
     count: 80,
     lots: false,
+    east: false,
     reflections: false,
     edges: false,
   });

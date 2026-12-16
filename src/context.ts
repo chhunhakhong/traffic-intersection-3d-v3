@@ -37,6 +37,43 @@ export async function context() {
   return { backdrop: group, aerial: plane, street, trees, canopies };
 }
 
+// Generic frontage treatments for the nearest blocks. Entries are edge
+// indices on clockwise OSM rings. Heights and offsets are in plan feet.
+const frontages = new Map([
+  [
+    254607811,
+    { style: "shop", entries: [7, 8], wall: "#d2b998", trim: "#37534d" },
+  ],
+  [
+    254607808,
+    { style: "hall", entries: [0], wall: "#bcb5a7", trim: "#41434a" },
+  ],
+  [
+    254607807,
+    { style: "cafe", entries: [0], wall: "#a66f55", trim: "#803d2a" },
+  ],
+  [
+    254607812,
+    { style: "office", entries: [3], wall: "#e8ddc2", trim: "#615246" },
+  ],
+  [
+    914467661,
+    { style: "shop", entries: [2], wall: "#c89b75", trim: "#564039" },
+  ],
+  [
+    678202816,
+    { style: "office", entries: [2], wall: "#ccc2a9", trim: "#455659" },
+  ],
+  [
+    914467657,
+    { style: "hall", entries: [6, 15], wall: "#d3c9b7", trim: "#495861" },
+  ],
+  [
+    914467658,
+    { style: "cafe", entries: [0], wall: "#b28767", trim: "#594834" },
+  ],
+]);
+
 // Batch all shells, trim and windows into two material batches in plan feet.
 function buildings() {
   const random = randomSequence(413);
@@ -81,20 +118,14 @@ function buildings() {
       0.32 + random() * 0.19,
     );
     const glass = new T.Color("#526876").multiplyScalar(0.76 + random() * 0.45);
-    // Four western shells seen from Pole A and the crosswalk. The recorded
-    // wall lines and maximum roof elevations remain the reference planes.
-    const shop = block.osmId === 254607811,
-      hall = block.osmId === 254607808;
-    const cafe = block.osmId === 254607807,
-      office = block.osmId === 254607812;
-    const west = shop || hall || cafe || office;
-    const accent = new T.Color(
-      shop ? "#37534d" : cafe ? "#803d2a" : office ? "#615246" : "#41434a",
-    );
-    if (west) {
-      stone.set(
-        shop ? "#d2b998" : cafe ? "#a66f55" : office ? "#e8ddc2" : "#bcb5a7",
-      );
+    const facade = frontages.get(block.osmId);
+    const shop = facade?.style === "shop",
+      hall = facade?.style === "hall";
+    const cafe = facade?.style === "cafe",
+      office = facade?.style === "office";
+    const accent = new T.Color(facade?.trim);
+    if (facade) {
+      stone.set(facade.wall);
       glass.set(shop ? "#455350" : cafe ? "#394445" : "#525960");
     }
     const roof = h - (shop ? 2.2 : cafe ? 1.6 : office ? 2.7 : 0);
@@ -134,7 +165,7 @@ function buildings() {
             z,
             -y - ((b - y) * s) / length,
           );
-      if (west) {
+      if (facade) {
         // Advance the original pane sequence so other blocks keep their colours.
         if (length >= 14)
           for (let j = 1; j <= Math.floor((length - 5) / 7); j++)
@@ -157,14 +188,7 @@ function buildings() {
             shade * 0.73,
           );
         const mid = length / 2;
-        const front = shop
-          ? i === 8
-          : cafe
-            ? i === 0
-            : office
-              ? i === 3
-              : i === 0;
-        const entry = front || (shop && i === 7);
+        const entry = facade.entries.includes(i);
         const top = entry ? h : roof;
         if (top > roof)
           face(mid, (top + roof - 1) / 2, length, top - roof + 1, 1.05, stone);
@@ -174,7 +198,7 @@ function buildings() {
         if (cafe || shop)
           face(mid, top - 1.55, length, 0.25, 1.14, stone, 1.28);
         if (length < 13) continue;
-        if (hall && !front) {
+        if (hall && !entry) {
           // Service wall with recessed joints facing the lot.
           for (let s = 5; s < length; s += 17)
             face(s, roof / 2, 0.62, roof - 2, 0.68, stone, 0.78);
@@ -215,6 +239,18 @@ function buildings() {
               face(s + sign * 0.38, 3.7, 0.09, 1.9, 0.6, trim, 2.2, -0.34);
           }
           face(s, lintel - 1.25, width, 0.15, 0.52, accent);
+          if (hall && entry) {
+            // Divide the wide panes at the public end of the service wall.
+            for (const side of [-1, 1])
+              face(
+                s + (side * width) / 6,
+                (lintel + sill) / 2,
+                0.19,
+                lintel - sill,
+                0.54,
+                accent,
+              );
+          }
           if (opening) {
             face(s, lintel / 2, 0.18, lintel, 0.6, accent);
             face(s, 0.51, width, 0.42, 0.6, trim);
@@ -222,8 +258,13 @@ function buildings() {
         }
         face(mid, lintel + 0.32, length, 0.64, 0.98, stone, 0.68);
         if (entry) {
-          const w = hall ? 5 * step : office ? step * 2.6 : length - 0.9;
-          const center = hall || office ? 2 + step * (door + 0.5) : mid;
+          const w = hall
+            ? Math.min(5, bays) * step
+            : office
+              ? step * 2.6
+              : length - 0.9;
+          const center =
+            (hall && bays > 5) || office ? 2 + step * (door + 0.5) : mid;
           const depth = shop ? 4.8 : 3.7;
           // Share the actual soffit planes with the optional shadow pass.
           // Local X/Z are east/south in feet, as on the shell mesh.

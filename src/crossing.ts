@@ -3,10 +3,11 @@ import { presentation } from "./presentation";
 import { streetDetails, footings } from "./streetDetails";
 import { streetShadows } from "./streetShadows";
 import { daylight, nx, ny, nz } from "./daylight";
-import { westLots } from "./westLots";
+import { roadsideLots } from "./roadsideLots";
 import { foliage } from "./foliage";
 import type { Condition, loadSite } from "./site";
 import * as T from "three";
+import routes from "../data/demo.json";
 import type { lighting, Lighting } from "./lighting";
 import { roadFt, type Finishes } from "./finishes";
 import presentationSky from "./presentation-sky.glsl?raw";
@@ -39,18 +40,23 @@ async function image(name: string, width: number, height = width) {
   }
 }
 
-// East and north in metres, centred on the southbound island.
-const crossingM = new T.Vector2(-78, 15);
-
 // Match the instanced warning domes in surfaces.ts. Shade their contact
 // on the plate only, fading before an individual stud becomes subpixel.
-function warnings(mat: T.MeshStandardMaterial, color: T.Texture) {
-  mat.onBeforeCompile = (shader) => {
+function warnings(
+  mat: T.MeshStandardMaterial,
+  color: T.Texture,
+  active: T.IUniform<number>,
+) {
+  const previous = mat.onBeforeCompile;
+  const cache = mat.customProgramCacheKey();
+  mat.customProgramCacheKey = () => cache + "/plate";
+  mat.onBeforeCompile = (shader, gl) => {
+    previous.call(mat, shader, gl);
     shader.uniforms.aggregateColor = { value: color };
-    shader.uniforms.crossingM = { value: crossingM };
+    shader.uniforms.streetFinish = active;
     shader.vertexShader =
       `
-      uniform vec2 crossingM;
+      uniform float streetFinish;
       varying vec4 plate;
       varying float weight;
     ` +
@@ -58,12 +64,10 @@ function warnings(mat: T.MeshStandardMaterial, color: T.Texture) {
         "#include <begin_vertex>",
         `
       #include <begin_vertex>
-      vec2 centre = instanceMatrix[3].xz * vec2(1.,-1.);
-      weight = 1. - smoothstep(17.,37.,distance(centre,crossingM));
-      // The unit box is scaled per pad. Dome instances have unit scale.
+      // Only plates scale along X and Z. Both meshes have unit Y scale.
       vec2 size = vec2(length(instanceMatrix[0].xyz),length(instanceMatrix[2].xyz));
       plate = vec4(position.xz * size,size);
-      if (length(instanceMatrix[1].xyz) > .05) weight = 0.;
+      weight = streetFinish * step(.01,abs(size.x-size.y));
     `,
       );
     shader.fragmentShader =
@@ -96,8 +100,19 @@ function warnings(mat: T.MeshStandardMaterial, color: T.Texture) {
 
 // Extend the existing deck and shared gutter treatments. All conditions use
 // the same uniforms. Neither geometry nor the GLB materials need extra UVs.
-function concrete(m: Finishes, color: T.Texture, relief: T.Texture) {
-  warnings(m.pad, color);
+function concrete(
+  m: Finishes,
+  color: T.Texture,
+  relief: T.Texture,
+  active: T.IUniform<number>,
+) {
+  warnings(m.pad, color, active);
+  // Signed perpendicular distance in metres to each illustrative through
+  // path. The same wear lies beneath both layouts, even with traffic off.
+  const tracks = routes.roads.map(({ pathFt: [[x, y], [a, b]] }) => {
+    const n = new T.Vector2(y - b, a - x).normalize();
+    return new T.Vector3(n.x, n.y, -0.3048 * (x * n.x + y * n.y));
+  });
   const { west, south, width, height } = roadFt;
   const bounds = new T.Vector4(west, south, width, height).multiplyScalar(
     0.3048,
@@ -117,14 +132,16 @@ function concrete(m: Finishes, color: T.Texture, relief: T.Texture) {
     mat.onBeforeCompile = (shader, renderer) => {
       previous.call(mat, shader, renderer);
       shader.uniforms.aggregateColor = { value: color };
+      shader.uniforms.tracks = { value: tracks };
       shader.uniforms.siteBoundsM = { value: bounds };
-      shader.uniforms.crossingM = { value: crossingM };
+      shader.uniforms.streetFinish = active;
       shader.uniforms.aggregateRelief = { value: relief };
       shader.fragmentShader =
         `#define CROSSING_${kind}
          uniform sampler2D aggregateColor, aggregateRelief;
+         uniform vec3 tracks[${tracks.length}];
          uniform vec4 siteBoundsM;
-         uniform vec2 crossingM;
+         uniform float streetFinish;
         ` +
         shader.fragmentShader.replace(
           "#include <normal_fragment_maps>",
@@ -142,6 +159,7 @@ export function crossing(
   draw: () => void,
 ) {
   const sky = lights.sky.material;
+  const active = { value: 0 };
   const film = dampPavement(renderer, site.materials);
   const air = presentation(site);
   const finishBases = footings(site);
@@ -152,7 +170,7 @@ export function crossing(
     hasConcrete = false;
   let field: ReturnType<typeof daylight> | undefined;
   let actors: T.Group | undefined;
-  let lots: ReturnType<typeof westLots> | undefined;
+  let lots: ReturnType<typeof roadsideLots> | undefined;
   let trim: ReturnType<typeof streetDetails> | undefined;
   let shadows: ReturnType<typeof streetShadows> | undefined;
   const maps: T.Texture[] = [];
@@ -219,14 +237,14 @@ export function crossing(
       a.colorSpace = T.SRGBColorSpace;
       a.wrapT = b.wrapT = T.RepeatWrapping;
       a.anisotropy = b.anisotropy = 4;
-      concrete(site.materials, a, b);
+      concrete(site.materials, a, b, active);
       finishBases(a);
       hasConcrete = true;
     }
     if (branches) {
       const atlas = texture(branches);
       atlas.colorSpace = T.SRGBColorSpace;
-      lots = westLots(site, foliage(atlas, site.trees, site.street));
+      lots = roadsideLots(site, foliage(atlas, site.trees, site.street));
       maps.push(lots.mask, lots.reflection);
       if (!dome || preset === "low")
         lots.update(preset, sky.uniforms.sunDir.value);
@@ -250,6 +268,7 @@ export function crossing(
       shadows?.layout(condition);
     },
     focus(street: boolean, eye: T.Vector3, changes: boolean) {
+      active.value = Number(street && !changes);
       air.focus(eye, preset, street && !changes);
       trim?.(street && !changes);
       const day = street && preset === "day" && site.mainlanes.visible;

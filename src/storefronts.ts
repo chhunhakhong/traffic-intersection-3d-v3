@@ -85,7 +85,7 @@ export function storefronts(site: Site) {
           "#include <opaque_fragment>",
           `
         #ifdef USE_FOG
-        if(wallFt.x < -120. && wallFt.z < 255. && lotLight>0.){
+        if(lotLight>0.){
           float cover=0., shade=0.;
           for(int i=0;i<awningCentre.length();++i){
             vec3 q=wallFt-awningCentre[i];

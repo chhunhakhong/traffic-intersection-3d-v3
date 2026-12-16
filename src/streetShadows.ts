@@ -37,7 +37,7 @@ function receiver(
       uniform mat4 streetMatrix;
       uniform bool streetEnabled, trafficEnabled;
       uniform vec3 lampOrigin;
-      uniform float streetBias;
+      uniform float streetBias, lampWeight;
       #if NUM_SPOT_LIGHTS > 0
       float streetLamp(vec3 positionVS) {
         vec3 p = ((vec4(positionVS,1.)-viewMatrix[3])*viewMatrix).xyz;
@@ -51,7 +51,7 @@ function receiver(
                          +texture(streetDepth,q+vec3(-delta.y,delta.x,0.))
                          +texture(streetDepth,q+vec3(delta.y,-delta.x,0.)));
         if(trafficEnabled) lamp=min(lamp,texture(trafficDepth,q));
-        return mix(.16,1.,lamp);
+        return 1.-.84*lampWeight*(1.-lamp);
       }
       #endif
       float streetSun(float farSun, vec3 positionVS) {
@@ -113,6 +113,7 @@ export function streetShadows(
     streetDepth: { value: still[0].depthTexture },
     trafficDepth: { value: still[0].depthTexture },
     streetBias: { value: 0.038 },
+    lampWeight: { value: 0 },
     lampOrigin: { value: new T.Vector3() },
     streetMatrix: { value: new T.Matrix4() },
   };
@@ -229,11 +230,23 @@ export function streetShadows(
         ? moving.depthTexture
         : still[index].depthTexture;
       if (night) {
-        const nearest = lamps[condition].reduce((a, b) =>
-          position.distanceToSquared(a.position) <
-          position.distanceToSquared(b.position)
-            ? a
-            : b,
+        // Only one fixture has a depth map. Fade its occlusion at the
+        // bisector so changing cameras cannot flip a shadow in one frame.
+        let nearest = lamps[condition][0];
+        let first = Infinity,
+          second = Infinity;
+        for (const lamp of lamps[condition]) {
+          const distance = position.distanceTo(lamp.position);
+          if (distance < first) {
+            nearest = lamp;
+            second = first;
+            first = distance;
+          } else second = Math.min(second, distance);
+        }
+        uniforms.lampWeight.value = T.MathUtils.smoothstep(
+          second - first,
+          0,
+          4,
         );
         uniforms.lampOrigin.value.copy(nearest.position);
         down.position.copy(nearest.position);
