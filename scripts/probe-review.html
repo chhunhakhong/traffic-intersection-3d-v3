@@ -98,28 +98,58 @@
   <p id="note"></p>
   <script>
     const byId = (id) => document.getElementById(id);
+    // The wider daylight study uses the same controls and traffic clock.
+    const fullBridge = document.documentElement.dataset.study === "bridge";
     const view = byId("view"),
       seek = byId("seek"),
       play = byId("play");
+    if (fullBridge) {
+      document.querySelector("h1").textContent = "SH 249 · Bridge daylight";
+      const timings = document.querySelector("header a");
+      timings.href = "bake.json";
+      timings.textContent = "Bake";
+      for (const [name, label] of [
+        ["side", "North row"],
+        ["existing", "Existing · Opening"],
+        ["split", "Compare · Bridge"],
+      ])
+        view.add(new Option(label, name));
+      const before = document.querySelector('[data-mode="accepted"]');
+      before.dataset.mode = "before";
+      before.textContent = "Before";
+      const sky = document.querySelector('[data-mode="fallback"]');
+      sky.dataset.mode = "sky";
+      sky.textContent = "2 extra · sky reflection";
+      document.querySelector('[data-mode="adjusted"]').remove();
+      document.querySelector('[data-mode="hybrid"]').remove();
+    }
     const buttons = document.querySelectorAll("[data-mode]");
-    let mode = "hybrid",
+    const preferred = fullBridge ? "pass2" : "hybrid";
+    const trafficModes = fullBridge
+      ? ["before", "sky", "pass2"]
+      : ["accepted", "hybrid"];
+    let mode = preferred,
       timer;
     function show() {
       const car = view.value === "car";
       byId("motion").hidden = !car;
       for (const b of buttons) {
-        b.hidden = car && !["accepted", "hybrid"].includes(b.dataset.mode);
+        b.hidden = car
+          ? !trafficModes.includes(b.dataset.mode)
+          : b.dataset.mode === "sky";
         b.setAttribute("aria-pressed", String(b.dataset.mode === mode));
       }
       byId("time").textContent = seek.value + " s";
       const name = view.value + "-" + mode + (car ? "-" + seek.value : "");
       byId("link").href = byId("full").href = byId("frame").src = name + ".png";
-      byId("frame").alt = "Proposed daylight · " + name;
+      byId("frame").alt = "Bridge daylight · " + name;
       byId("note").textContent = car
         ? "Half-second samples of the illustrative demo. Check the red SUV as it approaches the shadow edge."
         : view.value === "opening"
           ? "Look for the pavement brightening toward the exit and reflected light on the lower beam faces."
-          : "The trial bay is left of the median. Check contact at the column feet and the separation of caps and beams.";
+          : fullBridge
+            ? "Check contact at the column feet and the separation of caps and beams across both directions."
+            : "The trial bay is left of the median. Check contact at the column feet and the separation of caps and beams.";
     }
     function stop() {
       clearInterval(timer);
@@ -143,7 +173,11 @@
     };
     view.onchange = () => {
       stop();
-      if (view.value === "car" && mode !== "accepted") mode = "hybrid";
+      if (
+        mode === "sky" ||
+        (view.value === "car" && !trafficModes.includes(mode))
+      )
+        mode = preferred;
       show();
     };
     for (const b of buttons)

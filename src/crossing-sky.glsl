@@ -16,6 +16,10 @@ void main() {
   vec2 uv = vec2(2455.5 / 4096. + yaw / (2. * PI), altitude * 2. / PI);
   vec3 encoded = texture2D(radiance, uv).rgb;
   vec3 sky = 8. * encoded * encoded * encoded;
+  #ifdef INDIRECT_CAPTURE
+    // Limit the solar core. A separate directional light illuminates the road.
+    sky *= min(1.,2./max(.001,max(sky.r,max(sky.g,sky.b))));
+  #endif
   // Preserve detail looking toward the brighter bank of clouds. Keep the
   // same fixed display exposure and white point on both sides of Compare.
   sky *= mix(vec3(.76,1.,1.25),vec3(.77,.79,.82),smoothstep(.26,1.,sky.g));

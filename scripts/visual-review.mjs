@@ -11,6 +11,8 @@ if (
   ![
     "bench",
     "probes",
+    "bake",
+    "daylight",
     "crossing",
     "frames",
     "motion",
@@ -23,13 +25,13 @@ if (
   ].includes(task)
 )
   throw new Error(
-    "Usage: node scripts/visual-review.mjs LABEL [bench|probes|crossing|frames|motion|trial|details|approach|presentation|cycle]",
+    "Usage: node scripts/visual-review.mjs LABEL [bench|probes|bake|daylight|crossing|frames|motion|trial|details|approach|presentation|cycle]",
   );
 const dir = "visual-review/" + label;
 await mkdir(dir, { recursive: true });
 const outDir =
   process.env.REVIEW_BUILD ??
-  (task === "probes" ? "visual-review/probe-build" : "dist");
+  (["probes", "bake"].includes(task) ? "visual-review/probe-build" : "dist");
 // A native browser can use the host GPU while Vite runs inside WSL.
 const port = Number(process.env.REVIEW_PORT);
 let server;
@@ -63,7 +65,7 @@ const streetDetail =
       : hasScan
         ? "pavement"
         : undefined;
-async function open(view, options = "", treatment) {
+async function open(view, options = "", treatment, indirect) {
   const page = await browser.newPage({ viewport, deviceScaleFactor: 1 });
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (msg) => {
@@ -73,6 +75,10 @@ async function open(view, options = "", treatment) {
     if (source === url + "favicon.ico" && msg.text().includes("404")) return;
     errors.push(source + " " + msg.text());
   });
+  if (indirect !== undefined)
+    await page.route("**/indirect-*.png", (route) =>
+      route.fulfill({ body: indirect, contentType: "image/png" }),
+    );
   if (task === "trial" && process.env.SAMPLE)
     await page.route("**/relief-*.png", (route) => route.fulfill({ body: "" }));
   if (task === "crossing")
@@ -193,6 +199,10 @@ async function bench() {
       readyMs: window.readyMs,
       detailMs: window.detailMs,
       foliage: !!window.frame.scene.getObjectByName("shared/trees/crowns/pine"),
+      daylight: window.frame.scene
+        .getObjectByName("shared/bridge/beam")
+        .material.customProgramCacheKey()
+        .includes("/daylight/"),
       lighting: window.lighting,
     }));
     console.log("WB stop", sample);
@@ -202,9 +212,12 @@ async function bench() {
   report.optionalImageBytes = 0;
   report.crossingBytes = 0;
   report.foliageBytes = 0;
+  report.daylightBytes = 0;
   for (const file of assets) {
     if (/^(aggregate|relief|kloofendal)-/.test(file))
       report.crossingBytes += (await stat(outDir + "/assets/" + file)).size;
+    else if (file.startsWith("indirect-"))
+      report.daylightBytes += (await stat(outDir + "/assets/" + file)).size;
     else if (file.startsWith("branches-"))
       report.foliageBytes += (await stat(outDir + "/assets/" + file)).size;
     else if (/\.(png|jpg)$/.test(file))
@@ -213,10 +226,14 @@ async function bench() {
       ).size;
   }
   report.offlineBytes = (await stat(outDir + "/SH249.html")).size;
-  for (const mode of ["pan", "divider", "walk", "demo"]) {
+  for (const mode of ["pan", "divider", "walk", "demo", "opening"]) {
     const page = await open(
-      mode === "walk" ? "Channel" : "WB stop",
-      mode === "divider" ? "&layout=split" : "",
+      mode === "walk" ? "Channel" : mode === "opening" ? "EB stop" : "WB stop",
+      mode === "divider"
+        ? "&layout=split"
+        : mode === "opening"
+          ? "&pose=-6,1.6,-6,-37,4,-9,1"
+          : "",
       streetDetail,
     );
     await page.waitForTimeout(1000);
@@ -224,7 +241,12 @@ async function bench() {
     await page.waitForTimeout(1000);
     if (count !== (await page.evaluate(() => window.framesDrawn)))
       throw Error("Idle redraw");
-    if (mode === "demo") await tool(page, "Traffic demo");
+    if (mode === "demo" || mode === "opening") await tool(page, "Traffic demo");
+    if (mode === "opening")
+      await page.evaluate(() => {
+        const now = performance.now.bind(performance);
+        performance.now = () => now() + 25000;
+      });
     if (mode === "walk") await tool(page, "Walk to island");
     report[mode] = await page.evaluate(async (mode) => {
       const slider = document.querySelector(".splitter input");
@@ -569,6 +591,32 @@ try {
   if (task === "crossing") {
     const { reviewCrossing } = await import("./crossing-review.mjs");
     await reviewCrossing({ open, dir, click, tool });
+  } else if (task === "daylight") {
+    const { reviewDaylight } = await import("./daylight-review.mjs");
+    await reviewDaylight({ open, dir, click, tool });
+  } else if (task === "bake") {
+    const { digest } = await import("./daylight-manifest.mjs");
+    const page = await open("EB stop");
+    await page.exposeFunction("storePass", async (name, bytes) => {
+      if (!/^pass[012]\.png$/.test(name))
+        throw Error("Unexpected probe filename");
+      await writeFile(dir + "/" + name, Buffer.from(bytes, "base64"));
+      console.log(name);
+    });
+    const result = await page.evaluate(async () => {
+      const { bakeDaylight } = await import("/daylight.js");
+      return bakeDaylight(window.frame, window.storePass);
+    });
+    console.log(result.resolution, result.passMs);
+    const hashes = [0, 1, 2].map((pass) =>
+      digest(dir + "/pass" + pass + ".png"),
+    );
+    if (new Set(hashes).size !== 3) throw Error("Repeated pass");
+    await writeFile(
+      dir + "/bake.json",
+      JSON.stringify({ ...result, hashes }, null, 2),
+    );
+    await page.close();
   } else if (task === "probes") {
     const { reviewProbes } = await import("./probe-review.mjs");
     await reviewProbes({ open, dir, browser, viewport, tool });

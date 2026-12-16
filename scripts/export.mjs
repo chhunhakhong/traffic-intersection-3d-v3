@@ -20,7 +20,7 @@ const notes = [
   "SH 249 × Spring Cypress Road • independent illustration • " + source,
   "TxDOT plan excerpts · CSJ 0720-03-153. USGS 3DEP and USDA NAIP via TxGIO.",
   "Base textures, procedural sky and contact shading generated locally by this project. Illustrative approaches use the registered USDA NAIP backdrop.",
-  "Optional web viewer textures from Poly Haven (CC0, https://polyhaven.com/license). Kloofendal 38d Partly Cloudy (Pure Sky) by Greg Zaal and Jarod Guest, upper sky compressed for daylight and reflections. https://polyhaven.com/a/kloofendal_38d_partly_cloudy_puresky",
+  "Optional web viewer textures from Poly Haven (CC0, https://polyhaven.com/license). Kloofendal 38d Partly Cloudy (Pure Sky) by Greg Zaal and Jarod Guest, upper sky compressed for daylight, reflections and the optional Three.js bridge irradiance volume. https://polyhaven.com/a/kloofendal_38d_partly_cloudy_puresky",
   "Concrete Floor 01 by Rob Tuytel, filtered and packed for the southbound crossing. https://polyhaven.com/a/concrete_floor_01",
   "Tree Small 02 by Rico Cilliers and Pine Tree 01 by Rob Tuytel and Rico Cilliers. Leaf and twig textures assembled into branch cards. https://polyhaven.com/a/tree_small_02 and https://polyhaven.com/a/pine_tree_01. All Poly Haven textures are omitted from the standalone HTML, GLB and KMZ.",
   "Viewer-only location map, night lighting, vehicles, pedestrians and island walk generated locally. Motion and timing are illustrative. No field timing or illumination measurements.",
@@ -48,7 +48,9 @@ const script = output.find((o) => o.type === "chunk").code;
 assert(
   !script.includes("aggregateColor") &&
     !script.includes("kloofendal.webp") &&
-    !script.includes("branches.webp"),
+    !script.includes("branches.webp") &&
+    !script.includes("bridgeLight") &&
+    !script.includes("indirect.png"),
   "Standalone must use procedural finishes",
 );
 const css = output.find((o) => o.fileName.endsWith(".css")).source;

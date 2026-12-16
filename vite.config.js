@@ -1,5 +1,10 @@
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
+import {
+  manifestPath,
+  atlasPath,
+  digest,
+} from "./scripts/daylight-manifest.mjs";
 import { defineConfig } from "vite";
 
 // A stale map must never light a changed structure. Check once when starting
@@ -22,6 +27,20 @@ function columnLight() {
   );
 }
 
+function bridgeDaylight() {
+  if (!existsSync(manifestPath) || !existsSync(atlasPath)) return false;
+  const { sha256 } = JSON.parse(readFileSync(manifestPath, "utf8"));
+  for (const [path, hash] of Object.entries(sha256)) {
+    if (!existsSync(path) || digest(path) !== hash) {
+      console.warn(`Bridge probes disabled because ${path} changed.`);
+      return false;
+    }
+  }
+  return true;
+}
 export default defineConfig({
-  define: { __COLUMN_LIGHT__: JSON.stringify(columnLight()) },
+  define: {
+    __BRIDGE_DAYLIGHT__: JSON.stringify(bridgeDaylight()),
+    __COLUMN_LIGHT__: JSON.stringify(columnLight()),
+  },
 });

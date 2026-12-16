@@ -116,6 +116,12 @@ Save both originals under their linked names in the ignored `visual-review/tree-
 
 The atlas loads on first street use. Both layouts and subsequent Overview views share it. The original generated trees remain available without the atlas. Neither the standalone HTML, GLBs nor KMZ include the atlas or the extra planting and parking detail. Saved PNGs with the new trees credit both artists. The four revised shells still use the same ODbL footprints and USGS heights. See [placement and shading assumptions](ASSUMPTIONS.md#western-roadside-detail).
 
+## Bridge daylight volume
+
+[Indirect daylight](data/daylight/indirect.png) is a locally generated 56 × 864 PNG of 84,486 bytes. It uses Three.js, the site's bridge geometry and the [Kloofendal sky derivative](#southbound-crossing-textures) by Greg Zaal and Jarod Guest, Poly Haven CC0. Each RGB channel stores the square root of irradiance divided by four, computed as `sqrt(max(E, 0) / 4)`. Each direction has three horizontal slices. The directions are −X, +X, −Y, +Y, −Z and +Z in Three.js coordinates. The [manifest](data/daylight/manifest.json) pins the PNG and its inputs. Vite checks these independently of the original column map. See [preparation and review](VISUAL_PLAN.md#repeat-the-daylight-study) and [assumptions](ASSUMPTIONS.md#bridge-daylight-volume).
+
+The web viewer requests this asset on first street use. Its effects appear under and near the bridge in daylight. The sky credit accompanies saved PNGs. The standalone HTML, both GLBs and KMZ omit the volume. The original column map still supplies the directional shaft lighting in the viewer.
+
 ## Navigation and movement
 
 - The location map draws the shared grass boundaries from `data/curbs.json` and the deck axis and width from `data/bridge.json`. The camera marker converts Three.js X and Z metres to east and downward screen feet with plan north up. The equipment summaries use `data/signals.json`, grouped by sheets 24–27.

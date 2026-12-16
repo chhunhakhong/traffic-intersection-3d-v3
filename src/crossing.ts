@@ -1,3 +1,4 @@
+import { daylight, nx, ny, nz } from "./daylight";
 import { westLots } from "./westLots";
 import { foliage } from "./foliage";
 import type { loadSite } from "./site";
@@ -9,8 +10,9 @@ import concreteShader from "./crossing-concrete.glsl?raw";
 
 // Vite fingerprints local files, but a checkout without the optional pack
 // must build too. The standalone export and probe study skip this module.
+declare const __BRIDGE_DAYLIGHT__: boolean;
 const urls = import.meta.glob<string>(
-  "../data/{crossing,foliage}/*.{webp,png}",
+  "../data/{crossing,foliage,daylight}/*.{webp,png}",
   {
     query: "?url",
     import: "default",
@@ -139,6 +141,8 @@ export function crossing(
   let started = false,
     disposed = false,
     hasConcrete = false;
+  let field: ReturnType<typeof daylight> | undefined;
+  let actors: T.Group | undefined;
   let lots: ReturnType<typeof westLots> | undefined;
   const maps: T.Texture[] = [];
   function texture(source: HTMLImageElement) {
@@ -163,11 +167,14 @@ export function crossing(
   async function load() {
     if (started || disposed) return;
     started = true;
-    const [dome, color, relief, branches] = await Promise.all([
+    const [dome, color, relief, branches, indirect] = await Promise.all([
       image("crossing/kloofendal.webp", 4096, 1024),
       image("crossing/aggregate.webp", 1024),
       image("crossing/relief.png", 1024),
       image("foliage/branches.webp", 1024, 512),
+      __BRIDGE_DAYLIGHT__
+        ? image("daylight/indirect.png", nx, ny * nz * 6)
+        : undefined,
     ]);
     if (disposed) return;
     if (color && relief) {
@@ -187,6 +194,11 @@ export function crossing(
       if (!dome || preset !== "day")
         lots.update(preset, sky.uniforms.sunDir.value);
     }
+    if (dome && indirect) {
+      field = daylight(site, indirect);
+      maps.push(field.atlas, field.centres);
+      if (actors) field.traffic(actors);
+    }
     if (dome) {
       const map = texture(dome);
       map.minFilter = T.LinearFilter;
@@ -197,6 +209,13 @@ export function crossing(
     if (maps.length) draw();
   }
   return {
+    focus(street: boolean) {
+      field?.use(street && preset === "day" && site.mainlanes.visible);
+    },
+    traffic(group: T.Group) {
+      actors = group;
+      field?.traffic(group);
+    },
     load() {
       if (!started) void load();
     },

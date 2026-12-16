@@ -294,7 +294,7 @@ test("inspect both layouts and reset views", async ({ page }, info) => {
       "true",
     );
     expect(new URL(page.url()).searchParams.get("view")).toBe(name);
-    const { heightFt, calls, visible } = await page.evaluate(() => {
+    const { heightFt, calls, visible, probes } = await page.evaluate(() => {
       const { scene, camera, renderer } = window.frame;
       const visible: string[] = [];
       scene.traverseVisible((obj) => {
@@ -307,6 +307,14 @@ test("inspect both layouts and reset views", async ({ page }, info) => {
       return {
         heightFt: camera.position.y / 0.3048,
         calls: renderer.info.render.calls,
+        probes: (
+          scene.getObjectByName("shared/bridge/beam") as Mesh<
+            import("three").BufferGeometry,
+            import("three").Material
+          >
+        ).material
+          .customProgramCacheKey()
+          .includes("/daylight/"),
         visible,
       };
     });
@@ -316,7 +324,9 @@ test("inspect both layouts and reset views", async ({ page }, info) => {
     expect(visible.includes("illustrative/approaches")).toBe(
       street || name === "Overview",
     );
-    expect(visible.includes("shared/shading/columns")).toBe(name !== "Plan");
+    expect(visible.includes("shared/shading/columns")).toBe(
+      name !== "Plan" && !(street && probes),
+    );
     console.log(name, calls, "draw calls");
     expect(
       await page.evaluate(
@@ -1127,5 +1137,109 @@ test("the west approach shares one branch atlas and tolerates a missing pack", a
     maps: 1,
     count: 80,
     lots: false,
+  });
+});
+
+test("bridge daylight is shared in Compare and falls back without the field", async ({
+  page,
+}) => {
+  test.setTimeout(120000);
+  test.skip(
+    !["data/daylight/indirect.png", "data/crossing/kloofendal.webp"].every(
+      (name) => existsSync(name),
+    ),
+    "Optional daylight pack absent",
+  );
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const click = (name: string) =>
+    page.getByRole("button", { name, exact: true }).click();
+  const inspect = () =>
+    page.evaluate(() => {
+      if (!window.frame) return;
+      const { scene, renderer } = window.frame;
+      if (!scene.getObjectByName("shared/bridge/beam")) return;
+      const material = (name: string) =>
+        (
+          scene.getObjectByName(name) as Mesh<
+            import("three").BufferGeometry,
+            import("three").MeshStandardMaterial
+          >
+        ).material;
+      const uniforms = (name: string) =>
+        (
+          renderer.properties.get(material(name)) as {
+            uniforms?: Record<string, import("three").IUniform>;
+          }
+        ).uniforms;
+      const road = uniforms("shared/road");
+      const field = road?.bridgeLight?.value;
+      return {
+        installed: material("shared/bridge/beam")
+          .customProgramCacheKey()
+          .includes("/daylight/"),
+        shared:
+          !!field &&
+          field === uniforms("shared/bridge/beam")?.bridgeLight?.value &&
+          material("existing/curb") === material("proposed/curb"),
+        dimensions: field && [
+          field.image.width,
+          field.image.height,
+          field.image.depth,
+        ],
+        active: road?.bridgeActive?.value,
+        decal: scene.getObjectByName("shared/shading/columns")!.visible,
+        column: !!material("shared/bridge/column").lightMap,
+        crossing: material("shared/road")
+          .customProgramCacheKey()
+          .includes("/aggregate/"),
+      };
+    });
+  await click("More ▴");
+  await click("Eastbound stop");
+  await click("Compare");
+  const full = {
+    installed: true,
+    shared: true,
+    dimensions: [56, 48, 18],
+    active: true,
+    decal: false,
+    column: true,
+    crossing:
+      existsSync("data/crossing/relief.png") &&
+      existsSync("data/crossing/aggregate.webp"),
+  };
+  await expect.poll(inspect, { timeout: 30000 }).toEqual(full);
+  await click("Tools");
+  await click("Low sun");
+  expect(await inspect()).toMatchObject({
+    active: false,
+    decal: true,
+    column: false,
+  });
+  await click("Night");
+  expect(await inspect()).toMatchObject({
+    active: false,
+    decal: true,
+    column: false,
+  });
+  await click("Night");
+  await click("Close tools");
+  await expect.poll(inspect).toEqual(full);
+  await click("Overview");
+  expect(await inspect()).toMatchObject({
+    active: false,
+    decal: true,
+    column: true,
+  });
+  await page.route(/\/indirect(?:-[\w-]+)?\.png$/, (route) =>
+    route.fulfill({ body: "" }),
+  );
+  await page.goto("/?view=EB+stop&layout=split");
+  await expect.poll(inspect, { timeout: 30000 }).toMatchObject({
+    installed: false,
+    shared: false,
+    column: true,
+    decal: true,
+    crossing: full.crossing,
   });
 });

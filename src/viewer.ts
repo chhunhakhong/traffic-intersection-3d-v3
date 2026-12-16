@@ -133,6 +133,7 @@ export function createViewer(
     if (!simulation) {
       simulation = demonstration(site.proposed);
       lights.reflect(simulation.group);
+      detailPack?.traffic(simulation.group);
       scene.add(simulation.group);
       simulation.night(!!sky.material.uniforms.night.value);
     }
@@ -170,6 +171,7 @@ export function createViewer(
     const street = camera === perspective && !photo;
     if (street) detailPack?.load();
     lights.focus(street ? camera.position.x : undefined);
+    detailPack?.focus(street);
     if (mode === "split") {
       renderer.setScissorTest(true);
       for (const before of [true, false]) {
