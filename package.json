@@ -32,7 +32,7 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/fraxinus1098/traffic-intersection-3d.git"
+    "url": "git+https://github.com/chhunhakhong/traffic-intersection-3d-v3.git"
   },
   "type": "module",
   "private": true
