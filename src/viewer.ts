@@ -5,7 +5,7 @@ import { contacts, lighting, type Lighting } from "./lighting";
 import { saveScreenshot } from "./screenshot";
 import { demonstration } from "./demonstration";
 import { movement, type Travel } from "./movement";
-import { review, sightlines, type Sheet, type Photo } from "./review";
+import { approach, review, sightlines, type Sheet, type Photo } from "./review";
 import south from "../data/southbound.json";
 import cameras from "../data/cameras.json";
 import { loadSite, point, type Condition } from "./site";
@@ -681,6 +681,16 @@ export function createViewer(
     const condition = mode === "existing" ? "existing" : "proposed";
     return sightlines(camera, condition, [site.base, site.hardware[condition]]);
   }
+  function approachLines() {
+    const condition = mode === "existing" ? "existing" : "proposed";
+    if (!(camera instanceof T.PerspectiveCamera)) return [];
+    return approach(
+      camera,
+      condition,
+      [site.base, site.hardware[condition]],
+      [site.base, site.backdrop],
+    );
+  }
   function resetDemo() {
     cancelAnimationFrame(animation);
     simulation?.reset();
@@ -778,6 +788,7 @@ export function createViewer(
     traffic,
     visibility,
     locate,
+    approachLines,
     setPhoto,
     divide(value: number) {
       split = value;

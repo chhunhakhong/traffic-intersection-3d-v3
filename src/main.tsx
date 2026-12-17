@@ -19,6 +19,7 @@ import type { Lighting } from "./lighting";
 import { moveKeys, type Travel } from "./movement";
 import { LocationInset } from "./location";
 import { Schedule, findEquipment, schedule } from "./schedule";
+import { approachFt } from "./review";
 import "./style.css";
 
 const captions: Record<View, [string, string, string]> = {
@@ -267,6 +268,9 @@ function App() {
   const [result, setResult] = useState<
     ReturnType<ReturnType<typeof createViewer>["visibility"]>
   >([]);
+  const [profile, setProfile] = useState<
+    ReturnType<ReturnType<typeof createViewer>["approachLines"]>
+  >([]);
   const [step, setStep] = useState(query.has("tour") ? 0 : -1);
   const [auto, setAuto] = useState(query.has("tour"));
   const [notice, setNotice] = useState("");
@@ -352,7 +356,10 @@ function App() {
           (condition, id) => select({ condition, id }),
           (next) => {
             setTravel(next);
-            if (next) setResult([]);
+            if (next) {
+              setResult([]);
+              setProfile([]);
+            }
           },
         );
         viewer.current = scene;
@@ -567,6 +574,7 @@ function App() {
     setReading("");
     setMeasure(false);
     setResult([]);
+    setProfile([]);
     setSheet("");
     setPhoto("");
 
@@ -612,6 +620,7 @@ function App() {
         setDemo(false);
       }
       setResult([]);
+      setProfile([]);
       setMode(layout);
       viewer.current?.show(layout);
     }
@@ -720,6 +729,7 @@ function App() {
                 setPreview(false);
                 pick("");
                 setResult([]);
+                setProfile([]);
                 if (demo) {
                   viewer.current?.traffic(false);
                   setDemo(false);
@@ -1154,10 +1164,12 @@ function App() {
                   const v = e.target.value as View;
                   if (!v) {
                     setResult([]);
+                    setProfile([]);
                     return;
                   }
                   go(v, condition);
                   setResult(viewer.current!.visibility());
+                  setProfile(viewer.current!.approachLines());
                 }}
               >
                 <option value="">Check a stop position</option>
@@ -1177,6 +1189,68 @@ function App() {
                   </div>
                 ))}
                 <span>Model rays only. No compliance assessment.</span>
+              </div>
+            )}
+            {!!profile.length && (
+              <div className="results approach">
+                <span>Same heads from behind the stop bar · ft</span>
+                <table aria-label="Approach sight lines">
+                  <thead>
+                    <tr>
+                      <th>Head</th>
+                      {approachFt.map((d) => (
+                        <th key={d}>{d}</th>
+                      ))}
+                      <th>Clear from</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {profile.map((row) => {
+                      // Furthest point from which the head stays clear
+                      // all the way to the stop bar.
+                      const gap = row.results.findIndex((r) => r !== "Clear");
+                      const from =
+                        gap === 0
+                          ? "–"
+                          : approachFt[
+                              (gap < 0 ? row.results.length : gap) - 1
+                            ] + " ft";
+                      return (
+                        <tr key={row.id}>
+                          <th>{row.id}</th>
+                          {row.results.map((r, i) => (
+                            <td
+                              key={i}
+                              className={
+                                r === "Clear"
+                                  ? "clear"
+                                  : r === "Beyond model"
+                                    ? ""
+                                    : "blocked"
+                              }
+                              title={r}
+                            >
+                              {r === "Clear"
+                                ? "✓"
+                                : r === "Obstructed"
+                                  ? "✕"
+                                  : r === "Outside view"
+                                    ? "–"
+                                    : "·"}
+                            </td>
+                          ))}
+                          <td>{from}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+                <span>
+                  ✓ clear · ✕ obstructed · – outside the view · · beyond the
+                  model. Points step back along the lane at the same eye height.
+                  Past the plan sheets the road is illustrative. Model rays
+                  only.
+                </span>
               </div>
             )}
             {location.protocol !== "file:" && (

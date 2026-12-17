@@ -1015,3 +1015,25 @@ section:has(.legend) .inset.left {
   font: inherit;
   width: 100%;
 }
+.approach table {
+  border-collapse: collapse;
+  font-size: 12px;
+  text-align: center;
+}
+.approach th,
+.approach td {
+  padding: 3px 4px;
+}
+.approach thead th {
+  font-weight: 600;
+  color: #c3d4df;
+}
+.approach tbody th {
+  text-align: left;
+}
+.approach td.clear {
+  color: #69ebd2;
+}
+.approach td.blocked {
+  color: #ff9183;
+}

@@ -2,6 +2,7 @@ import * as T from "three";
 import layers from "../data/layers.json";
 import photos from "../data/photos.json";
 import signals from "../data/signals.json";
+import demo from "../data/demo.json";
 import type { Condition } from "./site";
 import { point } from "./site";
 
@@ -131,43 +132,116 @@ export function review(redraw: () => void) {
   };
 }
 
-// A camera-space check at the preset eye point. The ray ends short of the
-// housing to avoid counting the face, lens or visor as an obstruction.
+type Head = (typeof signals)["proposed"][number]["heads"][number];
+
+// One ray from the camera to a head. The ray ends short of the housing to
+// avoid counting the face, lens or visor as an obstruction.
+function check(
+  camera: T.Camera,
+  head: Head,
+  cast: T.Raycaster,
+  occluders: T.Object3D[],
+) {
+  const ahead = camera.getWorldDirection(new T.Vector3());
+  const center = point(head.xy, head.arm === null ? 15.8 : 18.075);
+  const ray = center.clone().sub(camera.position);
+  const range = ray.length();
+  const projected = center.clone().project(camera);
+  const inFrame =
+    projected.z < 1 &&
+    Math.max(Math.abs(projected.x), Math.abs(projected.y)) <= 1;
+  cast.set(camera.position, ray.clone().normalize());
+  cast.far = range - 0.55;
+  const blocked = cast.intersectObjects(occluders, true).length > 0;
+  return {
+    id: head.id,
+    range: Math.round(range / 0.3048),
+    angle: Math.round(T.MathUtils.radToDeg(ray.angleTo(ahead))),
+    result: !inFrame ? "Outside view" : blocked ? "Obstructed" : "Clear",
+  } as const;
+}
+
+// Heads within 75 m, ahead of the eye and facing it within about 37°.
+function facingHeads(camera: T.Camera, mode: Condition) {
+  const ahead = camera.getWorldDirection(new T.Vector3());
+  return signals[mode].flatMap((pole) =>
+    pole.heads.filter((head) => {
+      const ray = point(head.xy, head.arm === null ? 15.8 : 18.075).sub(
+        camera.position,
+      );
+      const facing = T.MathUtils.degToRad(head.facing);
+      return !(
+        ray.length() > 75 ||
+        ray.dot(ahead) < 0 ||
+        ray
+          .normalize()
+          .dot(new T.Vector3(Math.cos(facing), 0, -Math.sin(facing))) > -0.8
+      );
+    }),
+  );
+}
+
+// A camera-space check at the preset eye point.
 export function sightlines(
   camera: T.Camera,
   mode: Condition,
   occluders: T.Object3D[],
 ) {
   const cast = new T.Raycaster();
-  const ahead = camera.getWorldDirection(new T.Vector3());
-  return signals[mode].flatMap((pole) =>
-    pole.heads.flatMap((head) => {
-      const center = point(head.xy, head.arm === null ? 15.8 : 18.075);
-      const ray = center.clone().sub(camera.position);
-      const range = ray.length();
-      const facing = T.MathUtils.degToRad(head.facing);
-      if (
-        range > 75 ||
-        ray.dot(ahead) < 0 ||
-        ray
-          .normalize()
-          .dot(new T.Vector3(Math.cos(facing), 0, -Math.sin(facing))) > -0.8
-      )
-        return [];
-      const projected = center.clone().project(camera);
-      const inFrame =
-        Math.max(Math.abs(projected.x), Math.abs(projected.y)) <= 1;
-      cast.set(camera.position, ray);
-      cast.far = range - 0.55;
-      const blocked = cast.intersectObjects(occluders, true).length > 0;
-      return [
-        {
-          id: head.id,
-          range: Math.round(range / 0.3048),
-          angle: Math.round(T.MathUtils.radToDeg(ray.angleTo(ahead))),
-          result: !inFrame ? "Outside view" : blocked ? "Obstructed" : "Clear",
-        },
-      ];
-    }),
+  return facingHeads(camera, mode).map((head) =>
+    check(camera, head, cast, occluders),
   );
+}
+
+export const approachFt = [0, 50, 100, 150, 200, 250, 300];
+
+// Repeats the check for the heads seen at the stop bar from points further
+// back along the lane. The lane direction comes from the demo path that best
+// matches the preset heading. The eye keeps its height above the ground found
+// below each point and its view direction. Points with no modeled ground
+// below are reported as beyond the model.
+export function approach(
+  camera: T.PerspectiveCamera,
+  mode: Condition,
+  occluders: T.Object3D[],
+  ground: T.Object3D[],
+) {
+  const heads = facingHeads(camera, mode);
+  const heading = camera.getWorldDirection(new T.Vector3()).setY(0).normalize();
+  const back = demo.roads
+    .map(({ pathFt: [a, b] }) =>
+      point(b as [number, number], 0)
+        .sub(point(a as [number, number], 0))
+        .normalize(),
+    )
+    .reduce((best, d) => (d.dot(heading) > best.dot(heading) ? d : best));
+  const down = new T.Raycaster();
+  const cast = new T.Raycaster();
+  const floor = (at: T.Vector3) => {
+    down.set(at.clone().setY(at.y + 2), new T.Vector3(0, -1, 0));
+    down.far = 6;
+    return down.intersectObjects(ground, true)[0]?.point.y;
+  };
+  const start = floor(camera.position);
+  const height = start === undefined ? 0 : camera.position.y - start;
+  const eye = camera.clone();
+  type Result = ReturnType<typeof check>["result"] | "Beyond model";
+  const rows = heads.map((head) => ({
+    id: head.id,
+    results: [] as Result[],
+  }));
+  for (const ft of approachFt) {
+    eye.position.copy(camera.position).addScaledVector(back, -ft * 0.3048);
+    const y = floor(eye.position);
+    if (y !== undefined) eye.position.y = y + height;
+    eye.updateMatrixWorld();
+    heads.forEach((head, i) =>
+      rows[i].results.push(
+        y === undefined
+          ? "Beyond model"
+          : check(eye, head, cast, occluders).result,
+      ),
+    );
+  }
+  return rows;
 }
