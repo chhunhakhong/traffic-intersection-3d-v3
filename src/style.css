@@ -1037,3 +1037,6 @@ section:has(.legend) .inset.left {
 .approach td.blocked {
   color: #ff9183;
 }
+.approach .blocker {
+  color: #ff9183;
+}

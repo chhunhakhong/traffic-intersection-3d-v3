@@ -1186,6 +1186,7 @@ function App() {
                 {result.map((r) => (
                   <div key={r.id}>
                     {r.id} · {r.range} ft · {r.angle}° · {r.result}
+                    {r.by && " by " + r.by}
                   </div>
                 ))}
                 <span>Model rays only. No compliance assessment.</span>
@@ -1228,7 +1229,7 @@ function App() {
                                     ? ""
                                     : "blocked"
                               }
-                              title={r}
+                              title={row.by[i] ? r + " by " + row.by[i] : r}
                             >
                               {r === "Clear"
                                 ? "✓"
@@ -1245,6 +1246,19 @@ function App() {
                     })}
                   </tbody>
                 </table>
+                {profile
+                  .flatMap((row) =>
+                    row.by.flatMap((by, i) =>
+                      by
+                        ? [row.id + " at " + approachFt[i] + " ft · " + by]
+                        : [],
+                    ),
+                  )
+                  .map((line) => (
+                    <span key={line} className="blocker">
+                      {line}
+                    </span>
+                  ))}
                 <span>
                   ✓ clear · ✕ obstructed · – outside the view · · beyond the
                   model. Points step back along the lane at the same eye height.

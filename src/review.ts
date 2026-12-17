@@ -134,6 +134,39 @@ export function review(redraw: () => void) {
 
 type Head = (typeof signals)["proposed"][number]["heads"][number];
 
+// A hit on the head's own pole within a metre of its center is its own
+// housing seen at a steep angle, past the 0.55 m allowance.
+function describe(head: Head, hit: T.Intersection, range: number) {
+  const name = blocker(hit.object);
+  const pole = [...signals.existing, ...signals.proposed].find((p) =>
+    (p.heads as Head[]).includes(head),
+  );
+  return pole &&
+    name.startsWith("pole " + pole.id + " ") &&
+    range - hit.distance < 1
+    ? "its own housing (steep angle, likely a model artifact)"
+    : name;
+}
+
+// A readable name for the first object a ray meets, from the nearest named
+// ancestor. Unnamed batches are roadside hardware such as cabinets and posts.
+function blocker(hit: T.Object3D | undefined) {
+  for (let o = hit; o; o = o.parent ?? undefined) {
+    const pole = o.name.match(
+      /^(existing|proposed)\/(?:pole|matte|fittings|lenses)\/([^/]+)/,
+    );
+    if (pole) return "pole " + pole[2] + " (" + pole[1] + ")";
+    if (o.name.startsWith("shared/bridge/")) {
+      const part = o.name.split("/")[2];
+      return "SH 249 bridge" + (part === "SH249" ? "" : " " + part);
+    }
+    if (o.name.endsWith("/concrete/bases")) return "pole foundation";
+    if (/^shared\/road|\/paint\/|^proposed\/(pad|ramp)\//.test(o.name))
+      return "pavement";
+  }
+  return "roadside hardware";
+}
+
 // One ray from the camera to a head. The ray ends short of the housing to
 // avoid counting the face, lens or visor as an obstruction.
 function check(
@@ -152,12 +185,13 @@ function check(
     Math.max(Math.abs(projected.x), Math.abs(projected.y)) <= 1;
   cast.set(camera.position, ray.clone().normalize());
   cast.far = range - 0.55;
-  const blocked = cast.intersectObjects(occluders, true).length > 0;
+  const hit = cast.intersectObjects(occluders, true)[0];
   return {
     id: head.id,
     range: Math.round(range / 0.3048),
     angle: Math.round(T.MathUtils.radToDeg(ray.angleTo(ahead))),
-    result: !inFrame ? "Outside view" : blocked ? "Obstructed" : "Clear",
+    result: !inFrame ? "Outside view" : hit ? "Obstructed" : "Clear",
+    by: inFrame && hit ? describe(head, hit, range) : "",
   } as const;
 }
 
@@ -229,19 +263,19 @@ export function approach(
   const rows = heads.map((head) => ({
     id: head.id,
     results: [] as Result[],
+    by: [] as string[],
   }));
   for (const ft of approachFt) {
     eye.position.copy(camera.position).addScaledVector(back, -ft * 0.3048);
     const y = floor(eye.position);
     if (y !== undefined) eye.position.y = y + height;
     eye.updateMatrixWorld();
-    heads.forEach((head, i) =>
-      rows[i].results.push(
-        y === undefined
-          ? "Beyond model"
-          : check(eye, head, cast, occluders).result,
-      ),
-    );
+    heads.forEach((head, i) => {
+      const seen =
+        y === undefined ? undefined : check(eye, head, cast, occluders);
+      rows[i].results.push(seen ? seen.result : "Beyond model");
+      rows[i].by.push(seen ? seen.by : "");
+    });
   }
   return rows;
 }
