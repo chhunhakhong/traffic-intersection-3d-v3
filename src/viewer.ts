@@ -657,14 +657,18 @@ export function createViewer(
       .map((v) => v.toFixed(5))
       .join(",");
   }
-  function locate(key: string, zoom = 5) {
-    const anchor = scene.getObjectByName(key);
+  // A key names a scene object or junction. Plan XY in feet also works.
+  function locate(key: string | [number, number], zoom = 5) {
+    const anchor =
+      typeof key === "string" ? scene.getObjectByName(key) : undefined;
     const center =
-      key === "south"
-        ? point([-180, 0], 0)
-        : key === "north"
-          ? point([210, 10], 0)
-          : anchor?.getWorldPosition(new T.Vector3()).setY(0);
+      typeof key !== "string"
+        ? point(key, 0)
+        : key === "south"
+          ? point([-180, 0], 0)
+          : key === "north"
+            ? point([210, 10], 0)
+            : anchor?.getWorldPosition(new T.Vector3()).setY(0);
     if (!center) return;
     camera.position.add(center.clone().sub(controls.target));
     controls.target.copy(center);

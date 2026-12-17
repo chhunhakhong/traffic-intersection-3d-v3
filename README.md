@@ -37,7 +37,7 @@ Try **Compare** and drag the divider across the road. Hold **V** for a quick loo
 1. **Take the tour.** Choose **Tour**, then **Play** for a seven-stop walkthrough or **Next** to go at your own pace.
 2. **Pick a viewpoint.** Choose **Driver** or **Pedestrian**. **More** lists all four driving directions and three crossings. You can also click the **Location** map to jump to a spot.
 3. **Move around.** Drag to look and use **W A S D** to move. **F** switches between walking and flying, and **R** returns you to the start. Scroll or pinch to zoom. The full list of controls stays on screen. Press **H** to hide or show it.
-4. **Try the tools.** **Tools** has a 16-second walk to the island, a traffic demo, low sun and night lighting, plan overlays, a distance tool and a sight-line check. Low sun and Night also offer damp pavement in street views.
+4. **Try the tools.** **Tools** has a 16-second walk to the island, a traffic demo, low sun and night lighting, plan overlays, a distance tool and a sight-line check. Low sun and Night also offer damp pavement in street views. **Find by ID** jumps to a pole, signal or pedestrian signal, and **Equipment schedule** lists every item with its plan sheet and downloads it as CSV.
 5. **Save or share.** **Share** copies a link to your exact view. **Tools → Save PNG** downloads the picture with credits.
 
 **Site plan** hides the bridge for a closer look. Tap a pole label for its plan details.

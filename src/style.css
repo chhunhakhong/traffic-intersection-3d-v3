@@ -923,3 +923,95 @@ section:has(.legend) .inset.left {
     display: none;
   }
 }
+.schedule {
+  background: #101e2bfa;
+  border: 1px solid #ffffff38;
+  box-shadow: 0 12px 32px #07121e55;
+  position: absolute;
+  z-index: 9;
+  padding: 17px;
+  border-radius: 12px;
+  display: grid;
+  gap: 8px;
+  left: 50%;
+  top: 12px;
+  transform: translateX(-50%);
+  width: min(900px, 96%);
+  max-height: calc(100% - 24px);
+  grid-template-rows: auto auto auto auto minmax(0, 1fr) auto;
+  font-size: 13px;
+}
+.schedule small {
+  text-transform: uppercase;
+}
+.schedule .dismiss {
+  top: 8px;
+  right: 9px;
+}
+.schedule .row button {
+  background: #23384a;
+  color: white;
+  padding: 7px 12px;
+  text-transform: none;
+}
+.schedule .row button[aria-pressed="true"] {
+  background: var(--accent);
+  color: #102538;
+}
+.schedule .row button:last-child {
+  margin-left: auto;
+}
+.schedule .table {
+  overflow: auto;
+  min-height: 0;
+}
+.schedule table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 12px;
+}
+.schedule th {
+  position: sticky;
+  top: 0;
+  background: #192f43;
+  text-align: left;
+  font-weight: 600;
+}
+.schedule th,
+.schedule td {
+  padding: 5px 8px;
+  white-space: nowrap;
+}
+.schedule tbody tr {
+  cursor: pointer;
+  border-top: 1px solid #ffffff14;
+}
+.schedule tbody tr:hover,
+.schedule tbody tr:focus-visible {
+  background: #2a455c;
+  outline: none;
+}
+.schedule tr.existing td:first-child {
+  color: #ff9183;
+}
+.schedule tr.proposed td:first-child {
+  color: #69ebd2;
+}
+.schedule .fine,
+.tools .fine {
+  font-size: 11px;
+  color: #c3d4df;
+}
+.find {
+  display: grid;
+  gap: 5px;
+}
+.tools .find input {
+  background: #192f43;
+  border: 1px solid #39576e;
+  padding: 8px;
+  color: white;
+  border-radius: 6px;
+  font: inherit;
+  width: 100%;
+}

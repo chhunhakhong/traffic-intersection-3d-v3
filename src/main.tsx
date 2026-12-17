@@ -18,6 +18,7 @@ import {
 import type { Lighting } from "./lighting";
 import { moveKeys, type Travel } from "./movement";
 import { LocationInset } from "./location";
+import { Schedule, findEquipment, schedule } from "./schedule";
 import "./style.css";
 
 const captions: Record<View, [string, string, string]> = {
@@ -288,6 +289,9 @@ function App() {
   const preview = previewAllowed && previewing;
   const down = useRef([0, 0]);
   const [selected, select] = useState<Selected | null>(null);
+  const [listing, openSchedule] = useState(false);
+  const [finding, setFinding] = useState("");
+  const [missing, setMissing] = useState("");
   const [expanded, expand] = useState(false);
   const [area, title, note] = captions[view];
   const wide = view === "Plan" || view === "Overview";
@@ -612,6 +616,22 @@ function App() {
       viewer.current?.show(layout);
     }
   }
+  // Shows a schedule row in the plan view: pole details, or the
+  // equipment panel for signals and pedestrian equipment.
+  function inspect(key: string) {
+    const row = schedule.find((r) => r.key === key);
+    if (!row) return;
+    go("Plan", row.condition);
+    if (row.type === "Pole") {
+      select({ condition: row.condition, id: row.id });
+      viewer.current?.locate(row.xy);
+    } else {
+      pick(key);
+      viewer.current?.locate(key);
+    }
+    openTools(false);
+    openSchedule(false);
+  }
   function visit(i: number) {
     if (i >= tour.length || i < 0) {
       stopTour();
@@ -739,6 +759,7 @@ function App() {
             onClick={() => {
               stopTour();
               expand(false);
+              openSchedule(false);
               openTools(!tools);
             }}
           >
@@ -849,6 +870,12 @@ function App() {
             />
             <button onClick={() => setLink("")}>Close</button>
           </div>
+        )}
+        {listing && (
+          <Schedule
+            onClose={() => openSchedule(false)}
+            onInspect={(r) => inspect(r.key)}
+          />
         )}
         {tools && (
           <div className="tools" role="region" aria-label="Viewer tools">
@@ -961,6 +988,14 @@ function App() {
               <summary>Changes by junction</summary>
               {summaries}
             </details>
+            <button
+              onClick={() => {
+                openTools(false);
+                openSchedule(true);
+              }}
+            >
+              Equipment schedule
+            </button>
             <label>
               Street photo
               <select
@@ -1039,6 +1074,50 @@ function App() {
             >
               Measure distance
             </button>
+            <form
+              className="find"
+              onSubmit={(e) => {
+                e.preventDefault();
+                // Look in the current layout first, then the other one.
+                const other =
+                  condition === "existing" ? "proposed" : "existing";
+                const hit =
+                  findEquipment(finding, condition) ??
+                  findEquipment(finding, other);
+                if (!hit) {
+                  setMissing("No equipment matches “" + finding.trim() + "”");
+                  return;
+                }
+                setFinding("");
+                setMissing("");
+                inspect(hit.key);
+              }}
+            >
+              <label>
+                Find by ID
+                <input
+                  value={finding}
+                  list="equipment-ids"
+                  placeholder="Pole C, Signal R or Pedestrian F"
+                  onChange={(e) => {
+                    setFinding(e.target.value);
+                    setMissing("");
+                  }}
+                />
+              </label>
+              <datalist id="equipment-ids">
+                {[
+                  ...new Set(
+                    schedule
+                      .filter((r) => r.condition === condition)
+                      .map((r) => r.label),
+                  ),
+                ].map((l) => (
+                  <option key={l} value={l} />
+                ))}
+              </datalist>
+              {missing && <span className="fine">{missing}</span>}
+            </form>
             <label>
               Inspect equipment
               <select
@@ -1049,13 +1128,17 @@ function App() {
                     pick("");
                     return;
                   }
-                  go("Plan", condition);
-                  pick(key);
-                  viewer.current?.locate(key);
-                  openTools(false);
+                  inspect(key);
                 }}
               >
-                <option value="">Choose a signal or crossing</option>
+                <option value="">Choose a pole, signal or crossing</option>
+                {schedule
+                  .filter((r) => r.condition === condition && r.type === "Pole")
+                  .map((r) => (
+                    <option key={r.key} value={r.key}>
+                      {r.label}
+                    </option>
+                  ))}
                 {inventory.map((it) => (
                   <option key={it.key} value={it.key}>
                     {it.label}
