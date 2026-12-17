@@ -134,18 +134,12 @@ export function review(redraw: () => void) {
 
 type Head = (typeof signals)["proposed"][number]["heads"][number];
 
-// A hit on the head's own pole within a metre of its center is its own
-// housing seen at a steep angle, past the 0.55 m allowance.
-function describe(head: Head, hit: T.Intersection, range: number) {
-  const name = blocker(hit.object);
-  const pole = [...signals.existing, ...signals.proposed].find((p) =>
-    (p.heads as Head[]).includes(head),
-  );
-  return pole &&
-    name.startsWith("pole " + pole.id + " ") &&
-    range - hit.distance < 1
-    ? "its own housing (steep angle, likely a model artifact)"
-    : name;
+// The head's own pole as blocker() names it.
+function ownPole(head: Head) {
+  for (const mode of ["existing", "proposed"] as const) {
+    const pole = signals[mode].find((p) => (p.heads as Head[]).includes(head));
+    if (pole) return "pole " + pole.id + " (" + mode + ")";
+  }
 }
 
 // A readable name for the first object a ray meets, from the nearest named
@@ -185,13 +179,18 @@ function check(
     Math.max(Math.abs(projected.x), Math.abs(projected.y)) <= 1;
   cast.set(camera.position, ray.clone().normalize());
   cast.far = range - 0.55;
-  const hit = cast.intersectObjects(occluders, true)[0];
+  // Skip the head's own housing within a metre of its center. At steep
+  // angles the ray clips it past the 0.55 m allowance.
+  const own = ownPole(head);
+  const hit = cast
+    .intersectObjects(occluders, true)
+    .find((h) => !(range - h.distance < 1 && blocker(h.object) === own));
   return {
     id: head.id,
     range: Math.round(range / 0.3048),
     angle: Math.round(T.MathUtils.radToDeg(ray.angleTo(ahead))),
     result: !inFrame ? "Outside view" : hit ? "Obstructed" : "Clear",
-    by: inFrame && hit ? describe(head, hit, range) : "",
+    by: inFrame && hit ? blocker(hit.object) : "",
   } as const;
 }
 
