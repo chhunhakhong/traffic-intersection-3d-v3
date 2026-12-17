@@ -444,7 +444,8 @@ output {
   text-transform: uppercase;
 }
 .tools label,
-.results {
+.results,
+.approach {
   display: grid;
   gap: 5px;
   font-size: 13px;
@@ -469,7 +470,8 @@ output {
 .tools input {
   accent-color: var(--accent);
 }
-.results span {
+.results span,
+.approach span {
   font-size: 11px;
   color: #c3d4df;
 }

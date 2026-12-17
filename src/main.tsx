@@ -1193,7 +1193,7 @@ function App() {
               </div>
             )}
             {!!profile.length && (
-              <div className="results approach">
+              <div className="approach">
                 <span>Same heads from behind the stop bar · ft</span>
                 <table aria-label="Approach sight lines">
                   <thead>
